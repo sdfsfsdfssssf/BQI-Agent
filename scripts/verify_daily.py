@@ -29,6 +29,17 @@ def verify_plan(plan_path: str | Path) -> list[str]:
 
     idea = ideas[0]
     rank = int(idea["rank"])
+    scripts = idea.get("scripts") or {}
+    approvals = [
+        (scripts.get(key) or {}).get("approval") or {}
+        for key in ("long_video", "short_video")
+    ]
+    if not all(item.get("passed") is True for item in approvals):
+        print(
+            "Daily production blocked safely: source-led editorial approval is missing. "
+            "No video deliverable is claimed; see the plan and release audit."
+        )
+        return []
     errors: list[str] = []
     production = plan_file.parent / "production"
 
