@@ -60,6 +60,8 @@ class RenderTests(unittest.TestCase):
             self.assertLess(captured["args"].index("-i"), captured["args"].index("-filter_complex"))
             self.assertLess(captured["args"].index("-filter_complex"), captured["args"].index("-map"))
             self.assertIn("concat=n=1:v=1:a=0", " ".join(captured["args"]))
+            self.assertIn("zoompan=", " ".join(captured["args"]))
+            self.assertIn("visual_motion", (folder / "visuals-manifest.json").read_text(encoding="utf-8"))
             self.assertIn("mov_text", captured["args"])
             self.assertNotIn("-shortest", captured["args"])
             self.assertEqual(result, output)

@@ -135,12 +135,13 @@ def render_preview(
     video_labels = []
     for index in range(len(image_paths)):
         label = f"v{index}"
+        width, height = (1920, 1080) if video_format == "long" else (1080, 1920)
+        # Subtle Ken Burns motion: each original still slowly zooms in instead of remaining static.
         filter_parts.append(
-            f"[{index}:v]scale=1920:1080:force_original_aspect_ratio=decrease,"
-            f"pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,format=yuv420p[{label}]"
-            if video_format == "long" else
-            f"[{index}:v]scale=1080:1920:force_original_aspect_ratio=decrease,"
-            f"pad=1080:1920:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,format=yuv420p[{label}]"
+            f"[{index}:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
+            f"crop={width}:{height},zoompan=z='min(zoom+0.00045,1.07)':"
+            f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={width}x{height}:fps=25,"
+            f"setsar=1,format=yuv420p[{label}]"
         )
         video_labels.append(f"[{label}]")
     filter_parts.append("".join(video_labels) + f"concat=n={len(image_paths)}:v=1:a=0[vout]")
@@ -171,6 +172,8 @@ def render_preview(
         manifest["rendered_audio_duration_seconds"] = audio_duration
         manifest["scene_timing_scale"] = timing_factor
         manifest["timing_sync_mode"] = "voice_duration_scaled" if has_audio else "script_timing_no_voice"
+        manifest["visual_motion"] = "subtle_ken_burns_zoom_per_scene"
+        manifest["render_style"] = "original_illustrated_cards_with_motion"
         manifest["publishing_status"] = "disabled"
         manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     return output
