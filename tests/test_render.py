@@ -83,7 +83,7 @@ class RenderTests(unittest.TestCase):
                 wav_file.setnchannels(1)
                 wav_file.setsampwidth(2)
                 wav_file.setframerate(8000)
-                wav_file.writeframes(b"\\x00\\x00" * 16000)
+                wav_file.writeframes(b"\x00\x00" * 16000)
             output = folder / "preview-short.mp4"
             calls = []
             def fake_run(args, **kwargs):
