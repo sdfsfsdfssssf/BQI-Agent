@@ -15,6 +15,7 @@ from .visuals import create_visual_package
 from .render import render_preview
 from .media_qc import save_video_qc
 from .voice import synthesize_plan_item
+from .editorial import auto_review_scripts
 import os
 import shutil
 
@@ -27,6 +28,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     ideas = []
     for index, item in enumerate(top, start=1):
         scripts = make_scripts(item)
+        auto_review_scripts(scripts, config)
         qc = quality_report(scripts)
         ideas.append({
             "rank": index,

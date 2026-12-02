@@ -48,7 +48,14 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         qc_path = video_path.with_suffix(".qc.json")
         manifest = _load(manifest_path) if manifest_path.is_file() else {}
         qc = _load(qc_path) if qc_path.is_file() else {}
-        script_approved = script.get("status") == "approved"
+        approval = script.get("approval") or {}
+        script_approved = (
+            script.get("status") == "approved"
+            and approval.get("approval_method") == "automated_quality_gate"
+            and approval.get("passed") is True
+            and bool(approval.get("checks"))
+            and all((approval.get("checks") or {}).values())
+        )
         rights_passed = (manifest.get("rights_preflight") or {}).get("passed") is True
         technical_qc_passed = qc.get("passed_preview_technical_qc") is True
         audio_ok = (qc.get("checks") or {}).get("has_audio") is True

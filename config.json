@@ -37,7 +37,7 @@
   "max_items_per_feed": 15,
   "minimum_score": 2,
   "publishing": {
-    "enabled": false,
-    "reason": "Chưa cấu hình OAuth YouTube và kiểm tra quyền sử dụng tư liệu."
+    "enabled": true,
+    "reason": "Tự động upload chỉ khi release audit xác nhận đủ OAuth, kịch bản vượt automated_quality_gate, quyền sử dụng và technical QC."
   }
 }

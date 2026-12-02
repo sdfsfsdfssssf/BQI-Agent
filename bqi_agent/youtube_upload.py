@@ -93,8 +93,15 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
         raise ValueError(f"Không tìm thấy ý tưởng rank={rank}")
     key = "long_video" if video_format == "long" else "short_video"
     script = idea["scripts"][key]
-    if script.get("status") != "approved":
-        raise RuntimeError("Chặn upload: kịch bản chưa có trạng thái approved.")
+    approval = script.get("approval") or {}
+    if not (
+        script.get("status") == "approved"
+        and approval.get("approval_method") == "automated_quality_gate"
+        and approval.get("passed") is True
+        and bool(approval.get("checks"))
+        and all((approval.get("checks") or {}).values())
+    ):
+        raise RuntimeError("Chặn upload: kịch bản chưa vượt qua automated_quality_gate.")
     manifest_path = plan_file.parent / "production" / f"idea-{rank:02d}-{video_format}-manifest.json"
     if not manifest_path.is_file():
         raise FileNotFoundError("Không tìm thấy production manifest.")
