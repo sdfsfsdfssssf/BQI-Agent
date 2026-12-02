@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: bqi-daily-research
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   research-and-plan:
@@ -29,12 +29,21 @@ jobs:
 
       - name: Install FFmpeg
         run: |
+          if command -v ffmpeg >/dev/null 2>&1 && command -v ffprobe >/dev/null 2>&1; then
+            ffmpeg -version | head -n 1
+            ffprobe -version | head -n 1
+            exit 0
+          fi
           for attempt in 1 2 3; do
-            sudo apt-get update && sudo apt-get install -y ffmpeg && break
-            echo "FFmpeg install attempt $attempt failed; retrying..."
+            timeout 180s sudo apt-get update -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 &&
+            timeout 180s sudo apt-get install -y -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 ffmpeg &&
+            break
+            echo "FFmpeg install attempt $attempt failed or timed out; retrying..."
             sleep $((attempt * 10))
             if [ "$attempt" = "3" ]; then exit 1; fi
           done
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
 
       - name: Install dependencies
         run: |
