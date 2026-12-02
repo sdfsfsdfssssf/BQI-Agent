@@ -90,14 +90,14 @@ jobs:
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           BQI_ALLOW_PUBLIC_UPLOAD: ${{ vars.BQI_ALLOW_PUBLIC_UPLOAD }}
-        run: python scripts/publish_daily.py
+        run: python -m scripts.publish_daily
 
       - name: Check production tool availability
         if: always()
         run: |
           python --version || true
           ffmpeg -version | head -n 1 || true
-          echo "Publishing remains disabled unless OAuth, editorial approval, rights and QC gates all pass."
+          echo "Publisher only uploads when OAuth, automated editorial approval, rights and technical QC gates all pass."
 
       - name: Upload daily report and diagnostics
         if: always()
