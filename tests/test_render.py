@@ -84,6 +84,22 @@ class RenderTests(unittest.TestCase):
                 with patch("soundfile.info", return_value=SimpleNamespace(duration=4.25)):
                     self.assertEqual(_probe_duration(audio), 4.25)
 
+    def test_probe_duration_falls_back_to_ffmpeg_when_libsndfile_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            audio = Path(tmp) / "vieneu-unsupported.wav"
+            audio.write_bytes(b"unreadable by wave and libsndfile")
+            result = SimpleNamespace(
+                returncode=1,
+                stdout="",
+                stderr="Input #0, wav, from 'voice.wav':\\n  Duration: 00:00:04.250, bitrate: 256 kb/s\\n",
+            )
+            with patch("bqi_agent.render.wave.open", side_effect=wave.Error("unsupported WAV")):
+                with patch("soundfile.info", side_effect=RuntimeError("libsndfile decode failed")):
+                    with patch("bqi_agent.render.subprocess.run", return_value=result) as run:
+                        self.assertEqual(_probe_duration(audio), 4.25)
+            self.assertEqual(run.call_args.args[0][0], "ffmpeg")
+            self.assertIn("-hide_banner", run.call_args.args[0])
+
     def test_voice_duration_scales_scenes_and_subtitles_together(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
