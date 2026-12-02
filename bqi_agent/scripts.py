@@ -14,18 +14,29 @@ def _short_title(value: str, max_chars: int = 58) -> str:
     return value if len(value) <= max_chars else value[: max_chars - 1].rstrip() + "…"
 
 
-def _fingerprint(text: str) -> str:
-    return hashlib.sha256(text.casefold().encode("utf-8")).hexdigest()[:16]
+def _safe_comedy_angle(source_title: str) -> str:
+    """Use broad themes only; never put a real person's name/headline into fictional dialogue."""
+    source = source_title.casefold()
+    if any(word in source for word in ("phim", "diễn viên", "đạo diễn", "series")):
+        return "một bộ phim đang được bàn luận"
+    if any(word in source for word in ("tình yêu", "hẹn hò", "crush", "chia tay")):
+        return "một tình huống tình cảm dở khóc dở cười"
+    if any(word in source for word in ("thử thách", "trào lưu", "trend")):
+        return "một thử thách vui nhộn"
+    if any(word in source for word in ("hài", "cười", "tấu hài")):
+        return "một tình huống hài hước"
+    return "một chủ đề giải trí đang được quan tâm"
 
 
 def make_scripts(idea: dict[str, Any]) -> dict[str, Any]:
-    """Create a fictional Vietnamese comedy draft; it is never treated as factual reporting."""
+    """Create a fictional Vietnamese comedy draft without attributing invented actions to real people."""
     topic_value = idea.get("trend_title") or idea.get("title") or idea.get("topic")
     if not topic_value:
         raise ValueError("Idea requires trend_title, title, or topic")
-    topic = _clean_title(str(topic_value))
-    long_title = _short_title(f"Khi cả nhóm thử làm về {topic} và mọi thứ đi quá xa")
-    short_title = _short_title(f"POV: {topic} nhưng hội bạn hiểu sai nhiệm vụ", 90)
+    source_topic = _clean_title(str(topic_value))
+    topic = _safe_comedy_angle(source_topic)
+    long_title = "Khi hội bạn định quay nhanh nhưng mọi thứ đi quá xa"
+    short_title = "POV: Cả nhóm hiểu sai nhiệm vụ trong 30 giây"
 
     long_sections = [
         {
@@ -144,12 +155,13 @@ def make_scripts(idea: dict[str, Any]) -> dict[str, Any]:
     long_script = {
         "format": "long",
         "working_title": long_title,
-        "target_duration": "khoảng 4 phút",
+        "target_duration": "khoảng 2–3 phút (theo tốc độ đọc giọng hiện tại)",
         "status": "draft_needs_editorial_review",
         "opening_hook": long_sections[0]["narration"],
         "sections": long_sections,
         "production_notes": [
-            "Kịch bản hài hư cấu nguyên bản, nhân vật Nam, Vy và Bảo đều là nhân vật tưởng tượng.",
+            "Kịch bản hài hư cấu nguyên bản; Nam, Vy và Bảo là nhân vật tưởng tượng.",
+            "Chỉ dùng xu hướng để chọn chủ đề chung; không gán lời nói hoặc hành động hư cấu cho người thật.",
             "Cần biên tập lời thoại, kiểm tra nhịp kể và thử đọc trước khi phát hành.",
             "Không biến tiêu đề RSS thành khẳng định sự thật; RSS chỉ là nguồn gợi ý chủ đề.",
         ],
@@ -157,7 +169,7 @@ def make_scripts(idea: dict[str, Any]) -> dict[str, Any]:
     short_script = {
         "format": "short",
         "working_title": short_title,
-        "target_duration": "khoảng 48 giây",
+        "target_duration": "khoảng 25–35 giây (theo tốc độ đọc giọng hiện tại)",
         "status": "draft_needs_editorial_review",
         "beats": short_beats,
         "production_notes": [
@@ -165,10 +177,11 @@ def make_scripts(idea: dict[str, Any]) -> dict[str, Any]:
             "Cần kiểm tra khả năng đọc phụ đề trên màn hình điện thoại.",
         ],
     }
-    combined = long_script["working_title"] + "|" + short_script["working_title"]
+    combined = source_topic + "|" + long_script["working_title"] + "|" + short_script["working_title"]
     return {
         "topic": topic,
-        "topic_fingerprint": _fingerprint(topic),
+        "topic_fingerprint": _fingerprint(source_topic),
+        "source_topic": source_topic,
         "long_video": long_script,
         "short_video": short_script,
         "script_fingerprint": _fingerprint(combined),

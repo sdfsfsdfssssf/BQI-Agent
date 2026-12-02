@@ -21,6 +21,17 @@ class ScriptStudioTests(unittest.TestCase):
         self.assertEqual(scripts["short_video"]["format"], "short")
         self.assertTrue(scripts["topic_fingerprint"])
 
+    def test_real_person_names_from_trend_headlines_are_not_inserted_into_fiction(self):
+        source = "Võ Điền Gia Huy lên tiếng về danh xưng F4 Việt Nam"
+        scripts = make_scripts({"trend_title": source})
+        generated_text = scripts["long_video"]["working_title"] + " " + " ".join(
+            section["narration"] for section in scripts["long_video"]["sections"]
+        )
+        self.assertNotIn("Võ Điền Gia Huy", generated_text)
+        self.assertNotIn("F4 Việt Nam", generated_text)
+        self.assertEqual(scripts["source_topic"], source)
+        self.assertEqual(scripts["topic"], "một chủ đề giải trí đang được quan tâm")
+
     def test_drafts_are_not_approved_for_production(self):
         scripts = make_scripts({"trend_title": "Một câu chuyện giải trí"})
         report = quality_report(scripts)
