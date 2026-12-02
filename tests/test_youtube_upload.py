@@ -1,0 +1,41 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from bqi_agent.youtube_upload import upload_approved_plan_item
+
+
+class YouTubeUploadGateTests(unittest.TestCase):
+    def test_blocks_unapproved_script_before_network(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            plan = root / "plan.json"
+            plan.write_text(json.dumps({"ideas": [{
+                "rank": 1,
+                "scripts": {"short_video": {"status": "draft_needs_editorial_review", "working_title": "Test"}}
+            }]}), encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "chưa có trạng thái approved"):
+                upload_approved_plan_item(plan, 1, "short", root / "video.mp4")
+
+    def test_blocks_when_rights_preflight_is_not_passed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            plan = root / "plan.json"
+            plan.write_text(json.dumps({"ideas": [{
+                "rank": 1,
+                "scripts": {"short_video": {"status": "approved", "working_title": "Test"}}
+            }]}), encoding="utf-8")
+            folder = root / "production"
+            folder.mkdir()
+            (folder / "idea-01-short-manifest.json").write_text(json.dumps({
+                "rights_preflight": {"passed": False}
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "rights_preflight chưa passed"):
+                upload_approved_plan_item(plan, 1, "short", root / "video.mp4")
+
+
+if __name__ == "__main__":
+    unittest.main()
