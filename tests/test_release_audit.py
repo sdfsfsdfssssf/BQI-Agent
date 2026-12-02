@@ -14,8 +14,12 @@ class ReleaseAuditTests(unittest.TestCase):
         plan.write_text(json.dumps({"ideas": [{
             "rank": 1,
             "scripts": {
-                "long_video": {"status": "approved" if approved else "draft_needs_editorial_review"},
-                "short_video": {"status": "approved" if approved else "draft_needs_editorial_review"},
+                "long_video": {"status": "approved" if approved else "draft_needs_editorial_review",
+                               "approval": {"approval_method": "automated_quality_gate", "passed": approved,
+                                            "checks": {"title": approved}}},
+                "short_video": {"status": "approved" if approved else "draft_needs_editorial_review",
+                                "approval": {"approval_method": "automated_quality_gate", "passed": approved,
+                                             "checks": {"title": approved}}},
             },
         }]}), encoding="utf-8")
         (root / "config.json").write_text(json.dumps({"publishing": {"enabled": True}}), encoding="utf-8")

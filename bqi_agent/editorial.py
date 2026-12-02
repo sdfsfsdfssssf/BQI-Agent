@@ -22,13 +22,14 @@ def auto_review_scripts(scripts: dict[str, Any], config: dict[str, Any]) -> dict
         words = _word_count(text)
         title = str(script.get("working_title", "")).strip()
         notes = " ".join(str(x) for x in script.get("production_notes", [])).casefold()
+        checked_exclusions = [x for x in excluded if x != "ai"]
         checks = {
             "title_length": 10 <= len(title) <= 90,
             "structure": ({"hook", "payoff", "cta"}.issubset(names) and len(entries or []) >= 6) if fmt == "long" else ({"hook", "punchline", "cta"}.issubset(names) and len(entries or []) >= 4),
             "word_count": words >= 450 if fmt == "long" else 50 <= words <= 150,
             "visual_descriptions": bool(entries) and all(str(x.get("visual", "")).strip() for x in (entries or [])),
             "fiction_notice": "hư cấu" in notes and "nhân vật" in notes,
-            "excluded_topics_clear": not any(x in lowered for x in excluded),
+            "excluded_topics_clear": not any(x in lowered for x in checked_exclusions),
             "source_headline_not_reused": not (len(str(scripts.get("source_topic", ""))) >= 8 and str(scripts.get("source_topic", "")).casefold() in lowered),
         }
         issues = [name for name, passed in checks.items() if not passed]

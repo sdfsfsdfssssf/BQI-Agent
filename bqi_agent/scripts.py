@@ -179,7 +179,7 @@ def make_scripts(idea: dict[str, Any]) -> dict[str, Any]:
         "status": "draft_needs_editorial_review",
         "beats": short_beats,
         "production_notes": [
-            "Kịch bản hư cấu nguyên bản; không sử dụng footage nguồn RSS.",
+            "Kịch bản hư cấu nguyên bản; nhân vật Nam, Vy và Bảo đều là nhân vật tưởng tượng; không sử dụng footage nguồn RSS.",
             "Cần kiểm tra khả năng đọc phụ đề trên màn hình điện thoại.",
         ],
     }
