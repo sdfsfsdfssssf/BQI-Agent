@@ -34,7 +34,8 @@ class YouTubeUploadGateTests(unittest.TestCase):
             folder = root / "production"
             folder.mkdir()
             (folder / "idea-01-short-manifest.json").write_text(json.dumps({
-                "rights_preflight": {"passed": True}
+                "rights_preflight": {"passed": True},
+                "voice_provider": "VieNeu-TTS v3 Turbo (Thái Sơn)"
             }), encoding="utf-8")
             import os
             os.environ["BQI_STOCK_RIGHTS_CONFIRMED"] = "YES"
