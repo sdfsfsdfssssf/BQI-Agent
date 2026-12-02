@@ -5,6 +5,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from .render import _probe_duration, _scaled_srt
+
 
 def _run(args: list[str], timeout: int = 1200) -> None:
     result = subprocess.run(args, capture_output=True, text=True, timeout=timeout, check=False)
@@ -58,6 +60,11 @@ def render_stock_preview(
             return int(m) * 60 + int(s)
         durations.append(max(1, secs(end) - secs(start)))
     total = sum(durations)
+    voice_duration = _probe_duration(voice)
+    scale = voice_duration / total
+    durations = [duration * scale for duration in durations]
+    synced_srt = folder / f"preview-{video_format}.srt"
+    _scaled_srt(srt, synced_srt, scale)
     args = ["-y"]
     for asset, duration in zip(assets, durations):
         clip = Path(asset["local_path"])
@@ -67,7 +74,7 @@ def render_stock_preview(
     voice_index = len(assets)
     args += ["-i", str(voice)]
     subtitle_index = voice_index + 1
-    args += ["-i", str(srt)]
+    args += ["-i", str(synced_srt)]
     filters = []
     labels = []
     for i, duration in enumerate(durations):
@@ -93,6 +100,9 @@ def render_stock_preview(
         "render_status": "real_stock_footage_preview_created_not_publishable",
         "render_style": "Pixabay real stock footage + voice-over + embedded subtitles",
         "footage_count": len(assets),
+        "voice_duration_seconds": voice_duration,
+        "scene_timing_scale": scale,
+        "subtitle_file": str(synced_srt),
         "voice_file": str(voice),
         "video_file": str(output),
         "rights_status": "content_specific_rights_review_required",
