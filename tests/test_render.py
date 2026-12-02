@@ -54,6 +54,8 @@ class RenderTests(unittest.TestCase):
             with patch("bqi_agent.render.subprocess.run", side_effect=recording_run):
                 result = render_preview(plan, 1, "short")
             self.assertIn("-filter_complex", captured["args"])
+            self.assertLess(captured["args"].index("-i"), captured["args"].index("-filter_complex"))
+            self.assertLess(captured["args"].index("-filter_complex"), captured["args"].index("-map"))
             self.assertIn("concat=n=1:v=1:a=0", " ".join(captured["args"]))
             self.assertIn("mov_text", captured["args"])
             self.assertEqual(result, output)

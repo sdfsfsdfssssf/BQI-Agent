@@ -89,14 +89,18 @@ def render_preview(
         )
         video_labels.append(f"[{label}]")
     filter_parts.append("".join(video_labels) + f"concat=n={len(image_paths)}:v=1:a=0[vout]")
-    args += ["-filter_complex", ";".join(filter_parts), "-map", "[vout]"]
+    # Add every input before output options: FFmpeg applies options positionally.
     audio_index = len(image_paths)
     if audio.is_file():
-        args += ["-i", str(audio), "-map", f"{audio_index}:a:0", "-c:a", "aac", "-b:a", "192k", "-shortest"]
+        args += ["-i", str(audio)]
+    subtitle_index = audio_index + (1 if audio.is_file() else 0)
+    args += ["-i", str(srt)]
+    args += ["-filter_complex", ";".join(filter_parts), "-map", "[vout]"]
+    if audio.is_file():
+        args += ["-map", f"{audio_index}:a:0", "-c:a", "aac", "-b:a", "192k", "-shortest"]
     else:
         args += ["-an"]
-    subtitle_index = audio_index + (1 if audio.is_file() else 0)
-    args += ["-i", str(srt), "-map", f"{subtitle_index}:0", "-c:s", "mov_text",
+    args += ["-map", f"{subtitle_index}:0", "-c:s", "mov_text",
              "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
              "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(output)]
     _run_ffmpeg(args, executable=ffmpeg)
