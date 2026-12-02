@@ -72,6 +72,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
             (manifest.get("rights_preflight") or {}).get("passed") is True
             and stock_rights_gate
         )
+        natural_voice_passed = str(manifest.get("voice_provider", "")).startswith("VieNeu-TTS v3 Turbo")
         technical_qc_passed = qc.get("passed_preview_technical_qc") is True
         audio_ok = (qc.get("checks") or {}).get("has_audio") is True
         subtitles_ok = (qc.get("checks") or {}).get("has_embedded_subtitles") is True
@@ -80,6 +81,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
             "rights_preflight_passed": rights_passed,
             "real_footage_present": real_footage_present,
             "stock_rights_confirmed": stock_rights_confirmed,
+            "natural_voice_passed": natural_voice_passed,
             "technical_qc_passed": technical_qc_passed,
             "audio_present": audio_ok,
             "embedded_subtitles_present": subtitles_ok,
@@ -90,6 +92,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
             ("rights_preflight_passed", f"{fmt}: chưa có footage thật hoặc chưa xác nhận quyền sử dụng."),
             ("real_footage_present", f"{fmt}: thiếu footage thật đủ cho mọi cảnh."),
             ("stock_rights_confirmed", f"{fmt}: chủ kênh chưa xác nhận quyền sử dụng footage."),
+            ("natural_voice_passed", f"{fmt}: chưa có giọng VieNeu neural tự nhiên."),
             ("technical_qc_passed", f"{fmt}: technical QC chưa đạt."),
             ("audio_present", f"{fmt}: chưa xác nhận có âm thanh."),
             ("embedded_subtitles_present", f"{fmt}: chưa xác nhận có phụ đề nhúng."),
@@ -110,7 +113,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
 
     base_ready = all(
         item["script_approved"] and item["rights_preflight_passed"]
-        and item["technical_qc_passed"] and item["audio_present"]
+        and item["natural_voice_passed"] and item["technical_qc_passed"] and item["audio_present"]
         and item["embedded_subtitles_present"] and item["preview_exists"]
         for item in formats.values()
     )
