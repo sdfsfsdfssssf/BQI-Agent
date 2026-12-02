@@ -6,11 +6,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from bqi_agent.media_qc import inspect_video, save_video_qc
+from bqi_agent.media_qc import inspect_video
 
 
 class MediaQCTests(unittest.TestCase):
-    def test_orientation_and_audio_are_checked(self):
+    def test_orientation_audio_and_subtitle_durations_are_checked(self):
         with tempfile.TemporaryDirectory() as tmp:
             video = Path(tmp) / "short.mp4"
             video.write_bytes(b"mp4")
@@ -18,7 +18,7 @@ class MediaQCTests(unittest.TestCase):
                 "streams": [
                     {"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920},
                     {"codec_type": "audio", "codec_name": "aac", "duration": "48.5"},
-                    {"codec_type": "subtitle", "codec_name": "mov_text"}
+                    {"codec_type": "subtitle", "codec_name": "mov_text", "duration": "48.5"}
                 ],
                 "format": {"duration": "48.5"}
             }
@@ -31,9 +31,9 @@ class MediaQCTests(unittest.TestCase):
             self.assertTrue(report["passed_preview_technical_qc"])
             self.assertEqual(report["duration_seconds"], 48.5)
             self.assertTrue(report["checks"]["audio_duration_matches_video"])
-            self.assertTrue(report["checks"]["has_embedded_subtitles"])
+            self.assertTrue(report["checks"]["subtitle_duration_matches_video"])
 
-    def test_silent_preview_fails_audio_check(self):
+    def test_silent_preview_and_missing_subtitle_fail(self):
         with tempfile.TemporaryDirectory() as tmp:
             video = Path(tmp) / "long.mp4"
             video.write_bytes(b"mp4")
@@ -50,6 +50,7 @@ class MediaQCTests(unittest.TestCase):
             self.assertFalse(report["passed_preview_technical_qc"])
             self.assertFalse(report["checks"]["has_audio"])
             self.assertFalse(report["checks"]["has_embedded_subtitles"])
+            self.assertFalse(report["checks"]["subtitle_duration_matches_video"])
 
 
 if __name__ == "__main__":

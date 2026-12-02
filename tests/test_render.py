@@ -10,6 +10,25 @@ from bqi_agent.render import render_preview
 
 
 class RenderTests(unittest.TestCase):
+    def _fixture(self, root: Path):
+        plan = root / "plan.json"
+        plan.write_text(json.dumps({"ideas": [{
+            "rank": 1, "scripts": {"short_video": {"beats": [
+                {"time": "00:00-00:03", "name": "Hook", "dialogue": "Xin chào"}
+            ]}}
+        }]}), encoding="utf-8")
+        folder = root / "production/idea-01-short"
+        visuals = folder / "visuals"
+        visuals.mkdir(parents=True)
+        image = visuals / "scene-01.png"
+        image.write_bytes(b"png")
+        (folder / "visuals-manifest.json").write_text(json.dumps({
+            "third_party_media_used": False, "files": [str(image)]
+        }), encoding="utf-8")
+        srt = root / "production/idea-01-short.srt"
+        srt.write_text("1\n00:00:00,000 --> 00:00:03,000\nXin chào\n", encoding="utf-8")
+        return plan, folder, srt
+
     def test_preview_requires_original_visual_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
             plan = Path(tmp) / "plan.json"
@@ -24,34 +43,18 @@ class RenderTests(unittest.TestCase):
     def test_preview_calls_ffmpeg_and_updates_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            plan = root / "plan.json"
-            plan.write_text(json.dumps({"ideas": [{
-                "rank": 1, "scripts": {"short_video": {"beats": [
-                    {"time": "00:00-00:03", "name": "Hook", "dialogue": "Xin chào"}
-                ]}}
-            }]}), encoding="utf-8")
-            folder = root / "production/idea-01-short"
-            visuals = folder / "visuals"
-            visuals.mkdir(parents=True)
-            image = visuals / "scene-01.png"
-            image.write_bytes(b"png")
-            (folder / "visuals-manifest.json").write_text(json.dumps({
-                "third_party_media_used": False, "files": [str(image)]
-            }), encoding="utf-8")
-            (root / "production/idea-01-short.srt").write_text("1\n00:00:00,000 --> 00:00:03,000\nXin chào\n", encoding="utf-8")
+            plan, folder, srt = self._fixture(root)
             output = folder / "preview-short.mp4"
+            captured = {}
             def fake_run(args, **kwargs):
+                captured["args"] = args
                 output.write_bytes(b"fake-mp4")
                 class Result:
                     returncode = 0
                     stdout = ""
                     stderr = ""
                 return Result()
-            captured = {}
-            def recording_run(args, **kwargs):
-                captured["args"] = args
-                return fake_run(args, **kwargs)
-            with patch("bqi_agent.render.subprocess.run", side_effect=recording_run):
+            with patch("bqi_agent.render.subprocess.run", side_effect=fake_run):
                 result = render_preview(plan, 1, "short")
             self.assertIn("-filter_complex", captured["args"])
             self.assertLess(captured["args"].index("-i"), captured["args"].index("-filter_complex"))
@@ -59,9 +62,33 @@ class RenderTests(unittest.TestCase):
             self.assertIn("concat=n=1:v=1:a=0", " ".join(captured["args"]))
             self.assertIn("mov_text", captured["args"])
             self.assertEqual(result, output)
-            manifest = json.loads((folder / "short-manifest.json").read_text(encoding="utf-8")) if (folder / "short-manifest.json").exists() else {}
-            # The production package's original manifest is not required for a preview test.
             self.assertTrue(output.is_file())
+
+    def test_voice_duration_scales_scenes_and_subtitles_together(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            plan, folder, srt = self._fixture(root)
+            audio = root / "production/idea-01-short-voice.wav"
+            audio.write_bytes(b"wav")
+            output = folder / "preview-short.mp4"
+            calls = []
+            def fake_run(args, **kwargs):
+                calls.append(args)
+                class Result:
+                    returncode = 0
+                    stdout = "2.0\n" if args[0] == "ffprobe" else ""
+                    stderr = ""
+                if args[0] != "ffprobe":
+                    output.write_bytes(b"fake-mp4")
+                return Result()
+            with patch("bqi_agent.render.subprocess.run", side_effect=fake_run):
+                render_preview(plan, 1, "short", voice_path=audio)
+            self.assertEqual(len(calls), 2)
+            ffmpeg_args = calls[1]
+            self.assertIn("2.000000", ffmpeg_args)
+            synced_srt = output.with_suffix(".srt")
+            self.assertIn("00:00:02,000", synced_srt.read_text(encoding="utf-8"))
+            self.assertNotIn("00:00:03,000", synced_srt.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

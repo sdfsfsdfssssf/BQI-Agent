@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -32,6 +31,7 @@ def inspect_video(path: str | Path, video_format: str, ffprobe: str = "ffprobe")
     width, height = int(video.get("width", 0)), int(video.get("height", 0))
     duration = float((data.get("format") or {}).get("duration", 0) or 0)
     audio_duration = float((audio or {}).get("duration", 0) or 0)
+    subtitle_duration = float((subtitle or {}).get("duration", 0) or 0)
     expected = (height > width) if video_format == "short" else (width > height)
     checks = {
         "has_video": True,
@@ -41,6 +41,7 @@ def inspect_video(path: str | Path, video_format: str, ffprobe: str = "ffprobe")
         "has_audio": audio is not None and audio_duration > 0,
         "audio_duration_matches_video": audio is not None and abs(audio_duration - duration) <= 1.5,
         "has_embedded_subtitles": subtitle is not None and subtitle.get("codec_name") == "mov_text",
+        "subtitle_duration_matches_video": subtitle is not None and subtitle_duration > 0 and abs(subtitle_duration - duration) <= 1.5,
         "h264_video": video.get("codec_name") == "h264",
     }
     return {
@@ -53,6 +54,7 @@ def inspect_video(path: str | Path, video_format: str, ffprobe: str = "ffprobe")
         "audio_codec": audio.get("codec_name") if audio else None,
         "audio_duration_seconds": audio_duration,
         "subtitle_codec": subtitle.get("codec_name") if subtitle else None,
+        "subtitle_duration_seconds": subtitle_duration,
         "checks": checks,
         "passed_preview_technical_qc": all(checks.values()),
         "note": "Kỹ thuật đạt không đồng nghĩa đã duyệt nội dung hoặc bản quyền.",

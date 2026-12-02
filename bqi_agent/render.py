@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
-import tempfile
 from pathlib import Path
 from typing import Any
+
+
+_TIMESTAMP = re.compile(r"(?<!\d)(\d{2}):(\d{2}):(\d{2}),(\d{3})(?!\d)")
 
 
 def _duration(time_range: str) -> float:
@@ -15,6 +18,46 @@ def _duration(time_range: str) -> float:
         minutes, secs = stamp.strip().split(":")
         return int(minutes) * 60 + int(secs)
     return float(seconds(end) - seconds(start))
+
+
+def _probe_duration(path: Path, ffprobe: str = "ffprobe") -> float:
+    try:
+        result = subprocess.run(
+            [ffprobe, "-v", "error", "-show_entries", "format=duration",
+             "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+            capture_output=True, text=True, timeout=60, check=False,
+        )
+    except FileNotFoundError as exc:
+        raise RuntimeError("Không tìm thấy ffprobe để đồng bộ thời lượng giọng đọc.") from exc
+    if result.returncode:
+        detail = (result.stderr or result.stdout or "ffprobe failed").strip()
+        raise RuntimeError(f"Không đọc được thời lượng WAV: {detail[-1200:]}")
+    try:
+        duration = float(result.stdout.strip())
+    except ValueError as exc:
+        raise RuntimeError(f"ffprobe trả về thời lượng không hợp lệ: {result.stdout!r}") from exc
+    if duration <= 0:
+        raise RuntimeError("Tệp WAV có thời lượng bằng 0.")
+    return duration
+
+
+def _scaled_srt(source: Path, destination: Path, factor: float) -> Path:
+    if factor <= 0:
+        raise ValueError("SRT timing scale must be positive")
+    content = source.read_text(encoding="utf-8")
+
+    def replace(match: re.Match[str]) -> str:
+        hours, minutes, seconds, millis = map(int, match.groups())
+        total_ms = ((hours * 60 + minutes) * 60 + seconds) * 1000 + millis
+        scaled = max(0, round(total_ms * factor))
+        h, remainder = divmod(scaled, 3_600_000)
+        m, remainder = divmod(remainder, 60_000)
+        s, ms = divmod(remainder, 1000)
+        return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(_TIMESTAMP.sub(replace, content), encoding="utf-8")
+    return destination
 
 
 def _run_ffmpeg(args: list[str], executable: str = "ffmpeg", timeout: int = 900) -> None:
@@ -35,8 +78,9 @@ def render_preview(
     output_path: str | Path | None = None,
     voice_path: str | Path | None = None,
     ffmpeg: str = "ffmpeg",
+    ffprobe: str = "ffprobe",
 ) -> Path:
-    """Render a preview from original generated scene cards. Never publishes or fetches media."""
+    """Render original scene cards with scene timing and captions synced to actual voice duration."""
     if video_format not in {"long", "short"}:
         raise ValueError("video_format must be 'long' or 'short'")
     plan_file = Path(plan_path)
@@ -62,20 +106,31 @@ def render_preview(
     audio = Path(voice_path).expanduser() if voice_path else plan_file.parent / "production" / f"idea-{rank:02d}-{video_format}-voice.wav"
     if voice_path and not audio.is_file():
         raise FileNotFoundError(f"Không tìm thấy voice WAV: {audio}")
-    if output_path is None:
-        output = folder / f"preview-{video_format}.mp4"
-    else:
-        output = Path(output_path)
+    has_audio = audio.is_file()
+    output = folder / f"preview-{video_format}.mp4" if output_path is None else Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
-    srt = plan_file.parent / "production" / f"idea-{rank:02d}-{video_format}.srt"
-    if not srt.is_file():
-        raise FileNotFoundError(f"Không tìm thấy phụ đề: {srt}")
+    source_srt = plan_file.parent / "production" / f"idea-{rank:02d}-{video_format}.srt"
+    if not source_srt.is_file():
+        raise FileNotFoundError(f"Không tìm thấy phụ đề: {source_srt}")
 
-    # Use one looping input per image. This is more reliable than treating stills as
-    # single-frame files in the concat demuxer, and gives each scene an explicit duration.
+    nominal_durations = [_duration(entry["time"]) for entry in entries]
+    nominal_total = sum(nominal_durations)
+    if nominal_total <= 0:
+        raise ValueError("Tổng thời lượng cảnh phải lớn hơn 0.")
+    if has_audio:
+        audio_duration = _probe_duration(audio, ffprobe)
+        timing_factor = audio_duration / nominal_total
+        scene_durations = [duration * timing_factor for duration in nominal_durations]
+        subtitle_path = _scaled_srt(source_srt, output.with_suffix(".srt"), timing_factor)
+    else:
+        audio_duration = None
+        timing_factor = 1.0
+        scene_durations = nominal_durations
+        subtitle_path = source_srt
+
     args: list[str] = ["-y"]
-    for image, entry in zip(image_paths, entries):
-        args += ["-loop", "1", "-framerate", "25", "-t", f"{_duration(entry['time']):.3f}", "-i", str(image)]
+    for image, duration in zip(image_paths, scene_durations):
+        args += ["-loop", "1", "-framerate", "25", "-t", f"{duration:.6f}", "-i", str(image)]
     filter_parts = []
     video_labels = []
     for index in range(len(image_paths)):
@@ -89,14 +144,13 @@ def render_preview(
         )
         video_labels.append(f"[{label}]")
     filter_parts.append("".join(video_labels) + f"concat=n={len(image_paths)}:v=1:a=0[vout]")
-    # Add every input before output options: FFmpeg applies options positionally.
     audio_index = len(image_paths)
-    if audio.is_file():
+    if has_audio:
         args += ["-i", str(audio)]
-    subtitle_index = audio_index + (1 if audio.is_file() else 0)
-    args += ["-i", str(srt)]
+    subtitle_index = audio_index + (1 if has_audio else 0)
+    args += ["-i", str(subtitle_path)]
     args += ["-filter_complex", ";".join(filter_parts), "-map", "[vout]"]
-    if audio.is_file():
+    if has_audio:
         args += ["-map", f"{audio_index}:a:0", "-c:a", "aac", "-b:a", "192k", "-shortest"]
     else:
         args += ["-an"]
@@ -111,8 +165,12 @@ def render_preview(
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         manifest["render_status"] = "preview_rendered_not_publishable"
         manifest["preview_file"] = str(output)
-        manifest["audio_included"] = audio.is_file()
-        manifest["subtitle_sidecar"] = str(srt)
+        manifest["audio_included"] = has_audio
+        manifest["subtitle_sidecar"] = str(subtitle_path)
+        manifest["nominal_script_duration_seconds"] = nominal_total
+        manifest["rendered_audio_duration_seconds"] = audio_duration
+        manifest["scene_timing_scale"] = timing_factor
+        manifest["timing_sync_mode"] = "voice_duration_scaled" if has_audio else "script_timing_no_voice"
         manifest["publishing_status"] = "disabled"
         manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     return output
