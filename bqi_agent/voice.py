@@ -59,6 +59,28 @@ def synthesize_text(
     return output
 
 
+def synthesize_natural_text(
+    text: str,
+    output_path: str | Path,
+    voice: str = "Thái Sơn",
+) -> Path:
+    """Generate natural Vietnamese narration with VieNeu-TTS v3 Turbo preset voices."""
+    try:
+        from vieneu import Vieneu
+    except ImportError as exc:
+        raise RuntimeError("VieNeu-TTS chưa được cài. Cài package 'vieneu>=3.3.0'.") from exc
+    if not text.strip():
+        raise ValueError("Không có lời thoại để tạo giọng đọc.")
+    output = Path(output_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    engine = Vieneu()
+    audio = engine.infer(text.strip(), voice=voice)
+    engine.save(audio, str(output))
+    if not output.is_file() or output.stat().st_size == 0:
+        raise RuntimeError("VieNeu-TTS kết thúc nhưng không tạo được WAV.")
+    return output
+
+
 def synthesize_plan_item(
     plan_path: str | Path,
     rank: int,
@@ -76,21 +98,45 @@ def synthesize_plan_item(
     key = "long_video" if video_format == "long" else "short_video"
     script = idea["scripts"][key]
     text = script_text(script)
-    selected_model = model_path or os.environ.get("PIPER_MODEL_PATH")
-    if not selected_model:
-        raise RuntimeError("Hãy đặt biến môi trường PIPER_MODEL_PATH trỏ tới mô hình giọng đọc tiếng Việt.")
     output_dir = plan_file.parent / "production"
     output_path = output_dir / f"idea-{rank:02d}-{video_format}-voice.wav"
-    result = synthesize_text(text, selected_model, output_path)
+    provider = os.environ.get("BQI_TTS_PROVIDER", "vieneu").casefold()
+    if provider == "vieneu":
+        voice_name = os.environ.get("BQI_TTS_VOICE", "Thái Sơn")
+        result = synthesize_natural_text(text, output_path, voice=voice_name)
+        provider_label = f"VieNeu-TTS v3 Turbo ({voice_name})"
+    elif provider == "piper":
+        selected_model = model_path or os.environ.get("PIPER_MODEL_PATH")
+        if not selected_model:
+            raise RuntimeError("Hãy đặt PIPER_MODEL_PATH để dùng Piper fallback.")
+        result = synthesize_text(text, selected_model, output_path)
+        provider_label = "Piper TTS fallback"
+    else:
+        raise ValueError("BQI_TTS_PROVIDER chỉ nhận 'vieneu' hoặc 'piper'.")
     manifest_path = output_dir / f"idea-{rank:02d}-{video_format}-manifest.json"
     if manifest_path.is_file():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         manifest["voice_status"] = "generated"
-        manifest["voice_provider"] = "Piper TTS (local model)"
+        manifest["voice_provider"] = provider_label
         manifest["voice_file"] = result.name
         assets = list(manifest.get("asset_register") or [])
         attributions = list(manifest.get("attributions") or [])
-        if "vais1000" in Path(selected_model).name.casefold():
+        if provider == "vieneu":
+            attribution = (
+                "Giọng đọc: VieNeu-TTS v3 Turbo; model và preset voices Apache-2.0; "
+                "dự án gốc https://github.com/pnnbao97/VieNeu-TTS; "
+                "model card https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo"
+            )
+            assets.append({
+                "path": result.name,
+                "source": "VieNeu-TTS v3 Turbo preset voice",
+                "license": "Apache-2.0",
+                "permission_verified": True,
+                "attribution": attribution,
+            })
+            if attribution not in attributions:
+                attributions.append(attribution)
+        elif "vais1000" in Path(selected_model).name.casefold():
             attribution = (
                 "Giọng đọc: Piper vais1000 (mô hình thuộc rhasspy/piper-voices, giấy phép MIT); "
                 "dữ liệu giọng nói Vais-1000 Vietnamese Speech Synthesis Corpus (CC BY 4.0): "
