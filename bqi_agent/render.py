@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 
-_TIMESTAMP = re.compile(r"(?<!\\d)(\\d{2}):(\\d{2}):(\\d{2}),(\\d{3})(?!\\d)")
+_TIMESTAMP = re.compile(r"(?<!\d)(\d{2}):(\d{2}):(\d{2}),(\d{3})(?!\d)")
 
 
 def _duration(time_range: str) -> float:
