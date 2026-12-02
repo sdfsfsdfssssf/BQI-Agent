@@ -20,7 +20,10 @@ def _fingerprint(text: str) -> str:
 
 def make_scripts(idea: dict[str, Any]) -> dict[str, Any]:
     """Create original, editable first-draft structures without copying source media."""
-    topic = _clean_title(idea["trend_title"])
+    topic_value = idea.get("trend_title") or idea.get("title") or idea.get("topic")
+    if not topic_value:
+        raise ValueError("Idea requires trend_title, title, or topic")
+    topic = _clean_title(str(topic_value))
     long_title = _short_title(f"Khi {topic}: Chuyện gì sẽ xảy ra?")
     short_title = _short_title(f"POV: {topic} và cái kết không ai ngờ", 90)
 

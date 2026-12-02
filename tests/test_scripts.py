@@ -5,6 +5,10 @@ from bqi_agent.scripts import make_scripts
 
 
 class ScriptStudioTests(unittest.TestCase):
+    def test_accepts_ranked_rss_item_title_field(self):
+        result = make_scripts({"title": "Một tình huống hài hước"})
+        self.assertIn("tình huống hài hước", result["topic"])
+
     def test_generates_long_and_short_drafts(self):
         scripts = make_scripts({"trend_title": "Tình huống hài hước trong lớp học"})
         self.assertEqual(scripts["long_video"]["format"], "long")
