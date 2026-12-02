@@ -188,6 +188,7 @@ def make_scripts(idea: dict[str, Any]) -> dict[str, Any]:
         "topic": topic,
         "topic_fingerprint": _fingerprint(source_topic),
         "source_topic": source_topic,
+        "source_evidence": idea.get("source_evidence"),
         "long_video": long_script,
         "short_video": short_script,
         "script_fingerprint": _fingerprint(combined),
