@@ -151,7 +151,7 @@ def render_preview(
     args += ["-i", str(subtitle_path)]
     args += ["-filter_complex", ";".join(filter_parts), "-map", "[vout]"]
     if has_audio:
-        args += ["-map", f"{audio_index}:a:0", "-c:a", "aac", "-b:a", "192k", "-shortest"]
+        args += ["-map", f"{audio_index}:a:0", "-c:a", "aac", "-b:a", "192k"]
     else:
         args += ["-an"]
     args += ["-map", f"{subtitle_index}:0", "-c:s", "mov_text",

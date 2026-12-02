@@ -61,6 +61,7 @@ class RenderTests(unittest.TestCase):
             self.assertLess(captured["args"].index("-filter_complex"), captured["args"].index("-map"))
             self.assertIn("concat=n=1:v=1:a=0", " ".join(captured["args"]))
             self.assertIn("mov_text", captured["args"])
+            self.assertNotIn("-shortest", captured["args"])
             self.assertEqual(result, output)
             self.assertTrue(output.is_file())
 
