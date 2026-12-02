@@ -96,6 +96,26 @@ def render_stock_preview(
     _run([ffmpeg, *args])
     if not output.is_file() or output.stat().st_size == 0:
         raise RuntimeError("FFmpeg did not create a non-empty MP4")
+
+    # Keep the canonical production manifest in sync with the actual rendered
+    # deliverable; verify_daily.py and release_audit.py consume this file.
+    production_manifest_path = plan_file.parent / "production" / f"idea-{rank:02d}-{video_format}-manifest.json"
+    if production_manifest_path.is_file():
+        production_manifest = json.loads(production_manifest_path.read_text(encoding="utf-8"))
+        production_manifest["render_status"] = "stock_footage_preview_rendered_not_publishable"
+        production_manifest["preview_file"] = str(output)
+        production_manifest["audio_included"] = True
+        production_manifest["subtitle_sidecar"] = str(synced_srt)
+        production_manifest["voice_file"] = str(voice)
+        production_manifest["nominal_script_duration_seconds"] = total
+        production_manifest["rendered_audio_duration_seconds"] = voice_duration
+        production_manifest["scene_timing_scale"] = scale
+        production_manifest["timing_sync_mode"] = "voice_duration_scaled"
+        production_manifest["publishing_status"] = "disabled"
+        production_manifest_path.write_text(
+            json.dumps(production_manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+
     report = {
         "render_status": "real_stock_footage_preview_created_not_publishable",
         "render_style": "Pixabay real stock footage + voice-over + embedded subtitles",
