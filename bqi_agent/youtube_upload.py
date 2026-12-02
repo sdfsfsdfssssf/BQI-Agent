@@ -109,6 +109,8 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
     rights = manifest.get("rights_preflight") or {}
     if rights.get("passed") is not True:
         raise RuntimeError("Chặn upload: rights_preflight chưa passed; cần xác minh giấy phép mọi tài nguyên.")
+    if not str(manifest.get("voice_provider", "")).startswith("VieNeu-TTS v3 Turbo"):
+        raise RuntimeError("Chặn upload: yêu cầu giọng VieNeu-TTS neural tự nhiên.")
     if os.environ.get("BQI_STOCK_RIGHTS_CONFIRMED") != "YES":
         raise RuntimeError("Chặn upload: chủ kênh chưa xác nhận quyền footage qua BQI_STOCK_RIGHTS_CONFIRMED=YES.")
     visuals_path = plan_file.parent / "production" / f"idea-{rank:02d}-{video_format}" / "visuals-manifest.json"
