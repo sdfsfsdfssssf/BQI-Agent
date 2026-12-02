@@ -6,8 +6,10 @@ import unittest
 import wave
 from pathlib import Path
 from unittest.mock import patch
+from types import SimpleNamespace
 
-from bqi_agent.render import render_preview
+
+from bqi_agent.render import render_preview, _probe_duration
 
 
 class RenderTests(unittest.TestCase):
@@ -73,6 +75,14 @@ class RenderTests(unittest.TestCase):
             self.assertNotIn("-shortest", captured["args"])
             self.assertEqual(result, output)
             self.assertTrue(output.is_file())
+
+    def test_probe_duration_uses_libsndfile_for_nonstandard_wav(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            audio = Path(tmp) / "vieneu-float.wav"
+            audio.write_bytes(b"not parsed by wave")
+            with patch("bqi_agent.render.wave.open", side_effect=wave.Error("unsupported WAV variant")):
+                with patch("soundfile.info", return_value=SimpleNamespace(duration=4.25)):
+                    self.assertEqual(_probe_duration(audio), 4.25)
 
     def test_voice_duration_scales_scenes_and_subtitles_together(self):
         with tempfile.TemporaryDirectory() as tmp:
