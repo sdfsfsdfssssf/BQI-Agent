@@ -18,8 +18,12 @@
 - [x] Chuyển đoạn thoại có mốc thời gian thành phụ đề SRT.
 - [x] Tạo manifest cho từng video dài/Short, ghi trạng thái giọng đọc, quyền sử dụng và kết xuất.
 - [x] Chặn trạng thái sản xuất khi chưa khai báo và xác minh giấy phép tài nguyên.
-- [x] Tạo thẻ hình ảnh gốc cho từng cảnh bằng Pillow (bản xem trước, không dùng footage bên thứ ba).
-- [x] Tích hợp adapter Piper TTS cục bộ; cần cài mô hình tiếng Việt có giấy phép phù hợp.
+- [x] Tạo thẻ hình ảnh gốc bằng Pillow làm fallback preview.
+- [x] Tích hợp Pixabay API để tìm và tải footage thật, lưu creator/source/license vào manifest.
+- [x] Dựng video từ footage thật + voice-over + phụ đề bằng FFmpeg.
+- [ ] Chủ kênh cấu hình PIXABAY_API_KEY và xác nhận quyền dùng từng nhóm tư liệu trước khi publish.
+- [x] Tích hợp VieNeu-TTS v3 Turbo preset voice Apache-2.0; Piper giữ vai trò fallback.
+- [ ] Nghe thử giọng trên artifact thật, điều chỉnh lựa chọn giọng và ngữ điệu trước khi bật public upload.
 - [ ] Kiểm tra phát âm và căn chỉnh voice-over với nhịp dựng.
 - [ ] Dựng video hoàn chỉnh từ cảnh gốc/tư liệu được cấp phép.
 - [ ] QC âm thanh, hình ảnh, phụ đề, thời lượng và định dạng.
