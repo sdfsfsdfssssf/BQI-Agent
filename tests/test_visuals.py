@@ -22,6 +22,7 @@ class VisualTests(unittest.TestCase):
 
     def test_create_package_from_plan(self):
         plan = {"ideas": [{
+            "rank": 1,
             "trend_title": "Tình huống hài",
             "scripts": {"short_video": {"beats": [
                 {"time": "00:00-00:03", "name": "Hook", "dialogue": "Bạn nghĩ sao?", "visual": "Cảnh mở"}
