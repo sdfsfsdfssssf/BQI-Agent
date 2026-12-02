@@ -65,6 +65,9 @@ jobs:
             sleep 8
           done
 
+      - name: Enforce daily video deliverables
+        run: python scripts/verify_daily.py
+
       - name: Check production tool availability
         if: always()
         run: |
