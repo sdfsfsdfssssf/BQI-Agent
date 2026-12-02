@@ -17,7 +17,8 @@ class MediaQCTests(unittest.TestCase):
             payload = {
                 "streams": [
                     {"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920},
-                    {"codec_type": "audio", "codec_name": "aac"}
+                    {"codec_type": "audio", "codec_name": "aac", "duration": "48.5"},
+                    {"codec_type": "subtitle", "codec_name": "mov_text"}
                 ],
                 "format": {"duration": "48.5"}
             }
@@ -29,6 +30,8 @@ class MediaQCTests(unittest.TestCase):
                 report = inspect_video(video, "short")
             self.assertTrue(report["passed_preview_technical_qc"])
             self.assertEqual(report["duration_seconds"], 48.5)
+            self.assertTrue(report["checks"]["audio_duration_matches_video"])
+            self.assertTrue(report["checks"]["has_embedded_subtitles"])
 
     def test_silent_preview_fails_audio_check(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -46,6 +49,7 @@ class MediaQCTests(unittest.TestCase):
                 report = inspect_video(video, "long")
             self.assertFalse(report["passed_preview_technical_qc"])
             self.assertFalse(report["checks"]["has_audio"])
+            self.assertFalse(report["checks"]["has_embedded_subtitles"])
 
 
 if __name__ == "__main__":

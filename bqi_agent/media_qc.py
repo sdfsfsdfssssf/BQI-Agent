@@ -26,17 +26,21 @@ def inspect_video(path: str | Path, video_format: str, ffprobe: str = "ffprobe")
     streams = data.get("streams", [])
     video = next((s for s in streams if s.get("codec_type") == "video"), None)
     audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    subtitle = next((s for s in streams if s.get("codec_type") == "subtitle"), None)
     if not video:
         raise ValueError("MP4 không có video stream.")
     width, height = int(video.get("width", 0)), int(video.get("height", 0))
     duration = float((data.get("format") or {}).get("duration", 0) or 0)
+    audio_duration = float((audio or {}).get("duration", 0) or 0)
     expected = (height > width) if video_format == "short" else (width > height)
     checks = {
         "has_video": True,
         "orientation_matches": expected,
         "resolution_at_least_720p": min(width, height) >= 720,
         "duration_positive": duration > 0,
-        "has_audio": audio is not None,
+        "has_audio": audio is not None and audio_duration > 0,
+        "audio_duration_matches_video": audio is not None and abs(audio_duration - duration) <= 1.5,
+        "has_embedded_subtitles": subtitle is not None and subtitle.get("codec_name") == "mov_text",
         "h264_video": video.get("codec_name") == "h264",
     }
     return {
@@ -47,6 +51,8 @@ def inspect_video(path: str | Path, video_format: str, ffprobe: str = "ffprobe")
         "duration_seconds": duration,
         "video_codec": video.get("codec_name"),
         "audio_codec": audio.get("codec_name") if audio else None,
+        "audio_duration_seconds": audio_duration,
+        "subtitle_codec": subtitle.get("codec_name") if subtitle else None,
         "checks": checks,
         "passed_preview_technical_qc": all(checks.values()),
         "note": "Kỹ thuật đạt không đồng nghĩa đã duyệt nội dung hoặc bản quyền.",
