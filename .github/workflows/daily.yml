@@ -17,7 +17,7 @@ concurrency:
 jobs:
   research-and-plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -34,8 +34,8 @@ jobs:
             ffprobe -version | head -n 1
           else
             echo "Refreshing Ubuntu package metadata, then installing FFmpeg."
-            timeout 300s sudo apt-get update -o Acquire::Retries=5 -o Acquire::http::Timeout=60 -o Acquire::https::Timeout=60
-            timeout 300s sudo apt-get install -y --no-install-recommends ffmpeg
+            timeout 600s sudo apt-get update -qq -o Acquire::Retries=5 -o Acquire::http::Timeout=90 -o Acquire::https::Timeout=90
+            timeout 600s sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ffmpeg
           fi
           command -v ffmpeg
           command -v ffprobe
@@ -46,18 +46,11 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             python -m pip install --upgrade pip &&
-            python -m pip install -r requirements.txt piper-tts && break
+            python -m pip install -r requirements.txt && break
             echo "Dependency install attempt $attempt failed; retrying..."
             sleep $((attempt * 10))
             if [ "$attempt" = "3" ]; then exit 1; fi
           done
-
-      - name: Download Vietnamese Piper voice (MIT model)
-        run: |
-          mkdir -p "$RUNNER_TEMP/piper"
-          curl -L --fail --retry 4 --retry-all-errors --retry-delay 3 "https://huggingface.co/rhasspy/piper-voices/resolve/main/vi/vi_VN/vais1000/medium/vi_VN-vais1000-medium.onnx?download=true" -o "$RUNNER_TEMP/piper/vi_VN-vais1000-medium.onnx"
-          curl -L --fail --retry 4 --retry-all-errors --retry-delay 3 "https://huggingface.co/rhasspy/piper-voices/resolve/main/vi/vi_VN/vais1000/medium/vi_VN-vais1000-medium.onnx.json?download=true" -o "$RUNNER_TEMP/piper/vi_VN-vais1000-medium.onnx.json"
-          echo "PIPER_MODEL_PATH=$RUNNER_TEMP/piper/vi_VN-vais1000-medium.onnx" >> "$GITHUB_ENV"
 
       - name: Run tests
         run: python -m unittest discover -s tests -v
@@ -77,7 +70,7 @@ jobs:
         run: python scripts/verify_daily.py
 
       - name: Audit release readiness (never exposes credentials)
-        if: always()
+        if: success()
         env:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
@@ -87,12 +80,13 @@ jobs:
         run: python scripts/release_audit.py
 
       - name: Publish approved daily videos (only when every gate passes)
-        if: always()
+        if: success()
         env:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           BQI_ALLOW_PUBLIC_UPLOAD: ${{ vars.BQI_ALLOW_PUBLIC_UPLOAD }}
+          BQI_STOCK_RIGHTS_CONFIRMED: ${{ vars.BQI_STOCK_RIGHTS_CONFIRMED }}
         run: python -m scripts.publish_daily
 
       - name: Check production tool availability
