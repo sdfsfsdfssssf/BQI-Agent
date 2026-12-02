@@ -59,7 +59,7 @@ def render_preview(
     image_paths = [Path(p) for p in visual_data.get("files", [])]
     if len(image_paths) != len(entries) or not all(p.is_file() for p in image_paths):
         raise ValueError("Thiếu ảnh cảnh hoặc số ảnh không khớp kịch bản.")
-    audio = Path(voice_path).expanduser() if voice_path else folder / f"idea-{rank:02d}-{video_format}-voice.wav"
+    audio = Path(voice_path).expanduser() if voice_path else plan_file.parent / "production" / f"idea-{rank:02d}-{video_format}-voice.wav"
     if voice_path and not audio.is_file():
         raise FileNotFoundError(f"Không tìm thấy voice WAV: {audio}")
     if output_path is None:
@@ -92,7 +92,7 @@ def render_preview(
         _run_ffmpeg(args, executable=ffmpeg)
     if not output.is_file() or output.stat().st_size == 0:
         raise RuntimeError("FFmpeg không tạo được tệp MP4.")
-    manifest_path = folder / f"{video_format}-manifest.json"
+    manifest_path = plan_file.parent / "production" / f"idea-{rank:02d}-{video_format}-manifest.json"
     if manifest_path.is_file():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         manifest["render_status"] = "preview_rendered_not_publishable"

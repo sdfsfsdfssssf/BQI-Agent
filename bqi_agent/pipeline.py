@@ -12,6 +12,8 @@ from .scoring import rank_items
 from .scripts import make_scripts
 from .production import prepare_production_package
 from .visuals import create_visual_package
+from .render import render_preview
+import shutil
 
 
 def build_plan(config: dict[str, Any]) -> dict[str, Any]:
@@ -94,6 +96,14 @@ def save_plan(plan: dict[str, Any]) -> tuple[Path, Path]:
     if plan["ideas"]:
         create_visual_package(json_path, 1, "long", output_dir)
         create_visual_package(json_path, 1, "short", output_dir)
+        if shutil.which("ffmpeg"):
+            for video_format in ("long", "short"):
+                try:
+                    render_preview(json_path, 1, video_format)
+                except (RuntimeError, ValueError, FileNotFoundError) as exc:
+                    print(f"Preview {video_format} chưa kết xuất: {exc}")
+        else:
+            print("FFmpeg chưa cài; đã tạo scene cards nhưng chưa kết xuất MP4 preview.")
     return json_path, md_path
 
 
