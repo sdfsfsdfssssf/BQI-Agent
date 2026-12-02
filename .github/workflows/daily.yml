@@ -33,7 +33,14 @@ jobs:
           sudo apt-get install -y ffmpeg
 
       - name: Install dependencies
-        run: python -m pip install -r requirements.txt
+        run: python -m pip install -r requirements.txt piper-tts
+
+      - name: Download Vietnamese Piper voice (MIT model)
+        run: |
+          mkdir -p "$RUNNER_TEMP/piper"
+          curl -L --fail --retry 3 "https://huggingface.co/rhasspy/piper-voices/resolve/main/vi/vi_VN/vais1000/medium/vi_VN-vais1000-medium.onnx?download=true" -o "$RUNNER_TEMP/piper/vi_VN-vais1000-medium.onnx"
+          curl -L --fail --retry 3 "https://huggingface.co/rhasspy/piper-voices/resolve/main/vi/vi_VN/vais1000/medium/vi_VN-vais1000-medium.onnx.json?download=true" -o "$RUNNER_TEMP/piper/vi_VN-vais1000-medium.onnx.json"
+          echo "PIPER_MODEL_PATH=$RUNNER_TEMP/piper/vi_VN-vais1000-medium.onnx" >> "$GITHUB_ENV"
 
       - name: Run tests
         run: python -m unittest discover -s tests -v

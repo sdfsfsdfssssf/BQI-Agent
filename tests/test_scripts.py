@@ -9,6 +9,12 @@ class ScriptStudioTests(unittest.TestCase):
         result = make_scripts({"title": "Một tình huống hài hước"})
         self.assertIn("tình huống hài hước", result["topic"])
 
+    def test_long_script_has_substantial_original_narration(self):
+        result = make_scripts({"title": "Chuyện vui"})
+        words = " ".join(x["narration"] for x in result["long_video"]["sections"]).split()
+        self.assertGreater(len(words), 350)
+        self.assertEqual(result["long_video"]["status"], "draft_needs_editorial_review")
+
     def test_generates_long_and_short_drafts(self):
         scripts = make_scripts({"trend_title": "Tình huống hài hước trong lớp học"})
         self.assertEqual(scripts["long_video"]["format"], "long")

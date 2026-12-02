@@ -6,10 +6,14 @@ from typing import Any
 
 _TIME_RANGE = re.compile(r"^(\d{2}):(\d{2})[–-](\d{2}):(\d{2})$")
 
-def _timestamp(seconds: int) -> str:
-    hours, rem = divmod(max(0, seconds), 3600)
-    minutes, secs = divmod(rem, 60)
-    return f"{hours:02d}:{minutes:02d}:{secs:02d},000"
+
+def _timestamp_ms(milliseconds: int) -> str:
+    milliseconds = max(0, milliseconds)
+    hours, rem = divmod(milliseconds, 3_600_000)
+    minutes, rem = divmod(rem, 60_000)
+    seconds, millis = divmod(rem, 1000)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d},{millis:03d}"
+
 
 def _range_seconds(value: str) -> tuple[int, int]:
     match = _TIME_RANGE.match(value.strip())
@@ -21,16 +25,32 @@ def _range_seconds(value: str) -> tuple[int, int]:
         raise ValueError(f"End time must be after start time: {value!r}")
     return start, end
 
+
+def _caption_chunks(text: str, max_words: int = 9) -> list[str]:
+    words = re.sub(r"\s+", " ", text).strip().split()
+    return [" ".join(words[i:i + max_words]) for i in range(0, len(words), max_words)]
+
+
 def script_to_srt(script: dict[str, Any]) -> str:
     entries = script.get("sections") or script.get("beats") or []
     cues = []
-    for index, entry in enumerate(entries, start=1):
+    cue_index = 1
+    for entry in entries:
         start, end = _range_seconds(entry["time"])
         caption = entry.get("narration") or entry.get("dialogue") or entry.get("name", "")
-        caption = re.sub(r"\s+", " ", str(caption)).strip()
-        if caption:
-            cues.append(f"{index}\n{_timestamp(start)} --> {_timestamp(end)}\n{caption}\n")
+        chunks = _caption_chunks(str(caption))
+        if not chunks:
+            continue
+        total_ms = (end - start) * 1000
+        for index, chunk in enumerate(chunks):
+            cue_start = start * 1000 + total_ms * index // len(chunks)
+            cue_end = start * 1000 + total_ms * (index + 1) // len(chunks)
+            cues.append(
+                f"{cue_index}\n{_timestamp_ms(cue_start)} --> {_timestamp_ms(cue_end)}\n{chunk}\n"
+            )
+            cue_index += 1
     return "\n".join(cues)
+
 
 def rights_preflight(assets: list[dict[str, Any]]) -> dict[str, Any]:
     issues = []
@@ -43,6 +63,7 @@ def rights_preflight(assets: list[dict[str, Any]]) -> dict[str, Any]:
         if asset.get("permission_verified") is not True:
             issues.append(f"Tài nguyên {index}: chưa xác minh quyền sử dụng.")
     return {"passed": not issues, "assets_checked": len(assets), "issues": issues}
+
 
 def prepare_production_package(plan: dict[str, Any], output_dir: Path) -> list[Path]:
     """Write subtitle drafts and honest manifests; never download media or publish."""
@@ -65,8 +86,8 @@ def prepare_production_package(plan: dict[str, Any], output_dir: Path) -> list[P
                 "render_status": "blocked_pending_editorial_approval_and_licensed_assets",
                 "voice_status": "not_generated", "publishing_status": "disabled",
                 "limitations": [
-                    "Phụ đề được tạo từ dàn ý; cần biên tập lời thoại và căn chỉnh thời gian.",
-                    "Chưa có giọng đọc, hình ảnh/video cảnh quay hoặc bản dựng hoàn chỉnh.",
+                    "Phụ đề được chia thành các cue ngắn; vẫn cần biên tập và căn chỉnh theo giọng đọc thực tế.",
+                    "Chưa có bản duyệt cuối; quyền sử dụng mọi tài nguyên ngoài ảnh gốc cần xác minh.",
                     "Không tải hoặc tái sử dụng nội dung từ URL nguồn xu hướng."
                 ]
             }
