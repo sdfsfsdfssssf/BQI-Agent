@@ -47,8 +47,15 @@ class RenderTests(unittest.TestCase):
                     stdout = ""
                     stderr = ""
                 return Result()
-            with patch("bqi_agent.render.subprocess.run", side_effect=fake_run):
+            captured = {}
+            def recording_run(args, **kwargs):
+                captured["args"] = args
+                return fake_run(args, **kwargs)
+            with patch("bqi_agent.render.subprocess.run", side_effect=recording_run):
                 result = render_preview(plan, 1, "short")
+            self.assertIn("-filter_complex", captured["args"])
+            self.assertIn("concat=n=1:v=1:a=0", " ".join(captured["args"]))
+            self.assertIn("mov_text", captured["args"])
             self.assertEqual(result, output)
             manifest = json.loads((folder / "short-manifest.json").read_text(encoding="utf-8")) if (folder / "short-manifest.json").exists() else {}
             # The production package's original manifest is not required for a preview test.

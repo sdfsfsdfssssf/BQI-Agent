@@ -71,29 +71,35 @@ def render_preview(
     if not srt.is_file():
         raise FileNotFoundError(f"Không tìm thấy phụ đề: {srt}")
 
-    with tempfile.TemporaryDirectory(prefix="bqi-ffmpeg-") as temp:
-        concat_file = Path(temp) / "scenes.txt"
-        lines: list[str] = []
-        for image, entry in zip(image_paths, entries):
-            safe_path = image.resolve().as_posix().replace("'", "'\\''")
-            lines.append(f"file '{safe_path}'")
-            lines.append(f"duration {_duration(entry['time']):.3f}")
-        safe_last = image_paths[-1].resolve().as_posix().replace("'", "'\\''")
-        lines.append(f"file '{safe_last}'")
-        concat_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        args = ["-y", "-f", "concat", "-safe", "0", "-i", str(concat_file)]
-        if audio.is_file():
-            args += ["-i", str(audio)]
-        args += ["-i", str(srt), "-map", "0:v:0"]
-        if audio.is_file():
-            args += ["-map", "1:a:0", "-c:a", "aac", "-b:a", "192k", "-shortest"]
-        else:
-            args += ["-an"]
-        subtitle_input = "2:0" if audio.is_file() else "1:0"
-        args += ["-map", subtitle_input, "-c:s", "mov_text",
-                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
-                 "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(output)]
-        _run_ffmpeg(args, executable=ffmpeg)
+    # Use one looping input per image. This is more reliable than treating stills as
+    # single-frame files in the concat demuxer, and gives each scene an explicit duration.
+    args: list[str] = ["-y"]
+    for image, entry in zip(image_paths, entries):
+        args += ["-loop", "1", "-framerate", "25", "-t", f"{_duration(entry['time']):.3f}", "-i", str(image)]
+    filter_parts = []
+    video_labels = []
+    for index in range(len(image_paths)):
+        label = f"v{index}"
+        filter_parts.append(
+            f"[{index}:v]scale=1920:1080:force_original_aspect_ratio=decrease,"
+            f"pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,format=yuv420p[{label}]"
+            if video_format == "long" else
+            f"[{index}:v]scale=1080:1920:force_original_aspect_ratio=decrease,"
+            f"pad=1080:1920:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,format=yuv420p[{label}]"
+        )
+        video_labels.append(f"[{label}]")
+    filter_parts.append("".join(video_labels) + f"concat=n={len(image_paths)}:v=1:a=0[vout]")
+    args += ["-filter_complex", ";".join(filter_parts), "-map", "[vout]"]
+    audio_index = len(image_paths)
+    if audio.is_file():
+        args += ["-i", str(audio), "-map", f"{audio_index}:a:0", "-c:a", "aac", "-b:a", "192k", "-shortest"]
+    else:
+        args += ["-an"]
+    subtitle_index = audio_index + (1 if audio.is_file() else 0)
+    args += ["-i", str(srt), "-map", f"{subtitle_index}:0", "-c:s", "mov_text",
+             "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+             "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(output)]
+    _run_ffmpeg(args, executable=ffmpeg)
     if not output.is_file() or output.stat().st_size == 0:
         raise RuntimeError("FFmpeg không tạo được tệp MP4.")
     manifest_path = plan_file.parent / "production" / f"idea-{rank:02d}-{video_format}-manifest.json"
