@@ -25,6 +25,9 @@ class RenderTests(unittest.TestCase):
         (folder / "visuals-manifest.json").write_text(json.dumps({
             "third_party_media_used": False, "files": [str(image)]
         }), encoding="utf-8")
+        (root / "production/idea-01-short-manifest.json").write_text(
+            json.dumps({"render_status": "pending"}), encoding="utf-8"
+        )
         srt = root / "production/idea-01-short.srt"
         srt.write_text("1\n00:00:00,000 --> 00:00:03,000\nXin chào\n", encoding="utf-8")
         return plan, folder, srt
@@ -61,7 +64,10 @@ class RenderTests(unittest.TestCase):
             self.assertLess(captured["args"].index("-filter_complex"), captured["args"].index("-map"))
             self.assertIn("concat=n=1:v=1:a=0", " ".join(captured["args"]))
             self.assertIn("zoompan=", " ".join(captured["args"]))
-            self.assertIn("visual_motion", (folder / "visuals-manifest.json").read_text(encoding="utf-8"))
+            production_manifest = json.loads(
+                (folder.parent / "idea-01-short-manifest.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(production_manifest["visual_motion"], "subtle_ken_burns_zoom_per_scene")
             self.assertIn("mov_text", captured["args"])
             self.assertNotIn("-shortest", captured["args"])
             self.assertEqual(result, output)
