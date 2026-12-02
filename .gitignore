@@ -6,3 +6,6 @@ venv/
 *.sqlite3
 output/
 .DS_Store
+
+.env.youtube
+client_secret*.json

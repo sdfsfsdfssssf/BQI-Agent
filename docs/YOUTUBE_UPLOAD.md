@@ -5,7 +5,7 @@ It does not scrape YouTube, bypass access controls, or upload unlicensed third-p
 
 ## Dependencies and secrets
 
-Install dependencies from `requirements.txt`. In the repository's GitHub Actions
+Install dependencies from `requirements.txt`. Generate OAuth credentials locally with Google Cloud Console (enable YouTube Data API v3, create OAuth Client ID of type Desktop app, download JSON as `client_secret.json`). Then run:
 Secrets, the repository owner must create:
 
 - `YOUTUBE_CLIENT_ID`
@@ -13,13 +13,12 @@ Secrets, the repository owner must create:
 - `YOUTUBE_REFRESH_TOKEN`
 
 Create OAuth credentials in the owner's Google Cloud project, enable YouTube Data API v3,
-and authorize the channel owner for the `youtube.upload` scope. Never paste credentials
-into source code or chat. The connected GitHub integration cannot create these secrets.
+and authorize the channel owner for the `youtube.upload` scope. Never paste credentials into source code or chat. The connected GitHub integration cannot create these secrets. The helper `python -m scripts.generate_youtube_oauth --client-secrets client_secret.json` opens Google's consent screen and writes the three values to `.env.youtube` locally. Copy them individually into the three GitHub Actions Secrets above; do not upload `.env.youtube` or `client_secret.json`.
 
 ## Upload gate
 
 Before an upload, the agent requires:
-1. Script status exactly `approved`.
+1. Script status `approved` plus a passed `automated_quality_gate` record.
 2. Production manifest `rights_preflight.passed = true`.
 3. A video QC JSON report with `passed_preview_technical_qc = true`, including audio.
 4. A valid MP4 file.
@@ -34,3 +33,7 @@ python -m bqi_agent.youtube_upload_cli --plan output/plan-YYYY-MM-DD.json \
 ```
 
 A successful API response is required before the manifest is updated as uploaded.
+
+## Daily automatic upload
+
+The daily workflow now invokes `python -m scripts.publish_daily` after the release audit. It skips safely unless both long and short outputs pass every gate and OAuth secrets exist. Private upload is the default. To explicitly permit public uploads, add repository variable `BQI_ALLOW_PUBLIC_UPLOAD=YES` under Settings → Secrets and variables → Actions → Variables. Do not create this variable unless you intend the agent to publish publicly without another prompt.

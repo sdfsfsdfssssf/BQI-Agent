@@ -10,12 +10,12 @@ Nền tảng tự động hóa sản xuất nội dung cho kênh **CHUYỆN SAU 
 
 ## Trạng thái hiện tại
 - Research & planning: thu thập metadata RSS và lập báo cáo.
-- Script studio: tạo dàn ý cho video dài và Short; lời thoại cần biên tập.
+- Script studio: tạo kịch bản tiếng Việt cho video dài và Short; bộ kiểm tra tự động đánh giá cấu trúc, độ dài, chủ đề và thông báo hư cấu.
 - Production: tạo SRT, manifest, ảnh cảnh gốc và MP4 preview ngang/dọc bằng FFmpeg.
 - Voice-over: workflow tải mô hình Piper tiếng Việt Vais1000 (MIT) và tạo WAV nếu model/CLI sẵn sàng.
 - Technical QC: FFprobe kiểm tra codec, độ phân giải, thời lượng, tỷ lệ khung hình và âm thanh.
-- YouTube: có adapter upload chính thức qua OAuth; mặc định private và khóa nếu chưa duyệt kịch bản/quyền/QC.
-- Bản dựng preview vẫn cần kiểm tra nội dung, phát âm, bản quyền và duyệt cuối trước khi xuất bản.
+- YouTube: có bước upload tự động qua OAuth; chỉ chạy khi release audit, quyền sử dụng và technical QC đạt. Mặc định private; công khai cần biến BQI_ALLOW_PUBLIC_UPLOAD=YES.
+- Bộ duyệt hiện tại là quy tắc cố định, chưa đánh giá ngữ nghĩa/hài hước như biên tập viên con người; cần tiếp tục nâng cấp trước khi tin cậy hoàn toàn.
 
 ## Tạo thẻ hình ảnh gốc
 
