@@ -11,6 +11,7 @@ from .research import collect
 from .scoring import rank_items
 from .scripts import make_scripts
 from .production import prepare_production_package
+from .visuals import create_visual_package
 
 
 def build_plan(config: dict[str, Any]) -> dict[str, Any]:
@@ -89,6 +90,10 @@ def save_plan(plan: dict[str, Any]) -> tuple[Path, Path]:
         lines += ["### Kiểm tra trước sản xuất", *[f"- {x}" for x in idea["quality_control"]["global_checks"]], ""]
     md_path.write_text("\n".join(lines), encoding="utf-8")
     prepare_production_package(plan, output_dir)
+    # Daily target is one long video plus one Short: create original preview cards for the top idea.
+    if plan["ideas"]:
+        create_visual_package(json_path, 1, "long", output_dir)
+        create_visual_package(json_path, 1, "short", output_dir)
     return json_path, md_path
 
 
