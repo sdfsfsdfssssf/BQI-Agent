@@ -3,5 +3,6 @@ google-api-python-client>=2.100,<3
 google-auth>=2.25,<3
 google-auth-httplib2>=0.2,<1
 google-auth-oauthlib>=1.2,<2
+imageio-ffmpeg>=0.6,<1
 
 vieneu==3.3.0
