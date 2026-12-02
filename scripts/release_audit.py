@@ -1,0 +1,150 @@
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+
+SECRET_NAMES = ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN")
+
+
+def _load(path: Path) -> dict[str, Any]:
+    value = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(value, dict):
+        raise ValueError(f"Expected JSON object in {path}")
+    return value
+
+
+def build_release_audit(plan_path: str | Path, config_path: str | Path = "config.json",
+                        environ: dict[str, str] | None = None) -> dict[str, Any]:
+    env = os.environ if environ is None else environ
+    plan_file = Path(plan_path)
+    plan = _load(plan_file)
+    config = _load(Path(config_path))
+    ideas = plan.get("ideas") or []
+    if not ideas:
+        return {
+            "status": "blocked",
+            "publish_private_ready": False,
+            "publish_public_ready": False,
+            "reasons": ["Không có ý tưởng để đánh giá."],
+            "formats": {},
+            "oauth_configured": all(bool(env.get(name)) for name in SECRET_NAMES),
+            "publishing_enabled": bool(config.get("publishing", {}).get("enabled", False)),
+        }
+
+    idea = ideas[0]
+    rank = int(idea["rank"])
+    production = plan_file.parent / "production"
+    formats: dict[str, Any] = {}
+    reasons: list[str] = []
+
+    for fmt in ("long", "short"):
+        script_key = "long_video" if fmt == "long" else "short_video"
+        script = (idea.get("scripts") or {}).get(script_key) or {}
+        manifest_path = production / f"idea-{rank:02d}-{fmt}-manifest.json"
+        video_path = production / f"idea-{rank:02d}-{fmt}" / f"preview-{fmt}.mp4"
+        qc_path = video_path.with_suffix(".qc.json")
+        manifest = _load(manifest_path) if manifest_path.is_file() else {}
+        qc = _load(qc_path) if qc_path.is_file() else {}
+        script_approved = script.get("status") == "approved"
+        rights_passed = (manifest.get("rights_preflight") or {}).get("passed") is True
+        technical_qc_passed = qc.get("passed_preview_technical_qc") is True
+        audio_ok = (qc.get("checks") or {}).get("has_audio") is True
+        subtitles_ok = (qc.get("checks") or {}).get("has_embedded_subtitles") is True
+        formats[fmt] = {
+            "script_approved": script_approved,
+            "rights_preflight_passed": rights_passed,
+            "technical_qc_passed": technical_qc_passed,
+            "audio_present": audio_ok,
+            "embedded_subtitles_present": subtitles_ok,
+            "preview_exists": video_path.is_file() and video_path.stat().st_size > 0,
+        }
+        for key, label in (
+            ("script_approved", f"{fmt}: kịch bản chưa được duyệt."),
+            ("rights_preflight_passed", f"{fmt}: kiểm tra quyền sử dụng chưa đạt."),
+            ("technical_qc_passed", f"{fmt}: technical QC chưa đạt."),
+            ("audio_present", f"{fmt}: chưa xác nhận có âm thanh."),
+            ("embedded_subtitles_present", f"{fmt}: chưa xác nhận có phụ đề nhúng."),
+            ("preview_exists", f"{fmt}: chưa có MP4 preview."),
+        ):
+            if not formats[fmt][key]:
+                reasons.append(label)
+
+    oauth_configured = all(bool(env.get(name)) for name in SECRET_NAMES)
+    publishing_enabled = bool(config.get("publishing", {}).get("enabled", False))
+    public_upload_allowed = env.get("BQI_ALLOW_PUBLIC_UPLOAD") == "YES"
+    if not oauth_configured:
+        reasons.append("Chưa cấu hình đủ 3 GitHub Actions Secrets OAuth YouTube.")
+    if not publishing_enabled:
+        reasons.append("publishing.enabled đang false trong config.json.")
+    if not public_upload_allowed:
+        reasons.append("Đăng công khai đang khóa; chỉ được mở sau khi chủ kênh cho phép rõ ràng.")
+
+    base_ready = all(
+        item["script_approved"] and item["rights_preflight_passed"]
+        and item["technical_qc_passed"] and item["audio_present"]
+        and item["embedded_subtitles_present"] and item["preview_exists"]
+        for item in formats.values()
+    )
+    private_ready = base_ready and oauth_configured and publishing_enabled
+    public_ready = private_ready and public_upload_allowed
+    return {
+        "status": "ready_for_private_upload" if private_ready else "blocked",
+        "publish_private_ready": private_ready,
+        "publish_public_ready": public_ready,
+        "oauth_configured": oauth_configured,
+        "publishing_enabled": publishing_enabled,
+        "formats": formats,
+        "reasons": reasons,
+        "notice": "Technical QC không thay thế đánh giá nội dung, bản quyền và chính sách nền tảng.",
+    }
+
+
+def write_report(report: dict[str, Any], output_dir: str | Path = "output") -> tuple[Path, Path]:
+    folder = Path(output_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    json_path = folder / "release-readiness.json"
+    md_path = folder / "release-readiness.md"
+    json_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    lines = [
+        "# BQI Agent – Release readiness",
+        "",
+        f"- Trạng thái: **{report['status']}**",
+        f"- Có thể upload private: **{'Có' if report['publish_private_ready'] else 'Không'}**",
+        f"- Có thể publish public: **{'Có' if report['publish_public_ready'] else 'Không'}**",
+        f"- OAuth đã cấu hình: **{'Có' if report['oauth_configured'] else 'Không'}**",
+        f"- Publishing bật trong config: **{'Có' if report['publishing_enabled'] else 'Không'}**",
+        "",
+        "## Kiểm tra theo định dạng",
+    ]
+    for fmt, checks in report.get("formats", {}).items():
+        lines.append(f"### {fmt.title()}")
+        for key, value in checks.items():
+            lines.append(f"- {key}: {'PASS' if value else 'BLOCK'}")
+    lines += ["", "## Lý do còn bị chặn"]
+    lines += [f"- {reason}" for reason in report.get("reasons", [])] or ["- Không có."]
+    lines += ["", report.get("notice", "")]
+    md_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return json_path, md_path
+
+
+def main() -> int:
+    plans = sorted(Path("output").glob("plan-*.json"))
+    if not plans:
+        print("Không tìm thấy plan; release audit chưa thể đánh giá.")
+        return 0
+    report = build_release_audit(plans[-1])
+    paths = write_report(report)
+    print(f"Release audit: {report['status']}")
+    print(f"Private upload ready: {report['publish_private_ready']}")
+    print(f"Public publish ready: {report['publish_public_ready']}")
+    for reason in report["reasons"]:
+        print(f"BLOCK: {reason}")
+    print(f"Reports: {paths[0]}, {paths[1]}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

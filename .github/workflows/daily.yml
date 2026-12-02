@@ -72,12 +72,21 @@ jobs:
       - name: Enforce daily video deliverables
         run: python scripts/verify_daily.py
 
+      - name: Audit release readiness (never exposes credentials)
+        if: always()
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          BQI_ALLOW_PUBLIC_UPLOAD: ${{ vars.BQI_ALLOW_PUBLIC_UPLOAD }}
+        run: python scripts/release_audit.py
+
       - name: Check production tool availability
         if: always()
         run: |
           python --version || true
           ffmpeg -version | head -n 1 || true
-          echo "Publishing remains disabled unless the account owner completes OAuth and all safety gates pass."
+          echo "Publishing remains disabled unless OAuth, editorial approval, rights and QC gates all pass."
 
       - name: Upload daily report and diagnostics
         if: always()
