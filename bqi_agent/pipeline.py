@@ -6,8 +6,10 @@ from pathlib import Path
 from typing import Any
 
 from .config import ROOT
+from .qc import quality_report
 from .research import collect
 from .scoring import rank_items
+from .scripts import make_scripts
 
 
 def build_plan(config: dict[str, Any]) -> dict[str, Any]:
@@ -17,6 +19,8 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     top = accepted[:8]
     ideas = []
     for index, item in enumerate(top, start=1):
+        scripts = make_scripts(item)
+        qc = quality_report(scripts)
         ideas.append({
             "rank": index,
             "trend_title": item["title"],
@@ -24,14 +28,10 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
             "source_url": item["url"],
             "score": item["score"],
             "reasons": item["reasons"],
-            "long_video_angle": (
-                f"Phân tích câu chuyện '{item['title']}' theo cấu trúc mở đầu gây tò mò, "
-                "diễn biến có bối cảnh rõ ràng, 3 điểm đáng chú ý và kết luận riêng."
-            ),
-            "short_video_angle": (
-                f"Một tình huống 30–45 giây lấy cảm hứng từ chủ đề '{item['title']}', "
-                "có hook trong 2 giây đầu và phần kết bất ngờ."
-            ),
+            "long_video_angle": scripts["long_video"]["working_title"],
+            "short_video_angle": scripts["short_video"]["working_title"],
+            "scripts": scripts,
+            "quality_control": qc,
             "rights_check": "Chưa xác minh quyền sử dụng tư liệu; chỉ dùng làm gợi ý nghiên cứu.",
         })
 
@@ -44,7 +44,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         "accepted_count": len(accepted),
         "ideas": ideas,
         "publishing_enabled": bool(config.get("publishing", {}).get("enabled", False)),
-        "notice": "Đây là kế hoạch nghiên cứu, chưa phải video đã sản xuất hoặc đã đăng.",
+        "notice": "Đây là bản nháp nghiên cứu và kịch bản; chưa phải video đã sản xuất hoặc đã đăng.",
     }
 
 
@@ -63,7 +63,7 @@ def save_plan(plan: dict[str, Any]) -> tuple[Path, Path]:
         f"- Thu thập: {plan['collected_count']} mục | Đạt tiêu chí: {plan['accepted_count']}",
         f"- Mục tiêu: {plan['daily_targets']['long_video']} video dài + {plan['daily_targets']['short_video']} Short",
         "",
-        "> Chỉ là kế hoạch nghiên cứu. Mọi tư liệu phải được xác minh quyền sử dụng trước khi sản xuất.",
+        "> Kịch bản đang ở trạng thái nháp. Mọi tư liệu phải được xác minh quyền sử dụng trước khi sản xuất.",
         "",
     ]
     if not plan["ideas"]:
@@ -75,9 +75,17 @@ def save_plan(plan: dict[str, Any]) -> tuple[Path, Path]:
             f"- Điểm: {idea['score']}",
             f"- Góc video dài: {idea['long_video_angle']}",
             f"- Góc Short: {idea['short_video_angle']}",
+            f"- QC cấu trúc: {'Đạt' if idea['quality_control']['passed_structure'] else 'Cần sửa'}",
             f"- Bản quyền: {idea['rights_check']}",
             "",
+            "### Kịch bản video dài",
         ]
+        for section in idea["scripts"]["long_video"]["sections"]:
+            lines += [f"**{section['time']} – {section['name']}**", section["narration"], f"_Hình ảnh: {section['visual']}_", ""]
+        lines += ["### Kịch bản Short"]
+        for beat in idea["scripts"]["short_video"]["beats"]:
+            lines += [f"**{beat['time']} – {beat['name']}**", beat["dialogue"], f"_Hình ảnh: {beat['visual']}_", ""]
+        lines += ["### Kiểm tra trước sản xuất", *[f"- {x}" for x in idea["quality_control"]["global_checks"]], ""]
     md_path.write_text("\n".join(lines), encoding="utf-8")
     return json_path, md_path
 
