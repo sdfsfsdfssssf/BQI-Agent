@@ -19,7 +19,8 @@
 - [x] Tạo manifest cho từng video dài/Short, ghi trạng thái giọng đọc, quyền sử dụng và kết xuất.
 - [x] Chặn trạng thái sản xuất khi chưa khai báo và xác minh giấy phép tài nguyên.
 - [ ] Biên tập dàn ý thành lời thoại hoàn chỉnh, tự nhiên.
-- [ ] Tích hợp giọng đọc tiếng Việt và kiểm tra phát âm.
+- [x] Tích hợp adapter Piper TTS cục bộ; cần cài mô hình tiếng Việt có giấy phép phù hợp.
+- [ ] Kiểm tra phát âm và căn chỉnh voice-over với nhịp dựng.
 - [ ] Dựng video từ cảnh quay/hoạt họa gốc hoặc tư liệu có giấy phép.
 - [ ] QC âm thanh, hình ảnh, phụ đề, thời lượng và định dạng.
 

@@ -39,3 +39,11 @@ Chỉnh `config.json` để thay đổi kênh, chủ đề, từ khóa loại tr
 - Không lưu API key, OAuth token hoặc mật khẩu trong mã nguồn.
 
 Xem [ROADMAP](docs/ROADMAP.md) để biết các giai đoạn tiếp theo.
+
+
+## Tạo giọng đọc tiếng Việt (tùy chọn)
+Cài Piper TTS và một mô hình giọng đọc tiếng Việt có giấy phép phù hợp. Đặt biến môi trường `PIPER_MODEL_PATH`, sau đó chạy:
+```bash
+python -m bqi_agent.voice_cli --plan output/plan-YYYY-MM-DD.json --rank 1 --format long
+```
+Hướng dẫn chi tiết: [docs/VOICE.md](docs/VOICE.md). Tệp WAV chỉ được ghi nhận khi thực sự được tạo; đây chưa phải video hoàn chỉnh.
