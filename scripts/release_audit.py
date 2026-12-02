@@ -133,8 +133,8 @@ def write_report(report: dict[str, Any], output_dir: str | Path = "output") -> t
 def main() -> int:
     plans = sorted(Path("output").glob("plan-*.json"))
     if not plans:
-        print("Không tìm thấy plan; release audit chưa thể đánh giá.")
-        return 0
+        print("Không tìm thấy plan; release audit không thể xác nhận điều kiện phát hành.")
+        return 1
     report = build_release_audit(plans[-1])
     paths = write_report(report)
     print(f"Release audit: {report['status']}")

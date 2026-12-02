@@ -33,18 +33,9 @@ jobs:
             ffmpeg -version | head -n 1
             ffprobe -version | head -n 1
           else
-            echo "FFmpeg is not preinstalled; installing from the runner's configured Ubuntu package sources."
-            for attempt in 1 2; do
-              if timeout 240s sudo apt-get install -y --no-install-recommends ffmpeg; then
-                break
-              fi
-              echo "FFmpeg install attempt $attempt failed."
-              if [ "$attempt" = "2" ]; then
-                echo "FFmpeg installation failed after retries."
-                exit 1
-              fi
-              sleep 5
-            done
+            echo "Refreshing Ubuntu package metadata, then installing FFmpeg."
+            timeout 300s sudo apt-get update -o Acquire::Retries=5 -o Acquire::http::Timeout=60 -o Acquire::https::Timeout=60
+            timeout 300s sudo apt-get install -y --no-install-recommends ffmpeg
           fi
           command -v ffmpeg
           command -v ffprobe
