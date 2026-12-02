@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+import wave
 from pathlib import Path
 from unittest.mock import patch
 
@@ -78,7 +79,11 @@ class RenderTests(unittest.TestCase):
             root = Path(tmp)
             plan, folder, srt = self._fixture(root)
             audio = root / "production/idea-01-short-voice.wav"
-            audio.write_bytes(b"wav")
+            with wave.open(str(audio), "wb") as wav_file:
+                wav_file.setnchannels(1)
+                wav_file.setsampwidth(2)
+                wav_file.setframerate(8000)
+                wav_file.writeframes(b"\\x00\\x00" * 16000)
             output = folder / "preview-short.mp4"
             calls = []
             def fake_run(args, **kwargs):
@@ -92,8 +97,8 @@ class RenderTests(unittest.TestCase):
                 return Result()
             with patch("bqi_agent.render.subprocess.run", side_effect=fake_run):
                 render_preview(plan, 1, "short", voice_path=audio)
-            self.assertEqual(len(calls), 2)
-            ffmpeg_args = calls[1]
+            self.assertEqual(len(calls), 1)
+            ffmpeg_args = calls[0]
             self.assertIn("2.000000", ffmpeg_args)
             synced_srt = output.with_suffix(".srt")
             self.assertIn("00:00:02,000", synced_srt.read_text(encoding="utf-8"))
