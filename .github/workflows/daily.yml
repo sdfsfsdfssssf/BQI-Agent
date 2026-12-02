@@ -1,4 +1,5 @@
 name: BQI Daily Research
+# Re-run pipeline after stock-media API secret configuration.
 
 on:
   push:
