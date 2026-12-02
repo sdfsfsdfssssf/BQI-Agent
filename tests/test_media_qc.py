@@ -10,7 +10,7 @@ from bqi_agent.media_qc import inspect_video
 
 
 class MediaQCTests(unittest.TestCase):
-    def test_orientation_audio_and_subtitle_durations_are_checked(self):
+    def test_orientation_audio_and_subtitle_packet_end_are_checked(self):
         with tempfile.TemporaryDirectory() as tmp:
             video = Path(tmp) / "short.mp4"
             video.write_bytes(b"mp4")
@@ -18,18 +18,25 @@ class MediaQCTests(unittest.TestCase):
                 "streams": [
                     {"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920},
                     {"codec_type": "audio", "codec_name": "aac", "duration": "48.5"},
-                    {"codec_type": "subtitle", "codec_name": "mov_text", "duration": "48.5"}
+                    {"codec_type": "subtitle", "codec_name": "mov_text", "duration": "46.0"}
                 ],
                 "format": {"duration": "48.5"}
             }
+            packets = {"packets": [
+                {"pts_time": "46.0", "duration_time": "2.5"}
+            ]}
             class Result:
                 returncode = 0
-                stdout = json.dumps(payload)
                 stderr = ""
-            with patch("bqi_agent.media_qc.subprocess.run", return_value=Result()):
+            def fake_run(*args, **kwargs):
+                result = Result()
+                result.stdout = json.dumps(payload if "-show_streams" in args[0] else packets)
+                return result
+            with patch("bqi_agent.media_qc.subprocess.run", side_effect=fake_run):
                 report = inspect_video(video, "short")
             self.assertTrue(report["passed_preview_technical_qc"])
             self.assertEqual(report["duration_seconds"], 48.5)
+            self.assertEqual(report["subtitle_duration_seconds"], 48.5)
             self.assertTrue(report["checks"]["audio_duration_matches_video"])
             self.assertTrue(report["checks"]["subtitle_duration_matches_video"])
 

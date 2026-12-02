@@ -6,6 +6,29 @@ from pathlib import Path
 from typing import Any
 
 
+def _subtitle_end_seconds(path: Path, ffprobe: str) -> float:
+    try:
+        result = subprocess.run(
+            [ffprobe, "-v", "error", "-select_streams", "s:0", "-show_packets",
+             "-show_entries", "packet=pts_time,duration_time", "-of", "json", str(path)],
+            capture_output=True, text=True, timeout=60, check=False,
+        )
+    except FileNotFoundError as exc:
+        raise RuntimeError("Không tìm thấy ffprobe để kiểm tra thời lượng phụ đề.") from exc
+    if result.returncode:
+        raise RuntimeError(f"Không đọc được packet phụ đề: {(result.stderr or result.stdout)[-1200:]}")
+    packets = json.loads(result.stdout).get("packets", [])
+    ends = []
+    for packet in packets:
+        try:
+            start = float(packet.get("pts_time", 0))
+            duration = float(packet.get("duration_time", 0))
+            ends.append(start + duration)
+        except (TypeError, ValueError):
+            continue
+    return max(ends, default=0.0)
+
+
 def inspect_video(path: str | Path, video_format: str, ffprobe: str = "ffprobe") -> dict[str, Any]:
     file_path = Path(path)
     if video_format not in {"long", "short"}:
@@ -31,7 +54,7 @@ def inspect_video(path: str | Path, video_format: str, ffprobe: str = "ffprobe")
     width, height = int(video.get("width", 0)), int(video.get("height", 0))
     duration = float((data.get("format") or {}).get("duration", 0) or 0)
     audio_duration = float((audio or {}).get("duration", 0) or 0)
-    subtitle_duration = float((subtitle or {}).get("duration", 0) or 0)
+    subtitle_duration = _subtitle_end_seconds(file_path, ffprobe) if subtitle else 0.0
     expected = (height > width) if video_format == "short" else (width > height)
     checks = {
         "has_video": True,
