@@ -31,6 +31,15 @@ jobs:
       - name: Collect trends and build plan
         run: python -m bqi_agent.cli run --dry-run
 
+      - name: Check production tool availability
+        run: |
+          python --version
+          if command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -version | head -n 1
+          else
+            echo "FFmpeg unavailable; this workflow only prepares scripts and subtitles."
+          fi
+
       - name: Upload daily report
         uses: actions/upload-artifact@v4
         with:

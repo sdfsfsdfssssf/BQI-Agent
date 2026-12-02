@@ -14,10 +14,14 @@
 - [ ] Bổ sung mô hình ngôn ngữ để tạo lời thoại tự nhiên, có kiểm tra đầu ra
 - [ ] Kiểm tra trùng lặp giữa các kịch bản qua lịch sử dài hạn
 
-## Phase 3 – Video production
-- Ưu tiên nội dung gốc: kịch bản, hình ảnh/hoạt họa tự tạo hoặc tư liệu có giấy phép.
-- Tạo voice-over, phụ đề, dựng video bằng công cụ mã nguồn mở.
-- QC âm thanh, hình ảnh, phụ đề, thời lượng và định dạng.
+## Phase 3 – Video production (đã có nền chuẩn bị)
+- [x] Chuyển đoạn thoại có mốc thời gian thành phụ đề SRT.
+- [x] Tạo manifest cho từng video dài/Short, ghi trạng thái giọng đọc, quyền sử dụng và kết xuất.
+- [x] Chặn trạng thái sản xuất khi chưa khai báo và xác minh giấy phép tài nguyên.
+- [ ] Biên tập dàn ý thành lời thoại hoàn chỉnh, tự nhiên.
+- [ ] Tích hợp giọng đọc tiếng Việt và kiểm tra phát âm.
+- [ ] Dựng video từ cảnh quay/hoạt họa gốc hoặc tư liệu có giấy phép.
+- [ ] QC âm thanh, hình ảnh, phụ đề, thời lượng và định dạng.
 
 ## Phase 4 – YouTube integration
 - OAuth chính thức qua YouTube Data API.

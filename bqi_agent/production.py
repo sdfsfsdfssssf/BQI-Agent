@@ -1,0 +1,76 @@
+from __future__ import annotations
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+_TIME_RANGE = re.compile(r"^(\d{2}):(\d{2})[–-](\d{2}):(\d{2})$")
+
+def _timestamp(seconds: int) -> str:
+    hours, rem = divmod(max(0, seconds), 3600)
+    minutes, secs = divmod(rem, 60)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d},000"
+
+def _range_seconds(value: str) -> tuple[int, int]:
+    match = _TIME_RANGE.match(value.strip())
+    if not match:
+        raise ValueError(f"Unsupported time range: {value!r}; expected MM:SS–MM:SS")
+    sm, ss, em, es = map(int, match.groups())
+    start, end = sm * 60 + ss, em * 60 + es
+    if end <= start:
+        raise ValueError(f"End time must be after start time: {value!r}")
+    return start, end
+
+def script_to_srt(script: dict[str, Any]) -> str:
+    entries = script.get("sections") or script.get("beats") or []
+    cues = []
+    for index, entry in enumerate(entries, start=1):
+        start, end = _range_seconds(entry["time"])
+        caption = entry.get("narration") or entry.get("dialogue") or entry.get("name", "")
+        caption = re.sub(r"\s+", " ", str(caption)).strip()
+        if caption:
+            cues.append(f"{index}\n{_timestamp(start)} --> {_timestamp(end)}\n{caption}\n")
+    return "\n".join(cues)
+
+def rights_preflight(assets: list[dict[str, Any]]) -> dict[str, Any]:
+    issues = []
+    if not assets:
+        issues.append("Chưa khai báo tài nguyên hình ảnh/âm thanh được phép sử dụng.")
+    for index, asset in enumerate(assets, start=1):
+        for field, label in (("path", "đường dẫn/tên tệp"), ("source", "nguồn"), ("license", "giấy phép")):
+            if not asset.get(field):
+                issues.append(f"Tài nguyên {index}: thiếu {label}.")
+        if asset.get("permission_verified") is not True:
+            issues.append(f"Tài nguyên {index}: chưa xác minh quyền sử dụng.")
+    return {"passed": not issues, "assets_checked": len(assets), "issues": issues}
+
+def prepare_production_package(plan: dict[str, Any], output_dir: Path) -> list[Path]:
+    """Write subtitle drafts and honest manifests; never download media or publish."""
+    folder = output_dir / "production"
+    folder.mkdir(parents=True, exist_ok=True)
+    created = []
+    for idea in plan.get("ideas", []):
+        rank = int(idea["rank"])
+        for key, label in (("long_video", "long"), ("short_video", "short")):
+            script = idea["scripts"][key]
+            srt = folder / f"idea-{rank:02d}-{label}.srt"
+            srt.write_text(script_to_srt(script), encoding="utf-8")
+            created.append(srt)
+            manifest = {
+                "idea_rank": rank, "trend_title": idea["trend_title"],
+                "format": label, "working_title": script["working_title"],
+                "script_status": script.get("status", "unknown"),
+                "subtitle_file": srt.name,
+                "rights_preflight": rights_preflight([]),
+                "render_status": "blocked_pending_editorial_approval_and_licensed_assets",
+                "voice_status": "not_generated", "publishing_status": "disabled",
+                "limitations": [
+                    "Phụ đề được tạo từ dàn ý; cần biên tập lời thoại và căn chỉnh thời gian.",
+                    "Chưa có giọng đọc, hình ảnh/video cảnh quay hoặc bản dựng hoàn chỉnh.",
+                    "Không tải hoặc tái sử dụng nội dung từ URL nguồn xu hướng."
+                ]
+            }
+            mp = folder / f"idea-{rank:02d}-{label}-manifest.json"
+            mp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+            created.append(mp)
+    return created

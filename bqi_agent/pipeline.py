@@ -10,6 +10,7 @@ from .qc import quality_report
 from .research import collect
 from .scoring import rank_items
 from .scripts import make_scripts
+from .production import prepare_production_package
 
 
 def build_plan(config: dict[str, Any]) -> dict[str, Any]:
@@ -87,6 +88,7 @@ def save_plan(plan: dict[str, Any]) -> tuple[Path, Path]:
             lines += [f"**{beat['time']} – {beat['name']}**", beat["dialogue"], f"_Hình ảnh: {beat['visual']}_", ""]
         lines += ["### Kiểm tra trước sản xuất", *[f"- {x}" for x in idea["quality_control"]["global_checks"]], ""]
     md_path.write_text("\n".join(lines), encoding="utf-8")
+    prepare_production_package(plan, output_dir)
     return json_path, md_path
 
 

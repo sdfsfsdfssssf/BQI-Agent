@@ -10,7 +10,11 @@ Nền tảng tự động hóa sản xuất nội dung cho kênh **CHUYỆN SAU 
 - Lưu báo cáo để kiểm tra chất lượng và theo dõi tiến độ.
 
 ## Trạng thái hiện tại
-**Phase 1 – Research & Planning:** đang triển khai. Workflow chạy hằng ngày trên GitHub Actions và tạo báo cáo kế hoạch nội dung. Giai đoạn này chưa tự tạo video hoàn chỉnh hoặc đăng lên YouTube.
+**Phase 1 – Research & Planning:** đã có mã nguồn RSS và báo cáo; cần xác nhận workflow chạy thành công.
+
+**Phase 2 – Script Studio:** có bộ khung tạo dàn ý video dài/Short; lời thoại vẫn cần biên tập.
+
+**Phase 3 – Production preparation:** tạo phụ đề SRT và manifest kiểm tra quyền sử dụng. Chưa tạo giọng đọc hoặc video hoàn chỉnh; kết xuất và xuất bản vẫn bị khóa khi chưa có duyệt nội dung và tài nguyên có giấy phép.
 
 ## Chạy thử trên máy
 Yêu cầu Python 3.11+.
