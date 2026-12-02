@@ -35,6 +35,13 @@ class ReleaseAuditTests(unittest.TestCase):
                 "passed_preview_technical_qc": True,
                 "checks": {"has_audio": True, "has_embedded_subtitles": True},
             }), encoding="utf-8")
+            clip = folder / "real-footage.mp4"
+            clip.write_bytes(b"clip")
+            (folder / "visuals-manifest.json").write_text(json.dumps({
+                "asset_origin": "licensed_stock_video_api",
+                "downloaded_count": 1,
+                "files": [str(clip)],
+            }), encoding="utf-8")
         return plan, root / "config.json"
 
     def test_draft_scripts_block_release_even_if_technical_checks_pass(self):
@@ -55,6 +62,7 @@ class ReleaseAuditTests(unittest.TestCase):
             env = {name: "configured" for name in (
                 "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"
             )}
+            env["BQI_STOCK_RIGHTS_CONFIRMED"] = "YES"
             report = build_release_audit(plan, config, env)
             self.assertTrue(report["publish_private_ready"])
             self.assertFalse(report["publish_public_ready"])
