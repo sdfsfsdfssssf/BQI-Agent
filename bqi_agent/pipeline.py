@@ -13,6 +13,7 @@ from .scripts import make_scripts
 from .production import prepare_production_package
 from .visuals import create_visual_package
 from .render import render_preview
+from .media_qc import save_video_qc
 import shutil
 
 
@@ -99,7 +100,9 @@ def save_plan(plan: dict[str, Any]) -> tuple[Path, Path]:
         if shutil.which("ffmpeg"):
             for video_format in ("long", "short"):
                 try:
-                    render_preview(json_path, 1, video_format)
+                    rendered = render_preview(json_path, 1, video_format)
+                    report = save_video_qc(rendered, video_format)
+                    print(f"Technical QC {video_format}: {report['passed_preview_technical_qc']}")
                 except (RuntimeError, ValueError, FileNotFoundError) as exc:
                     print(f"Preview {video_format} chưa kết xuất: {exc}")
         else:

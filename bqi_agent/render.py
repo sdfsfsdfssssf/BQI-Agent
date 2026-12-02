@@ -83,11 +83,15 @@ def render_preview(
         concat_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
         args = ["-y", "-f", "concat", "-safe", "0", "-i", str(concat_file)]
         if audio.is_file():
-            args += ["-i", str(audio), "-map", "0:v:0", "-map", "1:a:0",
-                     "-c:a", "aac", "-b:a", "192k", "-shortest"]
+            args += ["-i", str(audio)]
+        args += ["-i", str(srt), "-map", "0:v:0"]
+        if audio.is_file():
+            args += ["-map", "1:a:0", "-c:a", "aac", "-b:a", "192k", "-shortest"]
         else:
-            args += ["-map", "0:v:0", "-an"]
-        args += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+            args += ["-an"]
+        subtitle_input = "2:0" if audio.is_file() else "1:0"
+        args += ["-map", subtitle_input, "-c:s", "mov_text",
+                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
                  "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(output)]
         _run_ffmpeg(args, executable=ffmpeg)
     if not output.is_file() or output.stat().st_size == 0:
