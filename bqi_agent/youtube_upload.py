@@ -109,6 +109,22 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
     rights = manifest.get("rights_preflight") or {}
     if rights.get("passed") is not True:
         raise RuntimeError("Chặn upload: rights_preflight chưa passed; cần xác minh giấy phép mọi tài nguyên.")
+    if os.environ.get("BQI_STOCK_RIGHTS_CONFIRMED") != "YES":
+        raise RuntimeError("Chặn upload: chủ kênh chưa xác nhận quyền footage qua BQI_STOCK_RIGHTS_CONFIRMED=YES.")
+    visuals_path = plan_file.parent / "production" / f"idea-{rank:02d}-{video_format}" / "visuals-manifest.json"
+    if not visuals_path.is_file():
+        raise RuntimeError("Chặn upload: thiếu manifest footage thật.")
+    visuals = json.loads(visuals_path.read_text(encoding="utf-8"))
+    scenes = script.get("sections") if video_format == "long" else script.get("beats")
+    stock_assets = visuals.get("assets") or []
+    stock_files = visuals.get("files") or []
+    if not (
+        visuals.get("asset_origin") == "licensed_stock_video_api"
+        and len(stock_assets) == len(scenes or [])
+        and len(stock_files) == len(scenes or [])
+        and all(Path(p).is_file() for p in stock_files)
+    ):
+        raise RuntimeError("Chặn upload: video phải có footage thật đủ cho mọi cảnh.")
     video = Path(video_path)
     qc_path = video.with_suffix(".qc.json")
     if not qc_path.is_file():
@@ -123,6 +139,13 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
     attributions = manifest.get("attributions") or []
     if attributions:
         description += "\n\nGhi công và giấy phép:\n" + "\n".join(attributions)
+    stock_credits = []
+    for asset in stock_assets:
+        creator = asset.get("creator") or "Pixabay contributor"
+        source_url = asset.get("source_url") or "https://pixabay.com/videos/"
+        stock_credits.append(f"- Footage: {creator} / Pixabay: {source_url}")
+    if stock_credits:
+        description += "\n\nNguồn footage:\n" + "\n".join(stock_credits)
     result = upload_video(video, script["working_title"], description=description,
                           privacy_status=privacy_status)
     manifest["publishing_status"] = result["upload_status"]
