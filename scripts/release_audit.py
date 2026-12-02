@@ -48,6 +48,18 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         qc_path = video_path.with_suffix(".qc.json")
         manifest = _load(manifest_path) if manifest_path.is_file() else {}
         qc = _load(qc_path) if qc_path.is_file() else {}
+        visuals_path = production / f"idea-{rank:02d}-{fmt}" / "visuals-manifest.json"
+        visuals = _load(visuals_path) if visuals_path.is_file() else {}
+        scenes = script.get("sections") if fmt == "long" else script.get("beats")
+        stock_files = visuals.get("files") or []
+        real_footage_present = (
+            visuals.get("asset_origin") == "licensed_stock_video_api"
+            and int(visuals.get("downloaded_count", 0)) == len(scenes or [])
+            and len(stock_files) == len(scenes or [])
+            and all(Path(p).is_file() for p in stock_files)
+        )
+        stock_rights_confirmed = env.get("BQI_STOCK_RIGHTS_CONFIRMED") == "YES"
+        stock_rights_gate = real_footage_present and stock_rights_confirmed
         approval = script.get("approval") or {}
         script_approved = (
             script.get("status") == "approved"
@@ -56,13 +68,18 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
             and bool(approval.get("checks"))
             and all((approval.get("checks") or {}).values())
         )
-        rights_passed = (manifest.get("rights_preflight") or {}).get("passed") is True
+        rights_passed = (
+            (manifest.get("rights_preflight") or {}).get("passed") is True
+            and stock_rights_gate
+        )
         technical_qc_passed = qc.get("passed_preview_technical_qc") is True
         audio_ok = (qc.get("checks") or {}).get("has_audio") is True
         subtitles_ok = (qc.get("checks") or {}).get("has_embedded_subtitles") is True
         formats[fmt] = {
             "script_approved": script_approved,
             "rights_preflight_passed": rights_passed,
+            "real_footage_present": real_footage_present,
+            "stock_rights_confirmed": stock_rights_confirmed,
             "technical_qc_passed": technical_qc_passed,
             "audio_present": audio_ok,
             "embedded_subtitles_present": subtitles_ok,
@@ -70,7 +87,9 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         }
         for key, label in (
             ("script_approved", f"{fmt}: kịch bản chưa được duyệt."),
-            ("rights_preflight_passed", f"{fmt}: kiểm tra quyền sử dụng chưa đạt."),
+            ("rights_preflight_passed", f"{fmt}: chưa có footage thật hoặc chưa xác nhận quyền sử dụng."),
+            ("real_footage_present", f"{fmt}: thiếu footage thật đủ cho mọi cảnh."),
+            ("stock_rights_confirmed", f"{fmt}: chủ kênh chưa xác nhận quyền sử dụng footage."),
             ("technical_qc_passed", f"{fmt}: technical QC chưa đạt."),
             ("audio_present", f"{fmt}: chưa xác nhận có âm thanh."),
             ("embedded_subtitles_present", f"{fmt}: chưa xác nhận có phụ đề nhúng."),
