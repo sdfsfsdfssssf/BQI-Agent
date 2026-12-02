@@ -36,8 +36,7 @@ def search_pixabay_videos(query: str, api_key: str | None = None, per_page: int 
     cache_key = hashlib.sha256(query.strip().casefold().encode("utf-8")).hexdigest()
     cache_file = cache_dir / f"{cache_key}.json"
     if cache_file.is_file() and time.time() - cache_file.stat().st_mtime < 86400:
-        cached = json.loads(cache_file.read_text(encoding="utf-8"))
-        return cached
+        return json.loads(cache_file.read_text(encoding="utf-8"))
     payload = _request_json(f"{PIXABAY_ENDPOINT}?{params}")
     results = []
     for hit in payload.get("hits", []):
@@ -59,7 +58,9 @@ def search_pixabay_videos(query: str, api_key: str | None = None, per_page: int 
             "height": int(rendition.get("height", 0) or 0),
             "duration_seconds": int(hit.get("duration", 0) or 0),
             "tags": str(hit.get("tags", "")),
-            "permission_verified": True,
+            # Provider license metadata is recorded; content-specific releases/clearances
+            # have NOT been verified and therefore must never be marked permission_verified.
+            "permission_verified": False,
             "status": "provider_license_recorded_subject_to_content_specific_restrictions",
         })
     cache_file.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
