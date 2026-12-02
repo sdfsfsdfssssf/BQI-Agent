@@ -4,11 +4,12 @@ import json
 import re
 import shutil
 import subprocess
+import wave
 from pathlib import Path
 from typing import Any
 
 
-_TIMESTAMP = re.compile(r"(?<!\d)(\d{2}):(\d{2}):(\d{2}),(\d{3})(?!\d)")
+_TIMESTAMP = re.compile(r"(?<!\\d)(\\d{2}):(\\d{2}):(\\d{2}),(\\d{3})(?!\\d)")
 
 
 def _duration(time_range: str) -> float:
@@ -21,6 +22,16 @@ def _duration(time_range: str) -> float:
 
 
 def _probe_duration(path: Path, ffprobe: str = "ffprobe") -> float:
+    # Voice files produced by the agent are WAV; read their duration without
+    # requiring a separate ffprobe binary (portable FFmpeg only ships ffmpeg).
+    try:
+        with wave.open(str(path), "rb") as wav_file:
+            duration = wav_file.getnframes() / float(wav_file.getframerate())
+        if duration > 0:
+            return duration
+    except (wave.Error, EOFError, OSError, ZeroDivisionError):
+        pass
+
     try:
         result = subprocess.run(
             [ffprobe, "-v", "error", "-show_entries", "format=duration",
@@ -28,7 +39,7 @@ def _probe_duration(path: Path, ffprobe: str = "ffprobe") -> float:
             capture_output=True, text=True, timeout=60, check=False,
         )
     except FileNotFoundError as exc:
-        raise RuntimeError("Không tìm thấy ffprobe để đồng bộ thời lượng giọng đọc.") from exc
+        raise RuntimeError("Không đọc được thời lượng audio WAV; tệp không phải WAV PCM hợp lệ và thiếu ffprobe.") from exc
     if result.returncode:
         detail = (result.stderr or result.stdout or "ffprobe failed").strip()
         raise RuntimeError(f"Không đọc được thời lượng WAV: {detail[-1200:]}")
@@ -116,7 +127,7 @@ def render_preview(
     nominal_durations = [_duration(entry["time"]) for entry in entries]
     nominal_total = sum(nominal_durations)
     if nominal_total <= 0:
-        raise ValueError("Tổng thời lượng cảnh phải lớn hơn 0.")
+        raise ValueError("Tổng thời lượng cảnh phải lớn hơn 0")
     if has_audio:
         audio_duration = _probe_duration(audio, ffprobe)
         timing_factor = audio_duration / nominal_total
@@ -136,7 +147,6 @@ def render_preview(
     for index in range(len(image_paths)):
         label = f"v{index}"
         width, height = (1920, 1080) if video_format == "long" else (1080, 1920)
-        # Subtle Ken Burns motion: each original still slowly zooms in instead of remaining static.
         filter_parts.append(
             f"[{index}:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
             f"crop={width}:{height},zoompan=z='min(zoom+0.00045,1.07)':"
