@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import json
 import os
-import re
+import hashlib
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -30,6 +31,13 @@ def search_pixabay_videos(query: str, api_key: str | None = None, per_page: int 
         "safesearch": "true", "per_page": max(3, min(int(per_page), 20)),
         "order": "popular", "lang": "en",
     })
+    cache_dir = Path(os.environ.get("BQI_STOCK_CACHE_DIR", "output/stock-cache"))
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    cache_key = hashlib.sha256(query.strip().casefold().encode("utf-8")).hexdigest()
+    cache_file = cache_dir / f"{cache_key}.json"
+    if cache_file.is_file() and time.time() - cache_file.stat().st_mtime < 86400:
+        cached = json.loads(cache_file.read_text(encoding="utf-8"))
+        return cached
     payload = _request_json(f"{PIXABAY_ENDPOINT}?{params}")
     results = []
     for hit in payload.get("hits", []):
@@ -54,6 +62,7 @@ def search_pixabay_videos(query: str, api_key: str | None = None, per_page: int 
             "permission_verified": True,
             "status": "provider_license_recorded_subject_to_content_specific_restrictions",
         })
+    cache_file.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
     return results
 
 
