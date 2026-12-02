@@ -22,14 +22,25 @@ def _duration(time_range: str) -> float:
 
 
 def _probe_duration(path: Path, ffprobe: str = "ffprobe") -> float:
-    # Voice files produced by the agent are WAV; read their duration without
-    # requiring a separate ffprobe binary (portable FFmpeg only ships ffmpeg).
+    """Read audio duration using WAV, libsndfile, then ffprobe as a last resort."""
     try:
         with wave.open(str(path), "rb") as wav_file:
             duration = wav_file.getnframes() / float(wav_file.getframerate())
         if duration > 0:
             return duration
     except (wave.Error, EOFError, OSError, ZeroDivisionError):
+        pass
+
+    # VieNeu can emit WAV variants (for example float/extensible WAV) that
+    # Python's wave module cannot parse. soundfile/librosa's libsndfile reader
+    # handles these without requiring the separate ffprobe executable.
+    try:
+        import soundfile as sf
+        info = sf.info(str(path))
+        duration = float(info.duration)
+        if duration > 0:
+            return duration
+    except (ImportError, RuntimeError, OSError, ValueError, TypeError):
         pass
 
     try:
@@ -39,18 +50,17 @@ def _probe_duration(path: Path, ffprobe: str = "ffprobe") -> float:
             capture_output=True, text=True, timeout=60, check=False,
         )
     except FileNotFoundError as exc:
-        raise RuntimeError("Không đọc được thời lượng audio WAV; tệp không phải WAV PCM hợp lệ và thiếu ffprobe.") from exc
+        raise RuntimeError("Không đọc được thời lượng audio bằng wave/libsndfile và thiếu ffprobe.") from exc
     if result.returncode:
         detail = (result.stderr or result.stdout or "ffprobe failed").strip()
-        raise RuntimeError(f"Không đọc được thời lượng WAV: {detail[-1200:]}")
+        raise RuntimeError(f"Không đọc được thời lượng audio: {detail[-1200:]}")
     try:
         duration = float(result.stdout.strip())
     except ValueError as exc:
         raise RuntimeError(f"ffprobe trả về thời lượng không hợp lệ: {result.stdout!r}") from exc
     if duration <= 0:
-        raise RuntimeError("Tệp WAV có thời lượng bằng 0.")
+        raise RuntimeError("Tệp audio có thời lượng bằng 0.")
     return duration
-
 
 def _scaled_srt(source: Path, destination: Path, factor: float) -> Path:
     if factor <= 0:
