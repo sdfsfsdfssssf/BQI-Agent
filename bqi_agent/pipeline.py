@@ -16,6 +16,8 @@ from .render import render_preview
 from .media_qc import save_video_qc
 from .voice import synthesize_plan_item
 from .editorial import auto_review_scripts
+from .stock_media import create_stock_footage_package
+from .render_stock import render_stock_preview
 import os
 import shutil
 
@@ -106,12 +108,35 @@ def save_plan(plan: dict[str, Any]) -> tuple[Path, Path]:
                 print(f"Voice {video_format} chưa tạo được: {exc}")
     # Daily target is one long video plus one Short: create original preview cards for the top idea.
     if plan["ideas"]:
-        create_visual_package(json_path, 1, "long", output_dir)
-        create_visual_package(json_path, 1, "short", output_dir)
+        stock_ready = bool(os.environ.get("PIXABAY_API_KEY"))
+        for video_format in ("long", "short"):
+            if stock_ready:
+                key = "long_video" if video_format == "long" else "short_video"
+                script = plan["ideas"][0]["scripts"][key]
+                scenes = script.get("sections") if video_format == "long" else script.get("beats")
+                stock_folder = output_dir / "production" / f"idea-01-{video_format}"
+                try:
+                    manifest = create_stock_footage_package(
+                        scenes, stock_folder / "visuals", plan["ideas"][0]["trend_title"]
+                    )
+                    manifest_path = stock_folder / "visuals-manifest.json"
+                    manifest_path.write_text(
+                        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+                    )
+                    print(f"Stock footage {video_format}: {manifest['downloaded_count']}/{len(scenes)} clips")
+                except (RuntimeError, ValueError, OSError) as exc:
+                    print(f"Stock footage {video_format} chưa sẵn sàng: {exc}")
+            else:
+                create_visual_package(json_path, 1, video_format, output_dir)
+                print("PIXABAY_API_KEY chưa cấu hình; chỉ tạo preview minh họa, không được xem là video footage.")
         if shutil.which("ffmpeg"):
             for video_format in ("long", "short"):
                 try:
-                    rendered = render_preview(json_path, 1, video_format)
+                    if stock_ready:
+                        voice = output_dir / "production" / f"idea-01-{video_format}-voice.wav"
+                        rendered = render_stock_preview(json_path, 1, video_format, voice)
+                    else:
+                        rendered = render_preview(json_path, 1, video_format)
                     report = save_video_qc(rendered, video_format)
                     print(f"Technical QC {video_format}: {report['passed_preview_technical_qc']}")
                 except (RuntimeError, ValueError, FileNotFoundError) as exc:
