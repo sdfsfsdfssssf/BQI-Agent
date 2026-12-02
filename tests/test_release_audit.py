@@ -16,10 +16,12 @@ class ReleaseAuditTests(unittest.TestCase):
             "scripts": {
                 "long_video": {"status": "approved" if approved else "draft_needs_editorial_review",
                                "approval": {"approval_method": "automated_quality_gate", "passed": approved,
-                                            "checks": {"title": approved}}},
+                                            "checks": {"title": approved}},
+                               "sections": [{"time": "00:00-00:05"}]},
                 "short_video": {"status": "approved" if approved else "draft_needs_editorial_review",
                                 "approval": {"approval_method": "automated_quality_gate", "passed": approved,
-                                             "checks": {"title": approved}}},
+                                             "checks": {"title": approved}},
+                                "beats": [{"time": "00:00-00:05"}]},
             },
         }]}), encoding="utf-8")
         (root / "config.json").write_text(json.dumps({"publishing": {"enabled": True}}), encoding="utf-8")
