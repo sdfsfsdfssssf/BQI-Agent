@@ -36,7 +36,7 @@ class VisualTests(unittest.TestCase):
             manifest = Path(tmp) / "out/production/idea-01-short/visuals-manifest.json"
             data = json.loads(manifest.read_text(encoding="utf-8"))
             self.assertFalse(data["third_party_media_used"])
-            self.assertEqual(data["status"], "visual_cards_created_preview_only_not_publishable")
+            self.assertEqual(data["status"], "original_illustrated_preview_only_not_publishable")
 
 
 if __name__ == "__main__":
