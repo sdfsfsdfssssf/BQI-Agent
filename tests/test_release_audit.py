@@ -43,6 +43,11 @@ class ReleaseAuditTests(unittest.TestCase):
                 "asset_origin": "licensed_stock_video_api",
                 "downloaded_count": 1,
                 "files": [str(clip)],
+                "assets": [{
+                    "provider": "Pixabay",
+                    "license": "Pixabay Content License",
+                    "source_url": "https://pixabay.com/videos/test-123/",
+                }],
             }), encoding="utf-8")
         return plan, root / "config.json"
 
