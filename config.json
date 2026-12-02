@@ -1,0 +1,35 @@
+{
+  "channel_name": "CHUYỆN SAU 0 GIỜ",
+  "channel_handle": "@chuyensau0gio-i5d",
+  "language": "vi",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "daily_targets": {
+    "long_video": 1,
+    "short_video": 1
+  },
+  "allowed_topics": [
+    "hài hước",
+    "phim ngắn",
+    "tình huống đời sống",
+    "giải trí",
+    "hoạt hình",
+    "câu chuyện bất ngờ"
+  ],
+  "excluded_topics": [
+    "chính trị",
+    "tôn giáo",
+    "thời trang",
+    "công nghệ"
+  ],
+  "rss_queries": [
+    "giải trí Việt Nam phim ngắn hài hước",
+    "video hài tình huống giới trẻ Việt Nam",
+    "phim ngắn giải trí đang được quan tâm"
+  ],
+  "max_items_per_feed": 15,
+  "minimum_score": 2,
+  "publishing": {
+    "enabled": false,
+    "reason": "Chưa cấu hình OAuth YouTube và kiểm tra quyền sử dụng tư liệu."
+  }
+}

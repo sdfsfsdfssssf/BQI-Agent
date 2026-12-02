@@ -1,0 +1,40 @@
+name: BQI Daily Research
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 1 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bqi-daily-research
+  cancel-in-progress: false
+
+jobs:
+  research-and-plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Collect trends and build plan
+        run: python -m bqi_agent.cli run --dry-run
+
+      - name: Upload daily report
+        uses: actions/upload-artifact@v4
+        with:
+          name: bqi-content-plan-${{ github.run_id }}
+          path: output/
+          if-no-files-found: error
+          retention-days: 30
