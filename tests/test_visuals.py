@@ -1,0 +1,42 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+from bqi_agent.visuals import create_visual_package, render_scene_card
+
+
+class VisualTests(unittest.TestCase):
+    def test_render_landscape_and_vertical_cards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            landscape = render_scene_card("Cảnh mở đầu", "Một câu chuyện vui", Path(tmp) / "wide.png", "long")
+            vertical = render_scene_card("Cú twist", "Không ai ngờ tới", Path(tmp) / "tall.png", "short")
+            with Image.open(landscape) as image:
+                self.assertEqual(image.size, (1920, 1080))
+            with Image.open(vertical) as image:
+                self.assertEqual(image.size, (1080, 1920))
+
+    def test_create_package_from_plan(self):
+        plan = {"ideas": [{
+            "trend_title": "Tình huống hài",
+            "scripts": {"short_video": {"beats": [
+                {"time": "00:00-00:03", "name": "Hook", "dialogue": "Bạn nghĩ sao?", "visual": "Cảnh mở"}
+            ]}}
+        }]}
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "plan.json"
+            source.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
+            paths = create_visual_package(source, 1, "short", Path(tmp) / "out")
+            self.assertEqual(len(paths), 1)
+            manifest = Path(tmp) / "out/production/idea-01-short/visuals-manifest.json"
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            self.assertFalse(data["third_party_media_used"])
+            self.assertEqual(data["status"], "visual_cards_created_preview_only_not_publishable")
+
+
+if __name__ == "__main__":
+    unittest.main()

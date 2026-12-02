@@ -18,10 +18,10 @@
 - [x] Chuyển đoạn thoại có mốc thời gian thành phụ đề SRT.
 - [x] Tạo manifest cho từng video dài/Short, ghi trạng thái giọng đọc, quyền sử dụng và kết xuất.
 - [x] Chặn trạng thái sản xuất khi chưa khai báo và xác minh giấy phép tài nguyên.
-- [ ] Biên tập dàn ý thành lời thoại hoàn chỉnh, tự nhiên.
+- [x] Tạo thẻ hình ảnh gốc cho từng cảnh bằng Pillow (bản xem trước, không dùng footage bên thứ ba).
 - [x] Tích hợp adapter Piper TTS cục bộ; cần cài mô hình tiếng Việt có giấy phép phù hợp.
 - [ ] Kiểm tra phát âm và căn chỉnh voice-over với nhịp dựng.
-- [ ] Dựng video từ cảnh quay/hoạt họa gốc hoặc tư liệu có giấy phép.
+- [ ] Dựng video hoàn chỉnh từ cảnh gốc/tư liệu được cấp phép.
 - [ ] QC âm thanh, hình ảnh, phụ đề, thời lượng và định dạng.
 
 ## Phase 4 – YouTube integration
