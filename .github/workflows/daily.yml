@@ -28,15 +28,18 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install portable FFmpeg
+      - name: Install FFmpeg and ffprobe
         run: |
-          python -m pip install --disable-pip-version-check "imageio-ffmpeg>=0.6,<1"
-          FFMPEG_BIN="$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')"
-          mkdir -p "$HOME/.local/bin"
-          ln -sf "$FFMPEG_BIN" "$HOME/.local/bin/ffmpeg"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          "$HOME/.local/bin/ffmpeg" -version | head -n 1
-          command -v ffmpeg || true
+          for attempt in 1 2 3; do
+            sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg && break
+            echo "FFmpeg install attempt $attempt failed; retrying..."
+            sleep $((attempt * 10))
+            if [ "$attempt" = "3" ]; then exit 1; fi
+          done
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+          command -v ffmpeg
+          command -v ffprobe
 
       - name: Install dependencies
         run: |
@@ -100,5 +103,6 @@ jobs:
           path: |
             output/
             !output/**/*.tmp
+            !output/production/idea-*/visuals/**
           if-no-files-found: warn
           retention-days: 30
