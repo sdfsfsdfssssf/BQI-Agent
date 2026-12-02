@@ -3,8 +3,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from types import SimpleNamespace
+import sys
 
-from bqi_agent.voice import script_text, synthesize_text
+from bqi_agent.voice import script_text, synthesize_text, synthesize_natural_text
 
 
 class VoiceTests(unittest.TestCase):
@@ -16,6 +17,21 @@ class VoiceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(FileNotFoundError):
                 synthesize_text("Xin chào", Path(tmp) / "missing.onnx", Path(tmp) / "voice.wav")
+
+    def test_vieneu_natural_voice_adapter_saves_audio(self):
+        class FakeEngine:
+            def infer(self, text, voice):
+                self.text = text
+                self.voice = voice
+                return b"audio"
+            def save(self, audio, path):
+                Path(path).write_bytes(b"RIFF-natural")
+        fake_module = SimpleNamespace(Vieneu=FakeEngine)
+        with patch.dict(sys.modules, {"vieneu": fake_module}):
+            with tempfile.TemporaryDirectory() as tmp:
+                output = synthesize_natural_text("Xin chào các bạn", Path(tmp) / "natural.wav", "Thái Sơn")
+                self.assertTrue(output.is_file())
+                self.assertGreater(output.stat().st_size, 0)
 
     @patch("bqi_agent.voice.subprocess.run")
     def test_writes_and_verifies_wav(self, run):
