@@ -3,11 +3,26 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from typing import Any
+
+
+def _read_json(path: Path, label: str, errors: list[str]) -> dict[str, Any] | None:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        errors.append(f"{label}: không đọc được JSON {path}: {exc}")
+        return None
+    if not isinstance(value, dict):
+        errors.append(f"{label}: JSON không phải object: {path}")
+        return None
+    return value
 
 
 def verify_plan(plan_path: str | Path) -> list[str]:
     plan_file = Path(plan_path)
-    plan = json.loads(plan_file.read_text(encoding="utf-8"))
+    plan = _read_json(plan_file, "plan", [])
+    if plan is None:
+        raise RuntimeError(f"Không đọc được kế hoạch: {plan_file}")
     ideas = plan.get("ideas") or []
     if not ideas:
         raise RuntimeError("Không có ý tưởng đủ điều kiện; không thể tạo đủ video hằng ngày.")
@@ -23,22 +38,28 @@ def verify_plan(plan_path: str | Path) -> list[str]:
         voice = production / f"{stem}-voice.wav"
         manifest_path = production / f"{stem}-manifest.json"
         qc_path = video.with_suffix(".qc.json")
-
-        for required in (video, voice, manifest_path, qc_path):
-            if not required.is_file() or required.stat().st_size == 0:
-                errors.append(f"{fmt}: thiếu hoặc rỗng {required}")
-        if errors and any(not p.is_file() for p in (video, voice, manifest_path, qc_path)):
+        required = (video, voice, manifest_path, qc_path)
+        missing = False
+        for path in required:
+            if not path.is_file() or path.stat().st_size == 0:
+                errors.append(f"{fmt}: thiếu hoặc rỗng {path}")
+                missing = True
+        if missing:
             continue
 
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        qc = json.loads(qc_path.read_text(encoding="utf-8"))
+        manifest = _read_json(manifest_path, fmt + " manifest", errors)
+        qc = _read_json(qc_path, fmt + " QC", errors)
+        if manifest is None or qc is None:
+            continue
+
+        checks = qc.get("checks") or {}
         if manifest.get("audio_included") is not True:
             errors.append(f"{fmt}: manifest không xác nhận đã ghép giọng đọc.")
         if qc.get("passed_preview_technical_qc") is not True:
-            errors.append(f"{fmt}: technical QC không đạt: {qc.get('checks')}")
-        if qc.get("has_audio") is not True:
+            errors.append(f"{fmt}: technical QC không đạt: {checks}")
+        if checks.get("has_audio") is not True:
             errors.append(f"{fmt}: video không có âm thanh hợp lệ.")
-        if qc.get("has_embedded_subtitles") is not True:
+        if checks.get("has_embedded_subtitles") is not True:
             errors.append(f"{fmt}: video không có phụ đề nhúng.")
 
     if errors:

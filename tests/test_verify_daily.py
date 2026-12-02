@@ -1,0 +1,55 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from scripts.verify_daily import verify_plan
+
+
+class VerifyDailyTests(unittest.TestCase):
+    def _make_package(self, root: Path, *, audio: bool = True, subtitles: bool = True):
+        plan = root / "plan-2026-12-02.json"
+        plan.write_text(json.dumps({"ideas": [{"rank": 1}]}), encoding="utf-8")
+        production = root / "production"
+        for fmt in ("long", "short"):
+            folder = production / f"idea-01-{fmt}"
+            folder.mkdir(parents=True)
+            (folder / f"preview-{fmt}.mp4").write_bytes(b"mp4")
+            (production / f"idea-01-{fmt}-voice.wav").write_bytes(b"wav")
+            (production / f"idea-01-{fmt}-manifest.json").write_text(
+                json.dumps({"audio_included": True}), encoding="utf-8"
+            )
+            (folder / f"preview-{fmt}.qc.json").write_text(json.dumps({
+                "passed_preview_technical_qc": audio and subtitles,
+                "checks": {
+                    "has_audio": audio,
+                    "has_embedded_subtitles": subtitles,
+                },
+            }), encoding="utf-8")
+        return plan
+
+    def test_accepts_nested_media_qc_checks_for_both_formats(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan = self._make_package(Path(tmp))
+            outputs = verify_plan(plan)
+            self.assertEqual(len(outputs), 2)
+            self.assertTrue(all(Path(path).is_file() for path in outputs))
+
+    def test_rejects_missing_audio_or_embedded_subtitles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan = self._make_package(Path(tmp), audio=False, subtitles=False)
+            with self.assertRaisesRegex(RuntimeError, "không có âm thanh hợp lệ"):
+                verify_plan(plan)
+
+    def test_reports_missing_deliverables_without_crashing_on_json_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan = self._make_package(Path(tmp))
+            (Path(tmp) / "production/idea-01-long-voice.wav").unlink()
+            with self.assertRaisesRegex(RuntimeError, "thiếu hoặc rỗng"):
+                verify_plan(plan)
+
+
+if __name__ == "__main__":
+    unittest.main()
