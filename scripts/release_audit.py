@@ -52,11 +52,19 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         visuals = _load(visuals_path) if visuals_path.is_file() else {}
         scenes = script.get("sections") if fmt == "long" else script.get("beats")
         stock_files = visuals.get("files") or []
+        stock_assets = visuals.get("assets") or []
         real_footage_present = (
             visuals.get("asset_origin") == "licensed_stock_video_api"
             and int(visuals.get("downloaded_count", 0)) == len(scenes or [])
             and len(stock_files) == len(scenes or [])
-            and all(Path(p).is_file() for p in stock_files)
+            and len(stock_assets) == len(scenes or [])
+            and all(Path(p).is_file() and Path(p).suffix.lower() == ".mp4" for p in stock_files)
+            and all(
+                asset.get("provider") == "Pixabay"
+                and asset.get("license") == "Pixabay Content License"
+                and str(asset.get("source_url", "")).startswith("https://pixabay.com/videos/")
+                for asset in stock_assets
+            )
         )
         stock_rights_confirmed = env.get("BQI_STOCK_RIGHTS_CONFIRMED") == "YES"
         stock_rights_gate = real_footage_present and stock_rights_confirmed
