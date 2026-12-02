@@ -11,9 +11,11 @@ Nền tảng tự động hóa sản xuất nội dung cho kênh **CHUYỆN SAU 
 ## Trạng thái hiện tại
 - Research & planning: thu thập metadata RSS và lập báo cáo.
 - Script studio: tạo dàn ý cho video dài và Short; lời thoại cần biên tập.
-- Production preparation: tạo SRT, manifest, và thẻ hình ảnh gốc cho từng cảnh.
-- Piper TTS: có adapter tùy chọn; cần mô hình giọng tiếng Việt có giấy phép phù hợp.
-- Chưa tạo video hoàn chỉnh và chưa bật xuất bản YouTube.
+- Production: tạo SRT, manifest, ảnh cảnh gốc và MP4 preview ngang/dọc bằng FFmpeg.
+- Voice-over: workflow tải mô hình Piper tiếng Việt Vais1000 (MIT) và tạo WAV nếu model/CLI sẵn sàng.
+- Technical QC: FFprobe kiểm tra codec, độ phân giải, thời lượng, tỷ lệ khung hình và âm thanh.
+- YouTube: có adapter upload chính thức qua OAuth; mặc định private và khóa nếu chưa duyệt kịch bản/quyền/QC.
+- Bản dựng preview vẫn cần kiểm tra nội dung, phát âm, bản quyền và duyệt cuối trước khi xuất bản.
 
 ## Tạo thẻ hình ảnh gốc
 
@@ -27,7 +29,7 @@ Tạo ảnh cho từng cảnh:
 python -m bqi_agent.visuals_cli --plan output/plan-YYYY-MM-DD.json --rank 1 --format short
 ```
 
-Hướng dẫn: [docs/VISUALS.md](docs/VISUALS.md).
+Hướng dẫn: [docs/VISUALS.md](docs/VISUALS.md), [docs/RENDERING.md](docs/RENDERING.md), [docs/QUALITY_CONTROL.md](docs/QUALITY_CONTROL.md), [docs/YOUTUBE_UPLOAD.md](docs/YOUTUBE_UPLOAD.md).
 
 ## Chạy thử trên máy
 Yêu cầu Python 3.11+.
@@ -38,11 +40,14 @@ python -m bqi_agent.cli run
 ## Chạy tự động
 GitHub Actions workflow `.github/workflows/daily.yml` chạy lúc 01:00 UTC mỗi ngày (08:00 giờ Việt Nam; 10:00 giờ Nhật Bản). Chạy thủ công trong tab Actions.
 
+## Kết quả tự động
+GitHub Actions tạo báo cáo và video preview thành artifact mỗi lần chạy thành công. Xem [Actions](https://github.com/sdfsfsdfssssf/BQI-Agent/actions).
+
 ## Bảo vệ bản quyền và tài khoản
 - RSS chỉ dùng để phát hiện chủ đề và đọc metadata; không tải hoặc tái sử dụng video của bên thứ ba.
 - Chỉ sử dụng video, hình ảnh, nhạc và giọng đọc do chúng ta sở hữu hoặc có giấy phép phù hợp.
 - Không né Content ID bằng cách lật hình, đổi tốc độ, đổi cao độ hoặc cắt watermark.
-- Chưa bật tự động xuất bản. Chỉ tích hợp YouTube Data API sau khi OAuth được cấu hình an toàn và có bước kiểm tra bản quyền/chất lượng.
+- Không bật tự động xuất bản công khai. Upload adapter chỉ hoạt động khi OAuth Secrets, trạng thái duyệt kịch bản, rights preflight và technical QC đều đạt; mặc định private.
 - Không lưu API key, OAuth token hoặc mật khẩu trong mã nguồn.
 
 Xem [ROADMAP](docs/ROADMAP.md) để biết các giai đoạn tiếp theo.

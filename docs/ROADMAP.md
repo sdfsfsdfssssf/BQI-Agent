@@ -25,10 +25,12 @@
 - [ ] QC âm thanh, hình ảnh, phụ đề, thời lượng và định dạng.
 
 ## Phase 4 – YouTube integration
-- OAuth chính thức qua YouTube Data API.
-- Lưu token trong GitHub Actions Secrets, không đưa vào mã nguồn.
-- Upload ở chế độ private/unlisted trước khi bật public schedule.
-- Chỉ tự động xuất bản khi chủ kênh đã cấu hình và kiểm thử đầy đủ.
+- [x] Adapter OAuth chính thức qua YouTube Data API.
+- [x] Đọc OAuth refresh token từ biến môi trường/GitHub Actions Secrets, không đưa vào mã nguồn.
+- [x] Chặn upload nếu script, quyền tài nguyên hoặc QC chưa đạt; mặc định private.
+- [ ] Chủ kênh cấu hình OAuth Secrets và xác nhận tài khoản YouTube.
+- [ ] Kiểm thử upload private/unlisted và xác nhận video trên kênh.
+- [ ] Chỉ bật public schedule sau khi chủ kênh cho phép rõ ràng.
 
 ## Phase 5 – Analytics & optimization
 - Thu thập hiệu suất video qua YouTube API.
