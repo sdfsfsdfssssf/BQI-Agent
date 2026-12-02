@@ -31,7 +31,7 @@ class ReleaseAuditTests(unittest.TestCase):
             folder.mkdir(parents=True)
             (folder / f"preview-{fmt}.mp4").write_bytes(b"video")
             (prod / f"idea-01-{fmt}-manifest.json").write_text(
-                json.dumps({"rights_preflight": {"passed": True}}), encoding="utf-8"
+                json.dumps({"rights_preflight": {"passed": True}, "voice_provider": "VieNeu-TTS v3 Turbo (Thái Sơn)"}), encoding="utf-8"
             )
             (folder / f"preview-{fmt}.qc.json").write_text(json.dumps({
                 "passed_preview_technical_qc": True,
