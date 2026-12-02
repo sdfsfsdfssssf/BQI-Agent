@@ -109,10 +109,15 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
     qc = json.loads(qc_path.read_text(encoding="utf-8"))
     if qc.get("passed_preview_technical_qc") is not True:
         raise RuntimeError("Chặn upload: technical QC chưa đạt (bao gồm kiểm tra có âm thanh).")
-    result = upload_video(video, script["working_title"], description=(
-        f"Nội dung giải trí nguyên bản từ kênh CHUYỆN SAU 0 GIỜ.\n\n"
+    description = (
+        "Nội dung giải trí nguyên bản từ kênh CHUYỆN SAU 0 GIỜ.\n\n"
         "Video được sản xuất từ kịch bản đã duyệt và tài nguyên đã kiểm tra quyền sử dụng."
-    ), privacy_status=privacy_status)
+    )
+    attributions = manifest.get("attributions") or []
+    if attributions:
+        description += "\n\nGhi công và giấy phép:\n" + "\n".join(attributions)
+    result = upload_video(video, script["working_title"], description=description,
+                          privacy_status=privacy_status)
     manifest["publishing_status"] = result["upload_status"]
     manifest["youtube_video_id"] = result.get("video_id")
     manifest["youtube_url"] = result.get("url")

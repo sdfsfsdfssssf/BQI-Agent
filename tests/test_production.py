@@ -14,6 +14,16 @@ class ProductionTests(unittest.TestCase):
     def test_rights_gate(self):
         self.assertFalse(rights_preflight([])["passed"])
         self.assertTrue(rights_preflight([{"path":"a.mp4","source":"Original","license":"Owned","permission_verified":True}])["passed"])
+    def test_cc_by_assets_require_attribution(self):
+        self.assertFalse(rights_preflight([{
+            "path":"voice.wav", "source":"model", "license":"CC BY 4.0",
+            "permission_verified":True
+        }])["passed"])
+        self.assertTrue(rights_preflight([{
+            "path":"voice.wav", "source":"model", "license":"CC BY 4.0",
+            "permission_verified":True, "attribution":"Dataset credit"
+        }])["passed"])
+
     def test_manifest_does_not_claim_render(self):
         plan={"ideas":[{"rank":1,"trend_title":"Test","scripts":{
             "long_video":{"working_title":"Long","status":"draft","sections":[{"time":"00:00–00:25","narration":"Test"}]},

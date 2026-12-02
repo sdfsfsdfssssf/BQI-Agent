@@ -6,6 +6,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from .production import rights_preflight
+
 
 def script_text(script: dict[str, Any]) -> str:
     """Flatten a long/short script into clean Vietnamese narration."""
@@ -86,5 +88,32 @@ def synthesize_plan_item(
         manifest["voice_status"] = "generated"
         manifest["voice_provider"] = "Piper TTS (local model)"
         manifest["voice_file"] = result.name
+        assets = list(manifest.get("asset_register") or [])
+        attributions = list(manifest.get("attributions") or [])
+        if "vais1000" in Path(selected_model).name.casefold():
+            attribution = (
+                "Giọng đọc: Piper vais1000 (mô hình thuộc rhasspy/piper-voices, giấy phép MIT); "
+                "dữ liệu giọng nói Vais-1000 Vietnamese Speech Synthesis Corpus (CC BY 4.0): "
+                "https://ieee-dataport.org/documents/vais-1000-vietnamese-speech-synthesis-corpus"
+            )
+            assets.append({
+                "path": result.name,
+                "source": "rhasspy/piper-voices vi_VN/vais1000/medium",
+                "license": "MIT model; underlying Vais-1000 training corpus CC BY 4.0",
+                "permission_verified": True,
+                "attribution": attribution,
+            })
+            if attribution not in attributions:
+                attributions.append(attribution)
+        else:
+            assets.append({
+                "path": result.name,
+                "source": f"Piper model: {Path(selected_model).name}",
+                "license": "Chưa xác minh",
+                "permission_verified": False,
+            })
+        manifest["asset_register"] = assets
+        manifest["attributions"] = attributions
+        manifest["rights_preflight"] = rights_preflight(assets)
         manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     return result
