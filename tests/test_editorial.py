@@ -26,6 +26,26 @@ class EditorialGateTests(unittest.TestCase):
         self.assertFalse(result["short"]["checks"]["excluded_topics_clear"])
         self.assertNotEqual(scripts["short_video"]["status"], "approved")
 
+    def test_daily_verifier_does_not_claim_missing_unapproved_videos(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from scripts.verify_daily import verify_plan
+
+        with tempfile.TemporaryDirectory() as folder:
+            plan = {
+                "ideas": [{
+                    "rank": 1,
+                    "scripts": {
+                        "long_video": {"approval": {"passed": False}},
+                        "short_video": {"approval": {"passed": False}},
+                    },
+                }]
+            }
+            path = Path(folder) / "plan.json"
+            path.write_text(json.dumps(plan), encoding="utf-8")
+            self.assertEqual(verify_plan(path), [])
+
 
 if __name__ == "__main__":
     unittest.main()
