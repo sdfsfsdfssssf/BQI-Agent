@@ -63,6 +63,8 @@ jobs:
         run: python -m unittest discover -s tests -v
 
       - name: Collect trends and build plan
+        env:
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: |
           for attempt in 1 2; do
             python -m bqi_agent.cli run --dry-run && break
