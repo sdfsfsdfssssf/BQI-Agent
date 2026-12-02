@@ -84,7 +84,7 @@ def render_stock_preview(
              "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
              "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
              "-c:s", "mov_text", "-shortest", "-movflags", "+faststart"]
-    output = folder / f"preview-{video_format}-real-footage.mp4"
+    output = folder / f"preview-{video_format}.mp4"
     args.append(str(output))
     _run([ffmpeg, *args])
     if not output.is_file() or output.stat().st_size == 0:
