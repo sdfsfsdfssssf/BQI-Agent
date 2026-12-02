@@ -11,11 +11,20 @@ Nền tảng tự động hóa sản xuất nội dung cho kênh **CHUYỆN SAU 
 ## Trạng thái hiện tại
 - Research & planning: thu thập metadata RSS và lập báo cáo.
 - Script studio: tạo kịch bản tiếng Việt cho video dài và Short; bộ kiểm tra tự động đánh giá cấu trúc, độ dài, chủ đề và thông báo hư cấu.
-- Production: tạo SRT, manifest, ảnh cảnh gốc và MP4 preview ngang/dọc bằng FFmpeg.
+- Production: hỗ trợ footage thật từ Pixabay API, dựng MP4 ngang/dọc bằng FFmpeg; thẻ minh họa chỉ là phương án preview khi chưa có API footage.
+- Voice-over: ưu tiên VieNeu-TTS v3 Turbo (giọng preset tiếng Việt tự nhiên, Apache-2.0); Piper chỉ là fallback.
 - Voice-over: workflow tải mô hình Piper tiếng Việt Vais1000 (MIT) và tạo WAV nếu model/CLI sẵn sàng.
 - Technical QC: FFprobe kiểm tra codec, độ phân giải, thời lượng, tỷ lệ khung hình và âm thanh.
 - YouTube: có bước upload tự động qua OAuth; chỉ chạy khi release audit, quyền sử dụng và technical QC đạt. Mặc định private; công khai cần biến BQI_ALLOW_PUBLIC_UPLOAD=YES.
 - Bộ duyệt hiện tại là quy tắc cố định, chưa đánh giá ngữ nghĩa/hài hước như biên tập viên con người; cần tiếp tục nâng cấp trước khi tin cậy hoàn toàn.
+
+## Footage thật và giọng đọc tự nhiên
+
+- Cấu hình GitHub Actions Secret `PIXABAY_API_KEY` để tìm/tải footage thật qua Pixabay API.
+- Cấu hình Repository Variable `BQI_STOCK_RIGHTS_CONFIRMED=YES` chỉ sau khi đã đọc điều khoản Pixabay và xác nhận clip được chọn không vi phạm quyền hình ảnh, nhãn hiệu hoặc tài sản của bên thứ ba.
+- Release audit chặn upload nếu không có footage thật cho mọi cảnh hoặc chưa xác nhận quyền sử dụng.
+- VieNeu-TTS v3 Turbo được cài từ package `vieneu`; preset mặc định `Thái Sơn` (nam miền Nam, chất giọng kể chuyện). Có thể đổi bằng biến `BQI_TTS_VOICE`.
+- Xem [hướng dẫn footage và quyền sử dụng](docs/REAL_FOOTAGE.md).
 
 ## Tạo thẻ hình ảnh gốc
 
