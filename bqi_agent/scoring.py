@@ -14,20 +14,29 @@ def normalize(value: str) -> str:
     return re.sub(r"\s+", " ", value.casefold()).strip()
 
 
+def _contains_keyword(title: str, keyword: str) -> bool:
+    phrase = normalize(keyword)
+    if not phrase:
+        return False
+    if " " in phrase:
+        return phrase in title
+    return re.search(rf"(?<!\w){re.escape(phrase)}(?!\w)", title) is not None
+
+
 def score_item(item: dict[str, Any], config: dict[str, Any]) -> tuple[int, list[str], bool]:
     title = normalize(item.get("title", ""))
     score = 0
     reasons: list[str] = []
     for keyword in POSITIVE:
-        if keyword in title:
+        if _contains_keyword(title, keyword):
             score += 1
             reasons.append(f"Khớp chủ đề: {keyword}")
     for keyword in config.get("allowed_topics", []):
-        if normalize(keyword) in title:
+        if _contains_keyword(title, keyword):
             score += 2
             reasons.append(f"Đúng định hướng: {keyword}")
     excluded = [normalize(x) for x in config.get("excluded_topics", [])]
-    blocked = [x for x in excluded if x and x in title]
+    blocked = [x for x in excluded if _contains_keyword(title, x)]
     if blocked:
         return -100, [f"Loại trừ chủ đề: {', '.join(blocked)}"], False
     return score, reasons, score >= int(config.get("minimum_score", 2))

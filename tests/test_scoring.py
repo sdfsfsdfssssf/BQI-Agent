@@ -5,7 +5,7 @@ from bqi_agent.scoring import score_item
 
 CONFIG = {
     "allowed_topics": ["hài hước", "phim ngắn", "giải trí"],
-    "excluded_topics": ["chính trị", "tôn giáo", "thời trang", "công nghệ"],
+    "excluded_topics": ["chính trị", "tôn giáo", "thời trang", "công nghệ", "AI", "trí tuệ nhân tạo"],
     "minimum_score": 2,
 }
 
@@ -21,6 +21,16 @@ class ScoringTests(unittest.TestCase):
         score, _, accepted = score_item({"title": "Tin công nghệ giải trí mới"}, CONFIG)
         self.assertEqual(score, -100)
         self.assertFalse(accepted)
+
+    def test_ai_topic_is_rejected_as_a_whole_word(self):
+        score, reasons, accepted = score_item({"title": "Phim ngắn AI: Giải trí hay hệ lụy?"}, CONFIG)
+        self.assertEqual(score, -100)
+        self.assertFalse(accepted)
+        self.assertIn("ai", reasons[0])
+
+    def test_comedy_word_hai_is_not_mistaken_for_ai(self):
+        _, _, accepted = score_item({"title": "Phim ngắn hài hước khiến khán giả bật cười"}, CONFIG)
+        self.assertTrue(accepted)
 
 
 if __name__ == "__main__":
