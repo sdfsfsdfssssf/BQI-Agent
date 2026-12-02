@@ -39,6 +39,20 @@ def _wrap(draw: ImageDraw.ImageDraw, text: str, font: Any, max_width: int) -> li
     return lines
 
 
+def _fit_lines(draw: ImageDraw.ImageDraw, text: str, font: Any,
+               max_width: int, max_lines: int) -> list[str]:
+    """Wrap and truncate copy so no text is drawn outside its safe layout area."""
+    lines = _wrap(draw, text, font, max_width)
+    if len(lines) <= max_lines:
+        return lines
+    lines = lines[:max_lines]
+    last = lines[-1]
+    while last and draw.textlength(last + "…", font=font) > max_width:
+        last = last.rsplit(" ", 1)[0] if " " in last else last[:-1]
+    lines[-1] = (last.rstrip() + "…") if last else "…"
+    return lines
+
+
 def _draw_character(draw: ImageDraw.ImageDraw, cx: int, ground: int, scale: int,
                     shirt: tuple[int, int, int], hair: tuple[int, int, int],
                     name: str, expression: str = "smile") -> None:
@@ -164,35 +178,41 @@ def render_scene_card(title: str, body: str, output_path: str | Path,
     accent = (255, 190, 90)
     draw.rounded_rectangle((margin, int(height * .13), margin + 18, int(height * .28)),
                            radius=9, fill=accent)
-    small = _font(max(22, int(width * .022)))
-    heading = _font(max(42, int(width * .055)))
-    body_font = _font(max(28, int(width * .032)))
+    small = _font(max(20, int(width * .018)))
     draw.text((margin + 42, int(height * .14)), "CHUYỆN SAU 0 GIỜ",
               font=small, fill=(205, 216, 235))
 
     if video_format == "short":
+        heading = _font(max(42, int(width * .048)))
+        body_font = _font(max(30, int(width * .035)))
         text_width = width - margin * 2
-        title_y = int(height * .30)
+        title_y = int(height * .29)
         body_start = int(height * .42)
         stage_box = (margin, int(height * .70), width - margin, int(height * .91))
         max_body_lines = 6
+        max_title_lines = 2
     else:
+        heading = _font(max(48, int(width * .038)))
+        body_font = _font(max(28, int(width * .021)))
         text_width = int(width * .50)
-        title_y = int(height * .31)
-        body_start = int(height * .45)
+        title_y = int(height * .30)
+        body_start = int(height * .48)
         stage_box = (int(width * .60), int(height * .24), width - margin, int(height * .88))
-        max_body_lines = 8
+        max_body_lines = 7
+        max_title_lines = 2
 
-    title_lines = _wrap(draw, title, heading, text_width)
+    title_lines = _fit_lines(draw, title, heading, text_width, max_title_lines)
     y = title_y
-    for line in title_lines[:3]:
+    for line in title_lines:
         draw.text((margin, y), line, font=heading, fill=(255, 255, 255),
                   stroke_width=1, stroke_fill=(20, 25, 45))
-        y += int(heading.size * 1.2)
-    y = max(body_start, y + int(height * .015))
-    for line in _wrap(draw, body, body_font, text_width)[:max_body_lines]:
+        y += int(heading.size * 1.12)
+    y = max(body_start, y + int(height * .012))
+    body_lines = _fit_lines(draw, body, body_font, text_width, max_body_lines)
+    line_height = int(body_font.size * 1.30)
+    for line in body_lines:
         draw.text((margin, y), line, font=body_font, fill=(205, 216, 235))
-        y += int(body_font.size * 1.48)
+        y += line_height
 
     _draw_story_stage(draw, stage_box, scene_index, title)
     footer_y = height - int(height * .08)

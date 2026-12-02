@@ -7,10 +7,18 @@ from pathlib import Path
 
 from PIL import Image
 
-from bqi_agent.visuals import create_visual_package, render_scene_card
+from bqi_agent.visuals import _fit_lines, create_visual_package, render_scene_card
 
 
 class VisualTests(unittest.TestCase):
+    def test_long_copy_is_truncated_to_safe_line_count(self):
+        image = Image.new("RGB", (1920, 1080))
+        draw = __import__("PIL.ImageDraw", fromlist=["ImageDraw"]).Draw(image)
+        font = __import__("PIL.ImageFont", fromlist=["ImageFont"]).load_default()
+        lines = _fit_lines(draw, "Một câu chuyện rất dài " * 80, font, 320, 3)
+        self.assertLessEqual(len(lines), 3)
+        self.assertTrue(lines[-1].endswith("…"))
+
     def test_render_landscape_and_vertical_cards(self):
         with tempfile.TemporaryDirectory() as tmp:
             landscape = render_scene_card("Cảnh mở đầu", "Một câu chuyện vui", Path(tmp) / "wide.png", "long")
