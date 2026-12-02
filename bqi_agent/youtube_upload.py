@@ -124,7 +124,13 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
         visuals.get("asset_origin") == "licensed_stock_video_api"
         and len(stock_assets) == len(scenes or [])
         and len(stock_files) == len(scenes or [])
-        and all(Path(p).is_file() for p in stock_files)
+        and all(Path(p).is_file() and Path(p).suffix.lower() == ".mp4" for p in stock_files)
+        and all(
+            asset.get("provider") == "Pixabay"
+            and asset.get("license") == "Pixabay Content License"
+            and str(asset.get("source_url", "")).startswith("https://pixabay.com/videos/")
+            for asset in stock_assets
+        )
     ):
         raise RuntimeError("Chặn upload: video phải có footage thật đủ cho mọi cảnh.")
     video = Path(video_path)
