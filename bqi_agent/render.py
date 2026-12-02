@@ -40,7 +40,27 @@ def _probe_duration(path: Path, ffprobe: str = "ffprobe") -> float:
         duration = float(info.duration)
         if duration > 0:
             return duration
-    except (ImportError, RuntimeError, OSError, ValueError, TypeError):
+    except Exception:
+        # A malformed/unsupported WAV must not prevent the independent FFmpeg
+        # decoder fallback from determining duration.
+        pass
+
+    # imageio-ffmpeg distributes the ffmpeg executable but not ffprobe.
+    # FFmpeg prints container duration while probing the input, even though
+    # it exits non-zero when no output target is supplied.
+    try:
+        probe = subprocess.run(
+            ["ffmpeg", "-hide_banner", "-i", str(path)],
+            capture_output=True, text=True, timeout=60, check=False,
+        )
+        diagnostic = (probe.stderr or "") + "\\n" + (probe.stdout or "")
+        match = re.search(r"Duration:\\s*(\\d+):(\\d+):(\\d+(?:\\.\\d+)?)", diagnostic)
+        if match:
+            hours, minutes, seconds = match.groups()
+            duration = int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+            if duration > 0:
+                return duration
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
         pass
 
     try:
