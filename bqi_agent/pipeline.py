@@ -99,8 +99,8 @@ def save_plan(plan: dict[str, Any]) -> tuple[Path, Path]:
         lines += ["### Kiểm tra trước sản xuất", *[f"- {x}" for x in idea["quality_control"]["global_checks"]], ""]
     md_path.write_text("\n".join(lines), encoding="utf-8")
     prepare_production_package(plan, output_dir)
-    # Generate real voice tracks only when a licensed local model and Piper CLI are available.
-    if plan["ideas"] and os.environ.get("PIPER_MODEL_PATH") and shutil.which("piper"):
+    # Prefer natural Vietnamese VieNeu neural narration; retain Piper as an explicit fallback.
+    if plan["ideas"]:
         for video_format in ("long", "short"):
             try:
                 synthesize_plan_item(json_path, 1, video_format)
