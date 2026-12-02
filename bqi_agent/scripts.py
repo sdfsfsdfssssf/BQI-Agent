@@ -5,6 +5,12 @@ import re
 from typing import Any
 
 
+def _fingerprint(value: str) -> str:
+    """Return a stable SHA-256 fingerprint for deduplication and traceability."""
+    normalized = re.sub(r"\\s+", " ", str(value)).strip().casefold()
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
 def _clean_title(value: str) -> str:
     return re.sub(r"\s+", " ", value).strip().rstrip(" .!?。！？")
 
