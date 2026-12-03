@@ -5,6 +5,7 @@ import os
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
@@ -53,11 +54,20 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         manifest = _load(manifest_path) if manifest_path.is_file() else {}
         qc = _load(qc_path) if qc_path.is_file() else {}
         source_media = manifest.get("source_video_metadata") or {}
+        source_url = str(source_media.get("source_url", "")).strip()
+        source_host = (urlsplit(source_url).hostname or "").lower()
+        source_path = Path(str(source_media.get("local_path", "")))
         original_source_present = (
             source_media.get("status") == "downloaded"
-            and str(source_media.get("source_url", "")).startswith("https://")
-            and Path(str(source_media.get("local_path", ""))).is_file()
-            and Path(str(source_media.get("local_path", ""))).stat().st_size > 0
+            and urlsplit(source_url).scheme == "https"
+            and source_host in {
+                "bilibili.com", "www.bilibili.com", "m.bilibili.com",
+                "youtube.com", "www.youtube.com", "youtu.be",
+                "douyin.com", "www.douyin.com", "v.douyin.com",
+            }
+            and len(str(source_media.get("authorization_basis", "")).strip()) >= 8
+            and source_path.is_file()
+            and source_path.stat().st_size > 0
         )
         real_footage_present = original_source_present
         approval = script.get("approval") or {}
