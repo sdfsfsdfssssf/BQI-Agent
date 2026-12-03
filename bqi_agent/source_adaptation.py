@@ -48,6 +48,11 @@ def build_source_led_scripts(evidence: dict[str, Any]) -> dict[str, Any]:
     if not 10 <= len(title) <= 90:
         raise SourceAdaptationError("A Vietnamese working_title_vi between 10 and 90 characters is required.")
 
+    def time_range(start_seconds: int, duration_seconds: int) -> str:
+        end_seconds = start_seconds + duration_seconds
+        return (f"{start_seconds // 60:02d}:{start_seconds % 60:02d}"
+                f"–{end_seconds // 60:02d}:{end_seconds % 60:02d}")
+
     long_sections = []
     for index, segment in enumerate(normalized):
         if index == 0:
@@ -59,7 +64,7 @@ def build_source_led_scripts(evidence: dict[str, Any]) -> dict[str, Any]:
         else:
             name = f"Diễn biến {index}"
         long_sections.append({
-            "time": f"Phân đoạn {index + 1}",
+            "time": time_range(index * 30, 30),
             "name": name,
             "narration": segment["translation"],
             "visual": segment["visual"],
@@ -72,7 +77,7 @@ def build_source_led_scripts(evidence: dict[str, Any]) -> dict[str, Any]:
     for index, segment in enumerate(short_segments):
         name = ("Hook", "Diễn biến", "Tăng tiến", "Punchline", "CTA")[min(index, 4)]
         short_beats.append({
-            "time": f"Nhịp {index + 1}",
+            "time": time_range(index * 6, 6),
             "name": name,
             "dialogue": segment["translation"],
             "visual": segment["visual"],
@@ -93,7 +98,7 @@ def build_source_led_scripts(evidence: dict[str, Any]) -> dict[str, Any]:
         "long_video": {
             "format": "long",
             "working_title": title,
-            "target_duration": "Chưa ước lượng; cần biên tập nhịp và thời lượng",
+            "target_duration": "Ước lượng bản nháp 30 giây/đoạn; cần biên tập và căn thời gian theo giọng đọc",
             "status": "draft_needs_human_translation_and_editorial_review",
             "sections": long_sections,
             "production_notes": [
@@ -105,7 +110,7 @@ def build_source_led_scripts(evidence: dict[str, Any]) -> dict[str, Any]:
         "short_video": {
             "format": "short",
             "working_title": title,
-            "target_duration": "Chưa ước lượng; cần biên tập nhịp và thời lượng",
+            "target_duration": "Ước lượng bản nháp 6 giây/nhịp; cần biên tập và căn thời gian theo giọng đọc",
             "status": "draft_needs_human_translation_and_editorial_review",
             "beats": short_beats,
             "production_notes": [
