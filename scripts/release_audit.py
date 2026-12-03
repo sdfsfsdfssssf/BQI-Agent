@@ -6,7 +6,6 @@ import sys
 from pathlib import Path
 from typing import Any
 
-# Ensure the repository root is importable when this file is executed as a script.
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
@@ -56,7 +55,10 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         qc_path = video_path.with_suffix(".qc.json")
         manifest = _load(manifest_path) if manifest_path.is_file() else {}
         qc = _load(qc_path) if qc_path.is_file() else {}
-        visuals_path = production / f"idea-{rank:02d}-{fmt}" / "visuals-manifest.json"
+        visuals_folder = production / f"idea-{rank:02d}-{fmt}"
+        visuals_path = visuals_folder / "stock-footage-manifest.json"
+        if not visuals_path.is_file():
+            visuals_path = visuals_folder / "visuals-manifest.json"
         visuals = _load(visuals_path) if visuals_path.is_file() else {}
         scenes = script.get("sections") if fmt == "long" else script.get("beats")
         stock_files = visuals.get("files") or []
@@ -123,8 +125,10 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
     if not public_upload_allowed:
         reasons.append("Đăng công khai đang khóa; chỉ được mở sau khi chủ kênh cho phép rõ ràng.")
 
+    # Real footage is a release condition, not merely a diagnostic warning.
     base_ready = all(
-        item["script_approved"] and item["natural_voice_passed"] and item["technical_qc_passed"] and item["audio_present"]
+        item["script_approved"] and item["real_footage_present"] and item["natural_voice_passed"]
+        and item["technical_qc_passed"] and item["audio_present"]
         and item["embedded_subtitles_present"] and item["preview_exists"]
         for item in formats.values()
     )
@@ -173,8 +177,6 @@ def write_report(report: dict[str, Any], output_dir: str | Path = "output") -> t
 def main() -> int:
     plans = sorted(Path("output").glob("plan-*.json"))
     if not plans:
-        # A failed/empty research run must not create a second, misleading failure
-        # in the independent release-audit step. This is explicitly NOT ready.
         env = os.environ
         try:
             config = _load(Path("config.json"))

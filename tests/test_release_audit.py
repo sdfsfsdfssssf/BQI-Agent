@@ -10,7 +10,8 @@ from bqi_agent.editorial_approval import scripts_sha256
 
 
 class ReleaseAuditTests(unittest.TestCase):
-    def _package(self, root: Path, *, approved: bool = False):
+    def _package(self, root: Path, *, approved: bool = False, include_footage: bool = True,
+                 use_stock_manifest: bool = False):
         plan = root / "plan.json"
         scripts = {
             "long_video": {"status": "approved" if approved else "draft_needs_editorial_review",
@@ -47,18 +48,21 @@ class ReleaseAuditTests(unittest.TestCase):
                 "passed_preview_technical_qc": True,
                 "checks": {"has_audio": True, "has_embedded_subtitles": True},
             }), encoding="utf-8")
-            clip = folder / "real-footage.mp4"
-            clip.write_bytes(b"clip")
-            (folder / "visuals-manifest.json").write_text(json.dumps({
-                "asset_origin": "licensed_stock_video_api",
-                "downloaded_count": 1,
-                "files": [str(clip)],
-                "assets": [{
-                    "provider": "Pixabay",
-                    "license": "Pixabay Content License",
-                    "source_url": "https://pixabay.com/videos/test-123/",
-                }],
-            }), encoding="utf-8")
+            manifest_name = "stock-footage-manifest.json" if use_stock_manifest else "visuals-manifest.json"
+            visuals_path = folder / manifest_name
+            if include_footage:
+                clip = folder / "real-footage.mp4"
+                clip.write_bytes(b"clip")
+                visuals_path.write_text(json.dumps({
+                    "asset_origin": "licensed_stock_video_api",
+                    "downloaded_count": 1,
+                    "files": [str(clip)],
+                    "assets": [{
+                        "provider": "Pixabay",
+                        "license": "Pixabay Content License",
+                        "source_url": "https://pixabay.com/videos/test-123/",
+                    }],
+                }), encoding="utf-8")
         return plan, root / "config.json"
 
     def test_draft_scripts_block_release_even_if_technical_checks_pass(self):
@@ -75,14 +79,26 @@ class ReleaseAuditTests(unittest.TestCase):
 
     def test_all_gates_can_pass_for_private_but_public_needs_explicit_flag(self):
         with tempfile.TemporaryDirectory() as tmp:
-            plan, config = self._package(Path(tmp), approved=True)
+            plan, config = self._package(Path(tmp), approved=True, use_stock_manifest=True)
             env = {name: "configured" for name in (
                 "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"
             )}
             report = build_release_audit(plan, config, env)
             self.assertTrue(report["publish_private_ready"])
             self.assertFalse(report["formats"]["long"]["copyright_confirmation_required"])
+            self.assertTrue(report["formats"]["long"]["real_footage_present"])
             self.assertFalse(report["publish_public_ready"])
+
+    def test_missing_footage_blocks_private_release(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan, config = self._package(Path(tmp), approved=True, include_footage=False)
+            env = {name: "configured" for name in (
+                "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"
+            )}
+            report = build_release_audit(plan, config, env)
+            self.assertFalse(report["publish_private_ready"])
+            self.assertFalse(report["formats"]["short"]["real_footage_present"])
+            self.assertTrue(any("thiếu footage thật" in reason for reason in report["reasons"]))
 
     def test_report_files_are_created(self):
         with tempfile.TemporaryDirectory() as tmp:
