@@ -15,7 +15,7 @@ Workflow `.github/workflows/daily.yml` nối research → xác minh nguồn → 
 
 ## Required GitHub Actions secrets
 See [docs/SETUP_CHECKLIST.md](docs/SETUP_CHECKLIST.md) for setup:
-- `BQI_SOURCE_EVIDENCE_JSON`
+- `BQI_SOURCE_EVIDENCE_JSON` (một JSON object hoặc mảng JSON gồm nhiều gói nguồn độc lập; mỗi gói phải khớp trend bằng `matched_trend_title` hoặc `matched_trend_url`)
 - `BQI_TTS_SPEAKER_MAP_JSON`
 - Editorial approval is supplied per manual run through the `editorial_approval_json` workflow input; do not store a reusable approval as a repository secret. It must match the exact script SHA-256 and trend.
 - `YOUTUBE_CLIENT_ID`
