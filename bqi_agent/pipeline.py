@@ -17,6 +17,7 @@ from .media_qc import save_video_qc
 from .voice import synthesize_plan_item
 from .stock_media import create_stock_footage_package
 from .source_adaptation import build_source_led_scripts, SourceAdaptationError
+from .translation import translate_source_evidence, TranslationError
 from .editorial_approval import attach_editorial_approval
 from .render_stock import render_stock_preview
 import os
@@ -125,9 +126,10 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         adaptation_error = None
         if evidence_ready:
             try:
-                scripts = build_source_led_scripts(item["source_evidence"])
+                translated_evidence = translate_source_evidence(item["source_evidence"])
+                scripts = build_source_led_scripts(translated_evidence)
                 scripts = attach_editorial_approval(scripts, _load_editorial_approval(), item["title"])
-            except SourceAdaptationError as exc:
+            except (SourceAdaptationError, TranslationError) as exc:
                 adaptation_error = str(exc)
         has_long_draft = bool(scripts.get("long_video", {}).get("sections"))
         has_short_draft = bool(scripts.get("short_video", {}).get("beats"))

@@ -85,12 +85,18 @@ def build_source_led_scripts(evidence: dict[str, Any]) -> dict[str, Any]:
             "speaker": segment["speaker"],
         })
 
+    translation_meta = evidence.get("translation_metadata") or {
+        "status": "human_supplied",
+        "engine": "human",
+    }
+    machine_translated = translation_meta.get("status") == "machine_translated_pending_human_review"
     source_metadata = {
         "source_url": source_url,
         "platform": platform,
         "verification_method": method,
         "rights_status": rights,
-        "adaptation_method": "human_supplied_bilingual_segments",
+        "adaptation_method": "local_machine_translation_then_human_review" if machine_translated else "human_supplied_bilingual_segments",
+        "translation_metadata": translation_meta,
         "requires_human_semantic_review": True,
     }
     return {
@@ -102,9 +108,9 @@ def build_source_led_scripts(evidence: dict[str, Any]) -> dict[str, Any]:
             "status": "draft_needs_human_translation_and_editorial_review",
             "sections": long_sections,
             "production_notes": [
-                "Lời thoại tiếng Việt lấy từ bản dịch được cung cấp cho từng đoạn nguồn.",
-                "Không tự thêm tình tiết, phát ngôn hoặc kết luận ngoài nguồn.",
-                "Cần người biên tập đối chiếu ngữ nghĩa, sắc thái, tên riêng và ngữ cảnh.",
+                "Lời thoại tiếng Việt được ghép theo từng đoạn transcript nguồn; không tự thêm tình tiết hoặc phát ngôn.",
+                "Bản dịch máy (nếu có) chỉ là bản nháp, cần người biên tập đối chiếu ngữ nghĩa, sắc thái, tên riêng và ngữ cảnh.",
+                "Không được coi việc dịch tự động là xác minh nội dung nguồn hoặc duyệt phát hành.",
             ],
         },
         "short_video": {
@@ -115,7 +121,7 @@ def build_source_led_scripts(evidence: dict[str, Any]) -> dict[str, Any]:
             "beats": short_beats,
             "production_notes": [
                 "Bản rút gọn chỉ sử dụng các phân đoạn dịch đã cung cấp.",
-                "Cần người biên tập xác nhận không làm sai lệch ý nghĩa nguồn.",
+                "Cần người biên tập xác nhận không làm sai lệch ý nghĩa nguồn; bản dịch máy chưa được duyệt.",
             ],
         },
         "source_metadata": source_metadata,

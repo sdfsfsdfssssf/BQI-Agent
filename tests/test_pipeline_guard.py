@@ -125,6 +125,56 @@ class PipelineSourceGuardTests(unittest.TestCase):
     @patch("bqi_agent.pipeline._load_external_source_evidence")
     @patch("bqi_agent.pipeline.collect")
     @patch("bqi_agent.pipeline.rank_items")
+
+    @patch("bqi_agent.pipeline.translate_source_evidence")
+    @patch("bqi_agent.pipeline._load_external_source_evidence")
+    @patch("bqi_agent.pipeline.collect")
+    @patch("bqi_agent.pipeline.rank_items")
+    def test_missing_vietnamese_segments_are_translated_before_script_build(
+        self, rank_items, collect, load_evidence, translate
+    ):
+        title = "中国搞笑短剧：自动翻译测试"
+        collect.return_value = [{"title": title, "url": "https://news.example/item"}]
+        rank_items.return_value = [{**collect.return_value[0], "score": 5, "reasons": [], "accepted": True}]
+        evidence = {
+            "matched_trend_title": title,
+            "source_url": "https://authorized.example/video/123",
+            "platform": "Douyin",
+            "verification_method": "Owner reviewed original video and transcript",
+            "rights_status": "licensed",
+            "content_verified": True,
+            "summary": "Verified source summary. " * 8,
+            "working_title_vi": "Câu chuyện có cú đảo chiều bất ngờ",
+            "segments": [{
+                "source_text": f"中文原文第{i}句",
+                "visual_description": f"Mô tả cảnh {i}",
+                "speaker": "Nhân vật A",
+            } for i in range(1, 7)],
+        }
+        load_evidence.return_value = evidence
+        translated = {**evidence, "segments": [
+            {**s, "vietnamese_translation": f"Bản dịch câu {i}"}
+            for i, s in enumerate(evidence["segments"], start=1)
+        ], "translation_metadata": {
+            "status": "machine_translated_pending_human_review",
+            "engine": "Argos Translate local zh→vi",
+            "translated_segments": 6,
+        }}
+        translate.return_value = translated
+        config = {
+            "channel_name": "BQI", "channel_handle": "@bqi",
+            "daily_targets": {"long_video": 1, "short_video": 1},
+        }
+        plan = pipeline.build_plan(config)
+        translate.assert_called_once()
+        scripts = plan["ideas"][0]["scripts"]
+        self.assertEqual(scripts["long_video"]["sections"][0]["narration"], "Bản dịch câu 1")
+        self.assertEqual(
+            scripts["source_metadata"]["adaptation_method"],
+            "local_machine_translation_then_human_review",
+        )
+        self.assertFalse(scripts["approval"]["passed"])
+
     def test_source_package_for_different_trend_is_not_attached(self, rank_items, collect, load_evidence):
         collect.return_value = [{"title": "Actual discovered title", "url": "https://news.example/item"}]
         rank_items.return_value = [{
