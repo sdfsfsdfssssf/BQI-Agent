@@ -185,6 +185,10 @@ def write_report(report: dict[str, Any], output_dir: str | Path = "output") -> t
     lines += [f"- {reason}" for reason in report.get("reasons", [])] or ["- Không có."]
     lines += ["", report.get("notice", "")]
     md_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    output_path = os.environ.get("GITHUB_OUTPUT")
+    if output_path:
+        with Path(output_path).open("a", encoding="utf-8") as output:
+            output.write("public_ready=" + ("true" if report.get("publish_public_ready") else "false") + "\n")
     return json_path, md_path
 
 
