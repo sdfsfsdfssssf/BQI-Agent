@@ -22,7 +22,7 @@ def publish_daily(output_dir="output", environ=None):
     results = []
     for fmt in ("long", "short"):
         video = folder / "production" / f"idea-01-{fmt}" / f"preview-{fmt}.mp4"
-        results.append(upload_approved_plan_item(plans[-1], 1, fmt, video, privacy_status=privacy))
+        results.append(upload_approved_plan_item(plans[-1], 1, fmt, video, privacy_status=privacy, environ=env))
     report = {"status": "uploaded", "privacy_status": privacy, "videos": results}
     (folder / "publishing-results.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     return report
