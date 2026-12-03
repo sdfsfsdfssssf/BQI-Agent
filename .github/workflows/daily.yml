@@ -28,8 +28,14 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install FFmpeg and ffprobe
+      - name: Install FFmpeg and ffprobe when a source package is ready
+        env:
+          BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
         run: |
+          if [ -z "${BQI_SOURCE_EVIDENCE_JSON:-}" ]; then
+            echo "Skipping FFmpeg installation: no verified source package is configured."
+            exit 0
+          fi
           if command -v ffmpeg >/dev/null 2>&1 && command -v ffprobe >/dev/null 2>&1; then
             echo "FFmpeg and ffprobe are already available on the runner."
           else
