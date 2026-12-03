@@ -60,7 +60,7 @@ jobs:
           BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
         run: |
           for attempt in 1 2; do
-            python -m bqi_agent.cli run --dry-run && break
+            python -m bqi_agent.cli run && break
             echo "Pipeline attempt $attempt failed."
             if [ "$attempt" = "2" ]; then exit 1; fi
             sleep 8
