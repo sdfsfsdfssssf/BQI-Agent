@@ -53,26 +53,25 @@ jobs:
           if fallback.is_file():
               candidates.append(fallback.read_text(encoding="utf-8").strip())
           value = None
-          parse_error = None
+          errors = ["Source evidence is missing."]
+          valid = False
           for candidate in candidates:
               if not candidate:
                   continue
               try:
-                  value = json.loads(candidate)
-                  if isinstance(value, str):
-                      value = json.loads(value)
+                  candidate_value = json.loads(candidate)
+                  if isinstance(candidate_value, str):
+                      candidate_value = json.loads(candidate_value)
+                  candidate_errors = validate_source_evidence(candidate_value)
+              except (json.JSONDecodeError, TypeError, ValueError):
+                  candidate_errors = ["Source evidence candidate is not valid JSON."]
+                  candidate_value = None
+              if not candidate_errors:
+                  value = candidate_value
+                  errors = []
+                  valid = True
                   break
-              except (json.JSONDecodeError, TypeError, ValueError) as exc:
-                  parse_error = exc
-                  value = None
-          try:
-              errors = validate_source_evidence(value)
-              if parse_error and value is None:
-                  errors = ["Source evidence is not valid JSON in secret or fallback file."]
-              valid = not errors
-          except (json.JSONDecodeError, TypeError, ValueError):
-              errors = ["Source evidence is not a valid JSON object."]
-              valid = False
+              errors = candidate_errors
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write("valid=" + ("true" if valid else "false") + "\n")
           print("Source evidence input:", "valid" if valid else "missing/invalid; production blocked")
