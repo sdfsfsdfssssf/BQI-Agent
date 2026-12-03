@@ -1,29 +1,34 @@
 # Vietnamese voice generation
 
-The agent supports local speech synthesis through Piper TTS.
+The agent supports natural Vietnamese narration through VieNeu-TTS v3 Turbo, with Piper
+available as a separately configured fallback.
 
-## Current workflow model
+## VieNeu-TTS (preferred)
 
-The GitHub Actions workflow uses the Vietnamese `vi_VN-vais1000-medium` voice from
-[rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/vi/vi_VN/vais1000/medium).
-The model repository is marked MIT. Its model card identifies the Vais-1000 Vietnamese
-Speech Synthesis Corpus as CC BY 4.0. The agent records this license information and
-adds attribution to the YouTube description when this known model is used.
+Install production dependencies:
+```bash
+python -m pip install -r requirements-production.txt
+```
 
-Attribution source:
-- Model: rhasspy/piper-voices, `vi_VN/vais1000/medium` (MIT).
-- Dataset: Vais-1000 Vietnamese Speech Synthesis Corpus (CC BY 4.0):
-  https://ieee-dataport.org/documents/vais-1000-vietnamese-speech-synthesis-corpus
+The default preset is `Thái Sơn`. Change it with `BQI_TTS_VOICE`. The project checks
+configured voice IDs against `Vieneu.list_preset_voices()` before synthesis.
 
-If a different model file is supplied, the agent does not assume its license. It marks
-the voice asset as unverified and blocks the rights preflight until its license is
-reviewed and recorded.
+For character-aware dialogue, configure GitHub Actions Secret
+`BQI_TTS_SPEAKER_MAP_JSON` as a JSON object mapping speaker labels to exact VieNeu preset
+voice IDs, for example:
+```json
+{"Nhân vật A":"Mai Anh","Nhân vật B":"Hải Đăng","Người dẫn":"Thái Sơn"}
+```
 
-## Requirements
+Every segment with a `speaker` field is synthesized with the matching preset. Unmapped
+speakers use the default voice and are recorded in the voice report; they are not counted
+as fully character-mapped dubbing. Invalid preset IDs fail before audio inference begins.
 
-1. Install Piper TTS in the execution environment: `python -m pip install piper-tts`.
-2. Keep model files outside Git; do not commit large model files or private credentials.
-3. Set `PIPER_MODEL_PATH` to the local `.onnx` model path.
+## Piper fallback
+
+Set `BQI_TTS_PROVIDER=piper` and `PIPER_MODEL_PATH` to a locally installed model.
+Do not assume a model's license: check the model and dataset terms before use. Piper is
+not selected automatically when VieNeu fails; configure it explicitly as a fallback.
 
 ## Generate one voice track
 
@@ -34,4 +39,8 @@ python -m bqi_agent.voice_cli --plan output/plan-YYYY-MM-DD.json --rank 1 --form
 
 The command writes a WAV under `output/production/` and updates the matching manifest
 only after a non-empty file exists. Generated speech still needs listening review for
-pronunciation, pacing and suitability before publication.
+pronunciation, pacing, speaker consistency and suitability before publication.
+
+CI uses a fake engine for unit tests unless production source and editorial packages are
+configured. A passing unit test does not prove the real TTS model was downloaded or ran
+successfully in a daily production job.
