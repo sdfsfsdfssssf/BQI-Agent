@@ -35,9 +35,15 @@ Hiện tại RSS chỉ phát hiện tiêu đề/chủ đề; nó không lấy tr
 
 Lưu ý: GitHub secret có giới hạn kích thước. Nếu gói nội dung vượt giới hạn, cần dùng kho lưu trữ riêng tư có quyền truy cập giới hạn. Chỉ đưa vào secret nội dung mà chủ kênh có quyền xử lý.
 
-## 4. Duyệt biên tập và quyền footage
+## 4. Duyệt biên tập có ràng buộc hash và quyền footage
 
-Source inbox chỉ tạo bản nháp. Bản dịch, sắc thái, lời thoại, hình ảnh, quyền sử dụng và chính sách nền tảng vẫn phải được kiểm tra. Không tự động biến một bản nháp thành kịch bản đã duyệt. Mỗi clip cần rights review riêng, không chỉ có một cờ xác nhận chung.
+Source inbox chỉ tạo bản nháp. Sau khi có `source_evidence` hợp lệ và bản nháp long/short, tạo mẫu duyệt:
+
+`python -m scripts.create_editorial_approval_template --plan output/plan-YYYY-MM-DD.json --rank 1`
+
+Mở `output/editorial-approval-template.json`, đối chiếu transcript tiếng Trung, bản dịch, sắc thái, lời thoại và hình ảnh ở cả hai định dạng. Chỉ sau khi người biên tập thực sự duyệt, điền `decision: approved`, `reviewer`, `approved_at` theo ISO-8601 có múi giờ, `approved_formats: ["long", "short"]`. Không sửa `script_sha256` hoặc tự tạo quyết định duyệt. Thêm toàn bộ JSON vào GitHub Actions Secret `BQI_EDITORIAL_APPROVAL_JSON`. Pipeline so sánh hash với đúng nội dung kịch bản; nếu tiêu đề hoặc lời thoại thay đổi, gói duyệt bị từ chối. Có thể dùng `input/editorial_approval.json` khi chạy local.
+
+Duyệt kịch bản không đồng nghĩa duyệt quyền footage. Mỗi clip vẫn cần rights review riêng, gồm căn cứ quyền sử dụng, người duyệt, thời điểm, hình ảnh cá nhân, tài sản và nhãn hiệu. Source inbox và approval secret không thay thế giấy phép hoặc xác nhận của chủ kênh.
 
 ## 5. Kiểm tra tình trạng
 
