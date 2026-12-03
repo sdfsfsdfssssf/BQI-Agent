@@ -1,26 +1,79 @@
 {
-  "channel_name": "CHUYỆN SAU 0 GIỜ",
-  "channel_handle": "@chuyensau0gio-i5d",
+  "channel_name": "BQI.P11",
+  "channel_handle": "@BQI.P11",
   "language": "vi",
   "timezone": "Asia/Ho_Chi_Minh",
-  "daily_targets": {"long_video": 1, "short_video": 1},
-  "allowed_topics": ["hài hước", "phim ngắn", "tình huống đời sống", "giải trí", "hoạt hình", "câu chuyện bất ngờ"],
-  "excluded_topics": ["chính trị", "tôn giáo", "thời trang", "công nghệ", "AI", "trí tuệ nhân tạo", "robot", "phần mềm", "lập trình", "điện thoại thông minh", "smartphone", "chip"],
+  "daily_targets": {
+    "long_video": 1,
+    "short_video": 1
+  },
+  "allowed_topics": [
+    "hài hước",
+    "phim ngắn",
+    "tình huống đời sống",
+    "giải trí",
+    "hoạt hình",
+    "câu chuyện bất ngờ"
+  ],
+  "excluded_topics": [
+    "chính trị",
+    "tôn giáo",
+    "thời trang",
+    "công nghệ",
+    "AI",
+    "trí tuệ nhân tạo",
+    "robot",
+    "phần mềm",
+    "lập trình",
+    "điện thoại thông minh",
+    "smartphone",
+    "chip"
+  ],
   "rss_queries": [],
   "max_items_per_feed": 15,
   "max_items_per_platform_query": 10,
   "minimum_score": 2,
-  "bilibili_queries": ["搞笑短剧", "反转剧情", "生活搞笑", "中国微短剧"],
+  "bilibili_queries": [
+    "搞笑短剧",
+    "反转剧情",
+    "生活搞笑",
+    "中国微短剧"
+  ],
   "publishing": {
     "enabled": true,
-    "reason": "Tự động tạo và đăng 1 video dài + 1 Short khi source evidence, footage Pixabay đủ cảnh, giọng VieNeu theo nhân vật, technical QC và OAuth đều đạt."
+    "reason": "Tự động sản xuất và đăng 1 video dài + 1 Short từ video nguồn thực tế được phép sử dụng, có lời thuyết minh tiếng Việt, phụ đề, kiểm tra chất lượng và xác thực YouTube OAuth."
   },
   "rss_feeds": [
-    {"query": "抖音 搞笑 短视频 热门", "hl": "zh-CN", "gl": "CN", "ceid": "CN:zh-Hans"},
-    {"query": "快手 搞笑 短剧 热门", "hl": "zh-CN", "gl": "CN", "ceid": "CN:zh-Hans"},
-    {"query": "中国 短剧 反转 剧情 热门", "hl": "zh-CN", "gl": "CN", "ceid": "CN:zh-Hans"},
-    {"query": "小红书 搞笑 生活 热门 视频", "hl": "zh-CN", "gl": "CN", "ceid": "CN:zh-Hans"},
-    {"query": "哔哩哔哩 热门 搞笑 视频 热度", "hl": "zh-CN", "gl": "CN", "ceid": "CN:zh-Hans"}
+    {
+      "query": "抖音 搞笑 短视频 热门",
+      "hl": "zh-CN",
+      "gl": "CN",
+      "ceid": "CN:zh-Hans"
+    },
+    {
+      "query": "快手 搞笑 短剧 热门",
+      "hl": "zh-CN",
+      "gl": "CN",
+      "ceid": "CN:zh-Hans"
+    },
+    {
+      "query": "中国 短剧 反转 剧情 热门",
+      "hl": "zh-CN",
+      "gl": "CN",
+      "ceid": "CN:zh-Hans"
+    },
+    {
+      "query": "小红书 搞笑 生活 热门 视频",
+      "hl": "zh-CN",
+      "gl": "CN",
+      "ceid": "CN:zh-Hans"
+    },
+    {
+      "query": "哔哩哔哩 热门 搞笑 视频 热度",
+      "hl": "zh-CN",
+      "gl": "CN",
+      "ceid": "CN:zh-Hans"
+    }
   ],
   "research_scope": "RSS và Bilibili public search chỉ dùng khám phá metadata. Chúng không tự xác minh transcript, nội dung clip, quyền sử dụng hoặc thứ hạng viral."
 }
