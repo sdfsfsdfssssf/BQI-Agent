@@ -8,6 +8,7 @@ from typing import Any
 
 from .config import ROOT
 from .bilibili_subtitles import fetch_bilibili_public_subtitles
+from .source_subtitles import fetch_public_subtitles
 from .qc import quality_report
 from .research import collect
 from .scoring import rank_items
@@ -125,6 +126,19 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
             candidate["public_subtitle_check"] = {"status": "not_checked_limit_reached", "content_verified": False}
             continue
         result = fetch_bilibili_public_subtitles(str(candidate.get("url", "")))
+        if result.get("status") != "public_subtitles_retrieved":
+            # One independent public-caption fallback. It skips video download,
+            # sends no cookies and does not retry or bypass a platform refusal.
+            fallback = fetch_public_subtitles(str(candidate.get("url", "")))
+            if fallback.get("status") == "public_subtitles_retrieved":
+                fallback["fallback_provider"] = "yt-dlp public subtitles"
+                fallback["primary_provider_status"] = result.get("status")
+                result = fallback
+            else:
+                result["fallback_attempt"] = {
+                    "status": fallback.get("status"),
+                    "error": fallback.get("error", ""),
+                }
         candidate["public_subtitle_check"] = result
         subtitle_checks += 1
         if result.get("status") in blocked_statuses:
