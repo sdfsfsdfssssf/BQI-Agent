@@ -32,11 +32,8 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
     ideas = plan.get("ideas") or []
     if not ideas:
         return {
-            "status": "blocked",
-            "publish_private_ready": False,
-            "publish_public_ready": False,
-            "reasons": ["Không có ý tưởng để đánh giá."],
-            "formats": {},
+            "status": "blocked", "publish_private_ready": False, "publish_public_ready": False,
+            "reasons": ["Không có ý tưởng để đánh giá."], "formats": {},
             "oauth_configured": all(bool(env.get(name)) for name in SECRET_NAMES),
             "publishing_enabled": bool(config.get("publishing", {}).get("enabled", False)),
         }
@@ -77,17 +74,24 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
             )
         )
         approval = script.get("approval") or {}
-        script_bundle = idea.get("scripts") or {}
-        expected_script_hash = scripts_sha256(script_bundle)
+        expected_script_hash = scripts_sha256(idea.get("scripts") or {})
         script_approved = (
             script.get("status") == "approved"
-            and approval.get("approval_method") in {"automated_quality_gate", "hash_bound_human_editorial_review"}
+            and approval.get("approval_method") == "automated_quality_gate"
             and approval.get("script_sha256") == expected_script_hash
             and bool(approval.get("reviewer"))
             and bool(approval.get("approved_at"))
             and approval.get("passed") is True
             and bool(approval.get("checks"))
             and all((approval.get("checks") or {}).values())
+        )
+        voice_report = manifest.get("voice_render") or {}
+        speaker_map = voice_report.get("speaker_voice_map") or {}
+        unmapped_speakers = voice_report.get("unmapped_speakers_using_default_voice") or []
+        speaker_mapping_passed = (
+            voice_report.get("mode") == "speaker_mapped"
+            and bool(speaker_map)
+            and not unmapped_speakers
         )
         natural_voice_passed = str(manifest.get("voice_provider", "")).startswith("VieNeu-TTS v3 Turbo")
         technical_qc_passed = qc.get("passed_preview_technical_qc") is True
@@ -98,15 +102,17 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
             "copyright_confirmation_required": False,
             "real_footage_present": real_footage_present,
             "natural_voice_passed": natural_voice_passed,
+            "speaker_mapping_passed": speaker_mapping_passed,
             "technical_qc_passed": technical_qc_passed,
             "audio_present": audio_ok,
             "embedded_subtitles_present": subtitles_ok,
             "preview_exists": video_path.is_file() and video_path.stat().st_size > 0,
         }
         for key, label in (
-            ("script_approved", f"{fmt}: kịch bản chưa được duyệt."),
+            ("script_approved", f"{fmt}: kịch bản chưa vượt qua automated quality gate."),
             ("real_footage_present", f"{fmt}: thiếu footage thật đủ cho mọi cảnh."),
             ("natural_voice_passed", f"{fmt}: chưa có giọng VieNeu neural tự nhiên."),
+            ("speaker_mapping_passed", f"{fmt}: thiếu ánh xạ giọng riêng cho từng nhân vật hoặc còn nhân vật dùng giọng mặc định."),
             ("technical_qc_passed", f"{fmt}: technical QC chưa đạt."),
             ("audio_present", f"{fmt}: chưa xác nhận có âm thanh."),
             ("embedded_subtitles_present", f"{fmt}: chưa xác nhận có phụ đề nhúng."),
@@ -123,26 +129,29 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
     if not publishing_enabled:
         reasons.append("publishing.enabled đang false trong config.json.")
     if not public_upload_allowed:
-        reasons.append("Đăng công khai đang khóa; chỉ được mở sau khi chủ kênh cho phép rõ ràng.")
+        reasons.append("Đăng công khai đang khóa; cần chủ kênh cho phép rõ ràng.")
 
-    # Real footage is a release condition, not merely a diagnostic warning.
     base_ready = all(
         item["script_approved"] and item["real_footage_present"] and item["natural_voice_passed"]
-        and item["technical_qc_passed"] and item["audio_present"]
-        and item["embedded_subtitles_present"] and item["preview_exists"]
+        and item["speaker_mapping_passed"] and item["technical_qc_passed"]
+        and item["audio_present"] and item["embedded_subtitles_present"] and item["preview_exists"]
         for item in formats.values()
     )
     private_ready = base_ready and oauth_configured and publishing_enabled
     public_ready = private_ready and public_upload_allowed
     return {
-        "status": "ready_for_private_upload" if private_ready else "blocked",
+        "status": "ready_for_public_upload" if public_ready else "ready_for_private_upload" if private_ready else "blocked",
         "publish_private_ready": private_ready,
         "publish_public_ready": public_ready,
         "oauth_configured": oauth_configured,
         "publishing_enabled": publishing_enabled,
         "formats": formats,
         "reasons": reasons,
-        "notice": "Copyright confirmation gate is disabled by owner configuration; this report does not determine legal ownership, permission, or platform-policy compliance.",
+        "notice": (
+            "Cổng xác nhận bản quyền thủ công riêng đã tắt theo cấu hình chủ kênh. "
+            "Hệ thống chỉ giữ metadata giấy phép nhà cung cấp; báo cáo không xác nhận quyền sở hữu, "
+            "sự cho phép, quyền hình ảnh hoặc tuân thủ chính sách nền tảng."
+        ),
     }
 
 
@@ -153,14 +162,12 @@ def write_report(report: dict[str, Any], output_dir: str | Path = "output") -> t
     md_path = folder / "release-readiness.md"
     json_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     lines = [
-        "# BQI Agent – Release readiness",
-        "",
+        "# BQI Agent – Release readiness", "",
         f"- Trạng thái: **{report['status']}**",
         f"- Có thể upload private: **{'Có' if report['publish_private_ready'] else 'Không'}**",
         f"- Có thể publish public: **{'Có' if report['publish_public_ready'] else 'Không'}**",
         f"- OAuth đã cấu hình: **{'Có' if report['oauth_configured'] else 'Không'}**",
-        f"- Publishing bật trong config: **{'Có' if report['publishing_enabled'] else 'Không'}**",
-        "",
+        f"- Publishing bật trong config: **{'Có' if report['publishing_enabled'] else 'Không'}**", "",
         "## Kiểm tra theo định dạng",
     ]
     for fmt, checks in report.get("formats", {}).items():
@@ -184,12 +191,9 @@ def main() -> int:
         except (OSError, ValueError, json.JSONDecodeError):
             publishing_enabled = False
         report = {
-            "status": "not_evaluated",
-            "publish_private_ready": False,
-            "publish_public_ready": False,
+            "status": "not_evaluated", "publish_private_ready": False, "publish_public_ready": False,
             "oauth_configured": all(bool(env.get(name)) for name in SECRET_NAMES),
-            "publishing_enabled": publishing_enabled,
-            "formats": {},
+            "publishing_enabled": publishing_enabled, "formats": {},
             "reasons": ["Chưa có content plan; release audit chưa thể đánh giá. Xem lỗi ở bước research/tests."],
             "notice": "Không có plan không đồng nghĩa đủ điều kiện phát hành; upload vẫn bị khóa.",
         }
