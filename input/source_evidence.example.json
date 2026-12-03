@@ -2,8 +2,8 @@
   "schema_version": 1,
   "matched_trend_title": "PASTE THE EXACT DISCOVERED RSS OR BILIBILI TITLE",
   "matched_trend_url": "",
-  "source_url": "https://example.com/your-owned-or-authorized-original-video",
-  "platform": "Douyin",
+  "source_url": "https://www.bilibili.com/video/REPLACE_WITH_AUTHORIZED_VIDEO_ID",
+  "platform": "Bilibili",
   "source_language": "zh-CN",
   "working_title_vi": "Tiêu đề tiếng Việt từ nội dung nguồn",
   "translation_metadata": {
