@@ -15,7 +15,7 @@ def render_source_video(source_path: str | Path, voice_path: str | Path, subtitl
     width,height=(1920,1080) if video_format=="long" else (1080,1920)
     duration=_probe_duration(voice)
     vf=f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},fps=25,setsar=1,format=yuv420p"
-    command=[ffmpeg,"-y","-i",str(source),"-i",str(voice),"-i",str(subtitles),"-t",f"{duration:.3f}","-vf",vf,"-map","0:v:0","-map","1:a:0","-map","2:0","-c:v","libx264","-preset","veryfast","-crf","21","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-c:s","mov_text","-shortest","-movflags","+faststart",str(output)]
+    command=[ffmpeg,"-y","-stream_loop","-1","-i",str(source),"-i",str(voice),"-i",str(subtitles),"-t",f"{duration:.3f}","-vf",vf,"-map","0:v:0","-map","1:a:0","-map","2:0","-c:v","libx264","-preset","veryfast","-crf","21","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-c:s","mov_text","-shortest","-movflags","+faststart",str(output)]
     result=subprocess.run(command,capture_output=True,text=True,timeout=1800,check=False)
     if result.returncode!=0 or not output.is_file() or output.stat().st_size==0:
         detail=(result.stderr or result.stdout or "FFmpeg render failed")[-3000:]
