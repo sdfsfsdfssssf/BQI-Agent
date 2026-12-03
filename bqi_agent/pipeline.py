@@ -23,6 +23,7 @@ from .translation import translate_source_evidence, TranslationError
 from .editorial_approval import attach_editorial_approval, attach_automated_quality_approval, scripts_sha256
 from .render_stock import render_stock_preview
 from .source_review import build_source_review_draft
+from .original_fallback import build_original_trend_scripts
 
 
 def _source_evidence_ready(item: dict[str, Any]) -> bool:
@@ -147,6 +148,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         evidence_ready = _source_evidence_ready(item)
         scripts = {}
         adaptation_error = None
+        production_mode = "source_led_verified" if evidence_ready else "original_metadata_commentary"
         if evidence_ready:
             try:
                 translated_evidence = translate_source_evidence(item["source_evidence"])
@@ -159,6 +161,11 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
                 else:
                     scripts = attach_editorial_approval(scripts, None, item["title"])
             except (SourceAdaptationError, TranslationError) as exc:
+                adaptation_error = str(exc)
+        if not scripts:
+            try:
+                scripts = build_original_trend_scripts(item)
+            except (TypeError, ValueError) as exc:
                 adaptation_error = str(exc)
         has_long_draft = bool(scripts.get("long_video", {}).get("sections"))
         has_short_draft = bool(scripts.get("short_video", {}).get("beats"))
@@ -208,6 +215,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
                 source_url=item["url"],
                 subtitle_check=item.get("public_subtitle_check") or {},
             ),
+            "production_mode": production_mode if scripts else "research_only",
             "source_evidence_supplied": evidence_ready,
             "source_content_verified": evidence_ready,
             "source_adaptation_error": adaptation_error,
@@ -229,10 +237,11 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         "research_diagnostics": research_diagnostics,
         "accepted_count": len(accepted),
         "source_evidence_count": sum(1 for item in ideas if item["source_evidence_supplied"]),
-        "source_led_script_engine_ready": any(bool(idea.get("scripts")) for idea in ideas),
+        "source_led_script_engine_ready": any(bool(idea.get("scripts")) and idea.get("source_content_verified") for idea in ideas),
+        "original_fallback_script_ready": any(idea.get("production_mode") == "original_metadata_commentary" for idea in ideas),
         "ideas": ideas,
         "publishing_enabled": bool(config.get("publishing", {}).get("enabled", False)),
-        "notice": "RSS chỉ phát hiện chủ đề. Source inbox chỉ tạo bản nháp khi nội dung nguồn đã được xác minh; bản dịch máy chưa qua người kiểm tra sẽ không được tự động duyệt.",
+        "notice": "Khi thiếu source evidence, agent tạo bản bình luận metadata gốc có nhãn chưa xác minh; không dịch, tải lại hoặc mô phỏng video nguồn. Bản này không đủ điều kiện tự đăng công khai.",
     }
 
 
