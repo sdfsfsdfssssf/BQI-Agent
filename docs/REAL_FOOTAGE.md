@@ -26,3 +26,23 @@ The existing Piper voice is retained as an offline fallback. The next production
 ## Publishing gate
 
 A footage manifest marked `manual_content_rights_review_required` is not publishable. The render pipeline must not silently treat downloaded clips as cleared assets. Only assets with a documented applicable license and all necessary additional releases may pass the final rights audit.
+
+## Per-clip rights review (mandatory)
+
+A provider license label or an owner-level environment flag is not sufficient by itself.
+Before an asset can pass release audit, each item in `visuals-manifest.json` must contain
+a `rights_review` record with all of the following:
+
+- `decision: approved`
+- `reviewed_by`: the actual reviewer
+- `reviewed_at`: an ISO-8601 timestamp
+- `rights_basis`: the specific license/permission checked
+- `likeness_release`, `property_release`, `trademark_review`: each set to
+  `cleared` or `not_applicable`, based on actual inspection
+
+Do not mark a field cleared without evidence. If a clip contains identifiable people,
+private property, artwork, or trademarks and the required permission is unclear, reject
+that clip and replace it with another asset. This review record is an audit trail, not a
+legal guarantee. The owner must also set `BQI_STOCK_RIGHTS_CONFIRMED=YES` only after
+personally reviewing all selected assets. The uploader independently checks every asset
+record; missing review data blocks publication.
