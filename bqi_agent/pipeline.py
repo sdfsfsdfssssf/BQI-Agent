@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -18,10 +20,8 @@ from .voice import synthesize_plan_item
 from .stock_media import create_stock_footage_package
 from .source_adaptation import build_source_led_scripts, SourceAdaptationError
 from .translation import translate_source_evidence, TranslationError
-from .editorial_approval import attach_editorial_approval
+from .editorial_approval import attach_editorial_approval, attach_automated_quality_approval
 from .render_stock import render_stock_preview
-import os
-import shutil
 
 
 def _source_evidence_ready(item: dict[str, Any]) -> bool:
@@ -68,7 +68,6 @@ def _load_external_source_evidence() -> dict[str, Any] | None:
     return evidence
 
 
-
 def _load_editorial_approval() -> dict[str, Any] | None:
     secret_payload = os.environ.get("BQI_EDITORIAL_APPROVAL_JSON", "").strip()
     if secret_payload:
@@ -88,6 +87,7 @@ def _load_editorial_approval() -> dict[str, Any] | None:
         raise ValueError("Gói duyệt biên tập phải là một JSON object.")
     return approval
 
+
 def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     raw = collect(config)
     research_diagnostics = getattr(raw, "diagnostics", {"providers": {}, "errors": [], "empty_queries": []})
@@ -95,8 +95,6 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     ranked = rank_items(raw, config)
     accepted = [item for item in ranked if item["accepted"]]
     top = accepted[:8]
-    # Restore public source-content checks for up to three Bilibili leads.
-    # This is separate from copyright confirmation, which is disabled by owner configuration.
     subtitle_checks = 0
     subtitle_provider_blocked = False
     blocked_statuses = {"endpoint_blocked_http_412", "rate_limited", "access_denied"}
@@ -139,7 +137,13 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
             try:
                 translated_evidence = translate_source_evidence(item["source_evidence"])
                 scripts = build_source_led_scripts(translated_evidence)
-                scripts = attach_editorial_approval(scripts, _load_editorial_approval(), item["title"])
+                approval_package = _load_editorial_approval()
+                if approval_package:
+                    scripts = attach_editorial_approval(scripts, approval_package, item["title"])
+                elif os.environ.get("BQI_AUTO_APPROVE_EDITORIAL") == "YES":
+                    scripts = attach_automated_quality_approval(scripts, translated_evidence, item["title"])
+                else:
+                    scripts = attach_editorial_approval(scripts, None, item["title"])
             except (SourceAdaptationError, TranslationError) as exc:
                 adaptation_error = str(exc)
         has_long_draft = bool(scripts.get("long_video", {}).get("sections"))
@@ -151,10 +155,10 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         )
         qc = {
             "passed_structure": structure_ready,
-            "approved_for_production": False,
-            "approved_for_publishing": False,
+            "approved_for_production": editorially_approved,
+            "approved_for_publishing": editorially_approved,
             "status": (
-                "editorially_approved_waiting_asset_and_technical_gates"
+                "automated_quality_gate_passed_waiting_assets_and_technical_qc"
                 if editorially_approved else
                 "draft_needs_human_editorial_review" if structure_ready else
                 "blocked_waiting_for_source_led_script_engine"
@@ -166,15 +170,13 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
             ],
         }
         long_angle = (
-            f"Bản nháp từ nguồn đã xác minh: {len(scripts['long_video']['sections'])} phân đoạn; cần duyệt biên tập"
+            f"Bản nháp từ nguồn đã xác minh: {len(scripts['long_video']['sections'])} phân đoạn"
             if has_long_draft else "Chờ gói BQI_SOURCE_EVIDENCE_JSON hợp lệ"
         )
         short_angle = (
-            f"Bản nháp Short từ {len(scripts['short_video']['beats'])} nhịp; cần duyệt biên tập"
+            f"Bản nháp Short từ {len(scripts['short_video']['beats'])} nhịp"
             if has_short_draft else "Chờ nội dung nguồn được xác minh"
         )
-        # Only supplied bilingual segments can become a source-led draft.
-        # Human semantic/editorial approval remains mandatory; no auto-publishing.
         ideas.append({
             "rank": index,
             "trend_title": item["title"],
@@ -211,7 +213,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         "source_led_script_engine_ready": any(bool(idea.get("scripts")) for idea in ideas),
         "ideas": ideas,
         "publishing_enabled": bool(config.get("publishing", {}).get("enabled", False)),
-        "notice": "RSS chỉ phát hiện chủ đề. Source inbox chỉ tạo bản nháp khi nội dung nguồn đã được xác minh; bước xác nhận bản quyền riêng đã tắt và hệ thống không xác nhận tình trạng pháp lý của tư liệu.",
+        "notice": "RSS chỉ phát hiện chủ đề. Source inbox chỉ tạo bản nháp khi nội dung nguồn đã được xác minh; bản dịch máy chưa qua người kiểm tra sẽ không được tự động duyệt.",
     }
 
 
@@ -222,22 +224,17 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
     json_path = output_dir / f"plan-{date_key}.json"
     md_path = output_dir / f"plan-{date_key}.md"
     json_path.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
-
     lines = [
-        f"# Kế hoạch nội dung BQI – {date_key}",
-        "",
+        f"# Kế hoạch nội dung BQI – {date_key}", "",
         f"- Kênh: {plan['channel']} ({plan['handle']})",
         f"- Thu thập: {plan['collected_count']} mục | Đạt tiêu chí chủ đề: {plan['accepted_count']}",
-        f"- Gói nội dung nguồn đã cung cấp: {plan.get('source_evidence_count', 0)}",
-        "",
+        f"- Gói nội dung nguồn đã cung cấp: {plan.get('source_evidence_count', 0)}", "",
         "## Chẩn đoán nguồn thu thập",
         *[f"- {name}: {stats.get('items', 0)} mục từ {stats.get('queries', 0)} truy vấn" for name, stats in plan.get("research_diagnostics", {}).get("providers", {}).items()],
         *[f"- Lỗi {err.get('provider')} ({err.get('query')}): {err.get('message')}" for err in plan.get("research_diagnostics", {}).get("errors", [])],
         *[f"- Không có kết quả {entry.get('provider')} ({entry.get('query')}): {entry.get('message')}" for entry in plan.get("research_diagnostics", {}).get("empty_queries", [])],
-        f"- Mục tiêu: {plan['daily_targets']['long_video']} video dài + {plan['daily_targets']['short_video']} Short",
-        "",
-        "> RSS chỉ dùng để phát hiện xu hướng. Không được coi tiêu đề RSS là transcript, bản dịch hoặc bằng chứng video gốc.",
-        "",
+        f"- Mục tiêu: {plan['daily_targets']['long_video']} video dài + {plan['daily_targets']['short_video']} Short", "",
+        "> RSS chỉ dùng để phát hiện xu hướng. Không được coi tiêu đề RSS là transcript, bản dịch hoặc bằng chứng video gốc.", "",
     ]
     if not plan["ideas"]:
         lines += ["## Chưa có chủ đề đạt tiêu chí", "", "Kiểm tra RSS hoặc điều chỉnh từ khóa trong config.json."]
@@ -252,8 +249,7 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
             f"- Điểm: {idea['score']}",
             f"- Góc video dài: {idea['long_video_angle']}",
             f"- Góc Short: {idea['short_video_angle']}",
-            f"- Xác nhận bản quyền: {idea['copyright_confirmation']}",
-            "",
+            f"- Xác nhận bản quyền: {idea['copyright_confirmation']}", "",
         ]
         if not idea["scripts"]:
             lines += [
@@ -269,6 +265,7 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
         for beat in idea["scripts"]["short_video"]["beats"]:
             lines += [f"**{beat['time']} – {beat['name']}**", beat["dialogue"], f"_Hình ảnh: {beat['visual']}_", ""]
         lines += ["### Kiểm tra trước sản xuất", *[f"- {x}" for x in idea["quality_control"]["global_checks"]], ""]
+
     md_path.write_text("\n".join(lines), encoding="utf-8")
     if not produce:
         print("DRY RUN: chỉ nghiên cứu và lập kế hoạch; bỏ qua voice, tải media và render.")
@@ -283,10 +280,7 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
             for key in ("long_video", "short_video")
         )
         if not scripts_approved:
-            print(
-                "PRODUCTION BLOCKED: chưa có gói source evidence hợp lệ và kịch bản được duyệt. "
-                "Không tạo lời thoại giả lập, giọng đọc hoặc MP4."
-            )
+            print("PRODUCTION BLOCKED: thiếu source evidence hoặc bản dịch do người cung cấp; không tạo lời thoại giả hay MP4.")
         else:
             for video_format in ("long", "short"):
                 try:
@@ -301,11 +295,10 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
                     scenes = script.get("sections") if video_format == "long" else script.get("beats")
                     stock_folder = output_dir / "production" / f"idea-01-{video_format}"
                     try:
-                        manifest = create_stock_footage_package(
-                            scenes, stock_folder / "visuals", top_idea["trend_title"]
+                        manifest = create_stock_footage_package(scenes, stock_folder / "visuals", top_idea["trend_title"])
+                        (stock_folder / "visuals-manifest.json").write_text(
+                            json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
                         )
-                        manifest_path = stock_folder / "visuals-manifest.json"
-                        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
                         print(f"Stock footage {video_format}: {manifest['downloaded_count']}/{len(scenes)} clips")
                     except (RuntimeError, ValueError, OSError) as exc:
                         print(f"Stock footage {video_format} chưa sẵn sàng: {exc}")

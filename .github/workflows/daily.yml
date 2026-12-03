@@ -1,5 +1,4 @@
-name: BQI Daily Research
-# Re-run pipeline after stock-media API secret configuration.
+name: BQI Daily Video Production and YouTube Publishing
 
 on:
   push:
@@ -12,13 +11,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: bqi-daily-research
-  cancel-in-progress: true
+  group: bqi-daily-production
+  cancel-in-progress: false
 
 jobs:
-  research-and-plan:
+  produce-and-publish:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -27,118 +26,103 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-production.txt
+            requirements-translation.txt
 
-      - name: Install FFmpeg and ffprobe only for configured production runs
+      - name: Install FFmpeg for source-evidence production runs
         env:
           BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
-          BQI_EDITORIAL_APPROVAL_JSON: ${{ secrets.BQI_EDITORIAL_APPROVAL_JSON }}
         run: |
-          if [ -z "${BQI_SOURCE_EVIDENCE_JSON:-}" ] || [ -z "${BQI_EDITORIAL_APPROVAL_JSON:-}" ]; then
-            echo "Research-only run: skipping FFmpeg installation; no production package is configured."
+          if [ -z "${BQI_SOURCE_EVIDENCE_JSON:-}" ]; then
+            echo "Research-only: source evidence is not configured; no MP4 production will run."
             exit 0
           fi
-          if command -v ffmpeg >/dev/null 2>&1 && command -v ffprobe >/dev/null 2>&1; then
-            echo "FFmpeg and ffprobe are already available on the runner."
-          else
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends ffmpeg
-          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
-          command -v ffmpeg
-          command -v ffprobe
 
-      - name: Install dependencies
+      - name: Install base dependencies
         run: |
           for attempt in 1 2 3; do
             python -m pip install --upgrade pip &&
             python -m pip install -r requirements.txt && break
-            echo "Dependency install attempt $attempt failed; retrying..."
+            echo "Dependency install attempt $attempt failed."
             sleep $((attempt * 10))
             if [ "$attempt" = "3" ]; then exit 1; fi
           done
 
-      - name: Cache Argos Chinese-to-Vietnamese model
+      - name: Cache local translation model
         uses: actions/cache@v4
         with:
           path: ~/.local/share/argos-translate
           key: argos-zh-vi-${{ runner.os }}-v1
 
-      - name: Install local Chinese-to-Vietnamese translation model when source evidence is supplied
+      - name: Install translation and TTS dependencies when evidence exists
         env:
           BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
         run: |
           if [ -n "${BQI_SOURCE_EVIDENCE_JSON:-}" ]; then
             python -m pip install -r requirements-translation.txt
             python scripts/install_translation_model.py
-          else
-            echo "No source evidence package; skipping local translation model."
-          fi
-
-      - name: Install production TTS only when source and editorial approval packages are configured
-        env:
-          BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
-          BQI_EDITORIAL_APPROVAL_JSON: ${{ secrets.BQI_EDITORIAL_APPROVAL_JSON }}
-        run: |
-          if [ -n "${BQI_SOURCE_EVIDENCE_JSON:-}" ] && [ -n "${BQI_EDITORIAL_APPROVAL_JSON:-}" ]; then
             python -m pip install -r requirements-production.txt
           else
-            echo "Skipping heavy TTS dependencies: source evidence and hash-bound editorial approval are not both configured."
+            echo "No verified source evidence package; skipping production model downloads."
           fi
 
-      - name: Run tests
+      - name: Run full unit test suite
         run: python -m unittest discover -s tests -v
 
-      - name: Collect trends and build plan
+      - name: Research, generate both scripts, synthesize voices, fetch footage and render MP4s
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
           BQI_EDITORIAL_APPROVAL_JSON: ${{ secrets.BQI_EDITORIAL_APPROVAL_JSON }}
+          BQI_AUTO_APPROVE_EDITORIAL: "YES"
+          BQI_TTS_PROVIDER: vieneu
+          BQI_TTS_VOICE: Thái Sơn
+          BQI_TTS_SPEAKER_MAP_JSON: ${{ secrets.BQI_TTS_SPEAKER_MAP_JSON }}
         run: |
           for attempt in 1 2; do
             python -m bqi_agent.cli run && break
-            echo "Pipeline attempt $attempt failed."
+            echo "Production pipeline attempt $attempt failed."
             if [ "$attempt" = "2" ]; then exit 1; fi
-            sleep 8
+            sleep 10
           done
 
-      - name: Verify daily deliverables
+      - name: Verify both MP4 deliverables
         id: deliverables
         run: python scripts/verify_daily.py
 
-      - name: Audit release readiness (never exposes credentials)
+      - name: Audit release readiness
         if: always()
         env:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-          BQI_ALLOW_PUBLIC_UPLOAD: ${{ vars.BQI_ALLOW_PUBLIC_UPLOAD }}
+          BQI_ALLOW_PUBLIC_UPLOAD: "YES"
         run: python scripts/release_audit.py
 
-      - name: Publish approved daily videos (only when every gate passes)
+      - name: Automatically publish the long video and Short
         if: success() && steps.deliverables.outputs.ready == 'true'
         env:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-          BQI_ALLOW_PUBLIC_UPLOAD: ${{ vars.BQI_ALLOW_PUBLIC_UPLOAD }}
+          BQI_ALLOW_PUBLIC_UPLOAD: "YES"
         run: python -m scripts.publish_daily
 
-      - name: Check production tool availability
-        if: always()
-        run: |
-          python --version || true
-          ffmpeg -version | head -n 1 || true
-          echo "Publisher runs only when verified daily MP4s and all release gates pass."
-
-      - name: Upload daily report and diagnostics
+      - name: Upload MP4s, reports and diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: bqi-content-plan-${{ github.run_id }}
+          name: bqi-daily-production-${{ github.run_id }}
           path: |
             output/
             !output/**/*.tmp
-            !output/production/idea-*/visuals/**
+            !output/stock-cache/**
           if-no-files-found: warn
           retention-days: 30

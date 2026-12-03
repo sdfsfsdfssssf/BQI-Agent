@@ -60,3 +60,87 @@ def attach_editorial_approval(scripts: dict[str, Any], approval: Any, matched_tr
                 "notice": reason,
             }
     return scripts
+
+
+def attach_automated_quality_approval(scripts: dict[str, Any], evidence: dict[str, Any],
+                                      matched_trend_title: str) -> dict[str, Any]:
+    """Owner-authorized deterministic release gate; not a claim of human editorial review."""
+    metadata = scripts.get("source_metadata") or {}
+    translation = metadata.get("translation_metadata") or {}
+    translation_status = str(translation.get("status", "human_supplied"))
+    source_verified = (
+        evidence.get("content_verified") is True
+        and bool(str(evidence.get("verification_method", "")).strip())
+        and str(evidence.get("source_url", "")).startswith("https://")
+        and bool(str(evidence.get("platform", "")).strip())
+    )
+    human_translation = translation_status in {"human_supplied", "human_reviewed", "human_verified"}
+    long_sections = (scripts.get("long_video") or {}).get("sections") or []
+    short_beats = (scripts.get("short_video") or {}).get("beats") or []
+    source_segments = evidence.get("segments") or []
+    complete_segments = all(
+        isinstance(item, dict)
+        and bool(str(item.get("source_text", "")).strip())
+        and bool(str(item.get("vietnamese_translation", "")).strip())
+        and bool(str(item.get("visual_description", "")).strip())
+        and bool(str(item.get("speaker", "Người dẫn")).strip())
+        for item in source_segments
+    )
+    complete_scripts = (
+        len(long_sections) >= 6 and len(short_beats) >= 5
+        and all(
+            bool(str(section.get("narration", "")).strip())
+            and bool(str(section.get("visual", "")).strip())
+            and bool(str(section.get("source_text", "")).strip())
+            and bool(str(section.get("speaker", "")).strip())
+            for section in long_sections
+        )
+        and all(
+            bool(str(beat.get("dialogue", "")).strip())
+            and bool(str(beat.get("visual", "")).strip())
+            and bool(str(beat.get("source_text", "")).strip())
+            and bool(str(beat.get("speaker", "")).strip())
+            for beat in short_beats
+        )
+    )
+    title_ok = all(
+        10 <= len(str((scripts.get(key) or {}).get("working_title", "")).strip()) <= 90
+        for key in ("long_video", "short_video")
+    )
+    checks = {
+        "source_content_verified": source_verified,
+        "human_supplied_translation": human_translation,
+        "source_segments_complete": len(source_segments) >= 6 and complete_segments,
+        "long_and_short_scripts_complete": complete_scripts,
+        "titles_valid": title_ok,
+        "both_formats_reviewed_by_automated_gate": True,
+    }
+    passed = all(checks.values())
+    digest = scripts_sha256(scripts)
+    timestamp = datetime.now().astimezone().isoformat()
+    notice = (
+        "Đạt kiểm tra cấu trúc tự động theo cấu hình chủ kênh; không phải xác nhận pháp lý "
+        "hoặc bảo đảm tuyệt đối về sắc thái/ngữ nghĩa. Bản dịch máy chưa qua người kiểm tra sẽ bị chặn."
+        if passed else
+        "Không đạt cổng tự động; cần bổ sung bằng chứng nguồn, bản dịch do người cung cấp hoặc kịch bản đầy đủ."
+    )
+    for key in ("long_video", "short_video"):
+        video = scripts.get(key)
+        if isinstance(video, dict):
+            video["status"] = "approved" if passed else "draft_needs_human_editorial_review"
+            video["approval"] = {
+                "passed": passed,
+                "approval_method": "automated_quality_gate" if passed else "human_review_required",
+                "reviewer": "BQI automated quality gate v1" if passed else "",
+                "approved_at": timestamp if passed else "",
+                "script_sha256": digest,
+                "checks": checks,
+                "notice": notice,
+            }
+    scripts["approval"] = {
+        "passed": passed,
+        "approval_method": "automated_quality_gate" if passed else "human_review_required",
+        "notice": notice,
+        "checks": checks,
+    }
+    return scripts

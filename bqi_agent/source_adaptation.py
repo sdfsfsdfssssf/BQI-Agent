@@ -8,11 +8,7 @@ class SourceAdaptationError(ValueError):
 
 
 def build_source_led_scripts(evidence: dict[str, Any]) -> dict[str, Any]:
-    """Build review-only scripts from source evidence after content verification.
-
-    Copyright confirmation is intentionally not a pipeline gate. Source accuracy
-    still requires an explicit verification flag and method.
-    """
+    """Build source-led scripts only from verified source segments and supplied translations."""
     if not isinstance(evidence, dict):
         raise SourceAdaptationError("Source evidence package must be an object.")
     source_url = str(evidence.get("source_url", "")).strip()
@@ -97,37 +93,37 @@ def build_source_led_scripts(evidence: dict[str, Any]) -> dict[str, Any]:
         "copyright_confirmation": "disabled_by_owner_configuration",
         "adaptation_method": "local_machine_translation_then_human_review" if machine_translated else "human_supplied_bilingual_segments",
         "translation_metadata": translation_meta,
-        "requires_human_semantic_review": True,
+        "requires_human_semantic_review": machine_translated,
     }
     return {
         "source_evidence": evidence,
         "long_video": {
             "format": "long",
             "working_title": title,
-            "target_duration": "Ước lượng bản nháp 30 giây/đoạn; cần biên tập và căn thời gian theo giọng đọc",
-            "status": "draft_needs_human_translation_and_editorial_review",
+            "target_duration": "Ước lượng bản nháp 30 giây/đoạn; căn thời gian theo giọng đọc",
+            "status": "draft_needs_human_translation_and_editorial_review" if machine_translated else "draft_ready_for_automated_quality_gate",
             "sections": long_sections,
             "production_notes": [
                 "Lời thoại tiếng Việt được ghép theo từng đoạn transcript nguồn; không tự thêm tình tiết hoặc phát ngôn.",
-                "Bản dịch máy (nếu có) chỉ là bản nháp, cần người biên tập đối chiếu ngữ nghĩa, sắc thái, tên riêng và ngữ cảnh.",
+                "Bản dịch máy chỉ là bản nháp, cần người biên tập đối chiếu ngữ nghĩa, sắc thái, tên riêng và ngữ cảnh.",
                 "Không được coi việc dịch tự động là xác minh nội dung nguồn hoặc duyệt phát hành.",
             ],
         },
         "short_video": {
             "format": "short",
             "working_title": title,
-            "target_duration": "Ước lượng bản nháp 6 giây/nhịp; cần biên tập và căn thời gian theo giọng đọc",
-            "status": "draft_needs_human_translation_and_editorial_review",
+            "target_duration": "Ước lượng bản nháp 6 giây/nhịp; căn thời gian theo giọng đọc",
+            "status": "draft_needs_human_translation_and_editorial_review" if machine_translated else "draft_ready_for_automated_quality_gate",
             "beats": short_beats,
             "production_notes": [
                 "Bản rút gọn chỉ sử dụng các phân đoạn dịch đã cung cấp.",
-                "Cần người biên tập xác nhận không làm sai lệch ý nghĩa nguồn; bản dịch máy chưa được duyệt.",
+                "Bản dịch máy chưa được duyệt sẽ không được tự động phát hành.",
             ],
         },
         "source_metadata": source_metadata,
         "approval": {
             "passed": False,
             "approval_method": "human_review_required",
-            "notice": "Nội dung nguồn đã qua bước xác minh; bản dịch và hình ảnh vẫn cần duyệt biên tập trước phát hành.",
+            "notice": "Nội dung nguồn đã qua bước xác minh; cổng tự động chỉ nhận bản dịch do người cung cấp, không nhận bản dịch máy chưa duyệt.",
         },
     }
