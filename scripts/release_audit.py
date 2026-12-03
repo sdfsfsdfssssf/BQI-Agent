@@ -12,6 +12,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from bqi_agent.editorial_approval import scripts_sha256
+from bqi_agent.release_selection import select_release_candidate
 
 
 SECRET_NAMES = ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN")
@@ -39,7 +40,8 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
             "publishing_enabled": bool(config.get("publishing", {}).get("enabled", False)),
         }
 
-    idea = ideas[0]
+    selected_idea = select_release_candidate(ideas)
+    idea = selected_idea or ideas[0]
     rank = int(idea["rank"])
     production = plan_file.parent / "production"
     formats: dict[str, Any] = {}
@@ -139,6 +141,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
     public_ready = private_ready and public_upload_allowed
     return {
         "status": "ready_for_public_upload" if public_ready else "ready_for_private_upload" if private_ready else "blocked",
+        "selected_rank": rank if selected_idea is not None else None,
         "publish_private_ready": private_ready,
         "publish_public_ready": public_ready,
         "oauth_configured": oauth_configured,
