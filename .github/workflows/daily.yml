@@ -58,6 +58,23 @@ jobs:
             if [ "$attempt" = "3" ]; then exit 1; fi
           done
 
+      - name: Cache Argos Chinese-to-Vietnamese model
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/argos-translate
+          key: argos-zh-vi-${{ runner.os }}-v1
+
+      - name: Install local Chinese-to-Vietnamese translation model when source evidence is supplied
+        env:
+          BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
+        run: |
+          if [ -n "${BQI_SOURCE_EVIDENCE_JSON:-}" ]; then
+            python -m pip install -r requirements-translation.txt
+            python scripts/install_translation_model.py
+          else
+            echo "No source evidence package; skipping local translation model."
+          fi
+
       - name: Install production TTS only when source and editorial approval packages are configured
         env:
           BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
