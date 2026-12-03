@@ -12,8 +12,10 @@ def asset_rights_review_passed(asset: dict[str, Any]) -> bool:
         return False
     reviewed_at = str(review.get("reviewed_at", "")).strip()
     try:
-        datetime.fromisoformat(reviewed_at.replace("Z", "+00:00"))
+        parsed_reviewed_at = datetime.fromisoformat(reviewed_at.replace("Z", "+00:00"))
     except ValueError:
+        return False
+    if parsed_reviewed_at.tzinfo is None:
         return False
     if not str(review.get("rights_basis", "")).strip():
         return False
