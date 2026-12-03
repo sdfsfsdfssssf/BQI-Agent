@@ -23,7 +23,7 @@ def render_source_video(source_path: str | Path, voice_path: str | Path, subtitl
         raise ValueError("Thời lượng phụ đề không hợp lệ.")
     synced_subtitles = output.with_suffix(".synced.srt")
     _scaled_srt(subtitles, synced_subtitles, duration / (end_ms / 1000.0))
-    vf=f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},fps=25,setsar=1,format=yuv420p"
+    vf=f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:black,fps=25,setsar=1,format=yuv420p"
     command=[ffmpeg,"-y","-stream_loop","-1","-i",str(source),"-i",str(voice),"-i",str(synced_subtitles),"-t",f"{duration:.3f}","-vf",vf,"-map","0:v:0","-map","1:a:0","-map","2:0","-c:v","libx264","-preset","veryfast","-crf","21","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-c:s","mov_text","-shortest","-movflags","+faststart",str(output)]
     result=subprocess.run(command,capture_output=True,text=True,timeout=1800,check=False)
     if result.returncode!=0 or not output.is_file() or output.stat().st_size==0:
