@@ -65,5 +65,6 @@ Không có cách hợp lệ để tự tạo thay chủ sở hữu OAuth token, 
 
 
 ## Chế độ chạy an toàn
-- Nếu `BQI_SOURCE_EVIDENCE_JSON` thiếu hoặc không hợp lệ, workflow vẫn chạy nghiên cứu trend hằng ngày, tạo plan và phiếu rà soát phụ đề công khai (nếu có), lưu artifact để tiếp tục xử lý; chỉ bỏ qua FFmpeg/TTS/tải nguồn/dựng video và tuyệt đối không đăng. Unit test chạy riêng ở CI khi có commit, không làm chậm lịch sản xuất hằng ngày.
+- Nếu thiếu source evidence hợp lệ, gói duyệt hash-bound cho cả long/short hoặc speaker map đủ cho từng nhân vật, workflow vẫn chạy nghiên cứu trend hằng ngày, tạo plan và phiếu rà soát phụ đề công khai (nếu có), lưu artifact để tiếp tục xử lý; bỏ qua FFmpeg/TTS/tải nguồn/dựng video và tuyệt đối không đăng. Preflight chạy trước khi cài các dependency media nặng. Unit test chạy riêng ở CI khi có commit, không làm chậm lịch sản xuất hằng ngày.
+- Nếu VieNeu-TTS hoặc speaker mapping lỗi, pipeline dừng sản xuất; không tự hạ chất lượng bằng eSpeak giọng mặc định. Mục tiêu giọng tự nhiên theo từng nhân vật không được thay bằng fallback chất lượng thấp.
 - Push commit lên `main` chỉ chạy unit-test CI, không kích hoạt sản xuất video. Workflow sản xuất chỉ chạy theo lịch hằng ngày hoặc khi chạy thủ công; chạy thủ công mặc định không đăng, chỉ đăng khi bật input `publish`. Lịch hằng ngày chỉ đăng khi tất cả cổng kiểm tra đạt.
