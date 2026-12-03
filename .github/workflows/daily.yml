@@ -39,7 +39,7 @@ jobs:
       - name: Check source evidence (invalid input blocks production)
         id: source_evidence
         env:
-          BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
+          BQI_SOURCE_EVIDENCE_JSON: ""
           BQI_SOURCE_EVIDENCE_PATH: input/source_evidence.json
         run: |
           python - <<'PY'
@@ -70,6 +70,10 @@ jobs:
                   value = candidate_value
                   errors = []
                   valid = True
+                  # Persist the exact candidate that passed semantic validation for later steps.
+                  selected_path = Path("input/source_evidence.json")
+                  selected_path.parent.mkdir(parents=True, exist_ok=True)
+                  selected_path.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
                   break
               errors = candidate_errors
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
@@ -82,7 +86,7 @@ jobs:
       - name: Validate production inputs before installing heavy media dependencies
         id: production_inputs
         env:
-          BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
+          BQI_SOURCE_EVIDENCE_JSON: ""
           BQI_EDITORIAL_APPROVAL_JSON: ${{ secrets.BQI_EDITORIAL_APPROVAL_JSON }}
           BQI_TTS_SPEAKER_MAP_JSON: ${{ secrets.BQI_TTS_SPEAKER_MAP_JSON }}
           BQI_SOURCE_EVIDENCE_PATH: input/source_evidence.json
@@ -128,7 +132,7 @@ jobs:
 
       - name: Research daily trends and prepare review drafts or produce authorized videos
         env:
-          BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
+          BQI_SOURCE_EVIDENCE_JSON: ""
           BQI_EDITORIAL_APPROVAL_JSON: ${{ steps.production_inputs.outputs.ready == 'true' && secrets.BQI_EDITORIAL_APPROVAL_JSON || '' }}
           BQI_SOURCE_EVIDENCE_PATH: input/source_evidence.json
           BQI_EDITORIAL_APPROVAL_PATH: input/editorial_approval.json
