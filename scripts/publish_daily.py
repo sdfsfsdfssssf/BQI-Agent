@@ -6,6 +6,7 @@ from pathlib import Path
 
 from bqi_agent.youtube_upload import upload_approved_plan_item
 from bqi_agent.release_selection import select_release_candidate
+from bqi_agent.upload_ledger import load_ledger, find_entry, record_entry, save_ledger, source_key
 
 
 def publish_daily(output_dir="output", environ=None):
@@ -25,36 +26,98 @@ def publish_daily(output_dir="output", environ=None):
         ideas = plan_data.get("ideas") or []
         selected_idea = select_release_candidate(ideas)
         if selected_idea is None or int(selected_idea.get("rank", 0)) < 1:
-            raise ValueError("Không có ý tưởng nguồn đã xác minh và được người duyệt khớp hash.")
+            raise ValueError("Không có ý tưởng nguồn đã xác minh và được duyệt khớp hash.")
         rank = int(selected_idea["rank"])
+        ledger_path = Path(env.get("BQI_UPLOAD_LEDGER_PATH", str(folder / "upload-ledger.json")))
+        ledger = load_ledger(ledger_path)
     except (OSError, json.JSONDecodeError, TypeError, ValueError) as exc:
-        return {"status": "blocked", "reason": f"Không đọc được rank của kế hoạch: {exc}"}
+        return {"status": "blocked", "reason": f"Không đọc được kế hoạch hoặc upload ledger: {exc}"}
+
     if not all(env.get(name) for name in ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN")):
         return {"status": "skipped", "reason": "Thiếu OAuth YouTube secrets."}
     privacy = "public" if readiness.get("publish_public_ready") is True and env.get("BQI_ALLOW_PUBLIC_UPLOAD") == "YES" else "private"
     results = []
+
     for fmt in ("long", "short"):
         manifest_path = folder / "production" / f"idea-{rank:02d}-{fmt}-manifest.json"
+        manifest = {}
         if manifest_path.is_file():
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            existing_id = manifest.get("youtube_video_id")
-            status = manifest.get("publishing_status")
-            if status == "uploaded" and existing_id:
-                results.append({"format": fmt, "upload_status": "already_uploaded", "video_id": existing_id,
-                                "url": manifest.get("youtube_url")})
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                return {"status": "blocked", "privacy_status": privacy, "videos": results,
+                        "reason": f"Manifest {fmt} không đọc được: {exc}"}
+
+        key = source_key(selected_idea, manifest)
+        if not key:
+            return {"status": "blocked", "privacy_status": privacy, "videos": results,
+                    "reason": f"{fmt}: thiếu source key ổn định; chặn upload để tránh đăng trùng."}
+
+        ledger_entry = find_entry(ledger, key, fmt)
+        if ledger_entry:
+            if ledger_entry.get("status") == "uploaded" and ledger_entry.get("video_id"):
+                results.append({"format": fmt, "upload_status": "already_uploaded",
+                                "video_id": ledger_entry["video_id"], "url": ledger_entry.get("url"),
+                                "source_key": key})
                 continue
-            if status in {"uploading", "reconciliation_required", "unknown"}:
-                results.append({"format": fmt, "upload_status": "reconciliation_required",
-                                "reason": "Không tự thử lại để tránh đăng trùng; hãy đối chiếu YouTube Studio."})
-                return {"status": "blocked", "privacy_status": privacy, "videos": results}
+            return {"status": "blocked", "privacy_status": privacy, "videos": results + [{
+                "format": fmt, "upload_status": "reconciliation_required",
+                "reason": "Ledger ghi nhận lần upload trước chưa xác định; cần đối chiếu YouTube Studio.",
+                "source_key": key,
+            }]}
+
+        existing_id = manifest.get("youtube_video_id")
+        status = manifest.get("publishing_status")
+        if status == "uploaded" and existing_id:
+            record_entry(ledger, key, fmt, "uploaded", existing_id, manifest.get("youtube_url"))
+            save_ledger(ledger, ledger_path)
+            results.append({"format": fmt, "upload_status": "already_uploaded",
+                            "video_id": existing_id, "url": manifest.get("youtube_url"),
+                            "source_key": key})
+            continue
+        if status in {"uploading", "reconciliation_required", "unknown"}:
+            record_entry(ledger, key, fmt, "reconciliation_required", existing_id, manifest.get("youtube_url"))
+            save_ledger(ledger, ledger_path)
+            return {"status": "blocked", "privacy_status": privacy, "videos": results + [{
+                "format": fmt, "upload_status": "reconciliation_required",
+                "reason": "Manifest ghi nhận upload trước chưa xác định; hãy đối chiếu YouTube Studio.",
+                "source_key": key,
+            }]}
+
+        # Persist intent before the network call. If the runner is interrupted,
+        # the next run fails closed instead of silently uploading a duplicate.
+        record_entry(ledger, key, fmt, "uploading")
+        save_ledger(ledger, ledger_path)
         video = folder / "production" / f"idea-{rank:02d}-{fmt}" / f"preview-{fmt}.mp4"
-        result = upload_approved_plan_item(plans[-1], rank, fmt, video, privacy_status=privacy, environ=env)
+        try:
+            result = upload_approved_plan_item(plans[-1], rank, fmt, video,
+                                               privacy_status=privacy, environ=env)
+        except Exception as exc:
+            record_entry(ledger, key, fmt, "reconciliation_required")
+            save_ledger(ledger, ledger_path)
+            return {"status": "blocked", "privacy_status": privacy, "videos": results + [{
+                "format": fmt, "upload_status": "reconciliation_required",
+                "reason": f"Upload gặp lỗi sau khi ghi intent; cần đối chiếu YouTube Studio: {type(exc).__name__}",
+                "source_key": key,
+            }]}
+
         result["format"] = fmt
+        result["source_key"] = key
+        if result.get("upload_status") != "uploaded" or not result.get("video_id"):
+            record_entry(ledger, key, fmt, "reconciliation_required",
+                         result.get("video_id"), result.get("url"))
+            save_ledger(ledger, ledger_path)
+            return {"status": "blocked", "privacy_status": privacy, "videos": results + [result],
+                    "reason": "Không có video ID xác nhận; cần đối chiếu trước khi thử lại."}
+
+        record_entry(ledger, key, fmt, "uploaded", result.get("video_id"), result.get("url"))
+        save_ledger(ledger, ledger_path)
         results.append(result)
         (folder / "publishing-results.json").write_text(
             json.dumps({"status": "partial", "privacy_status": privacy, "videos": results},
                        ensure_ascii=False, indent=2), encoding="utf-8"
         )
+
     complete = all(item.get("upload_status") in {"uploaded", "already_uploaded"} for item in results)
     report = {"status": "uploaded" if complete else "partial", "privacy_status": privacy, "videos": results}
     (folder / "publishing-results.json").write_text(
