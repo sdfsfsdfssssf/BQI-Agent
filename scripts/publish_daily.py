@@ -19,12 +19,20 @@ def publish_daily(output_dir="output", environ=None):
     plans = sorted(folder.glob("plan-*.json"))
     if not plans:
         return {"status": "skipped", "reason": "Không tìm thấy kế hoạch nội dung."}
+    try:
+        plan_data = json.loads(plans[-1].read_text(encoding="utf-8"))
+        ideas = plan_data.get("ideas") or []
+        if not ideas or not isinstance(ideas[0], dict) or int(ideas[0].get("rank", 0)) < 1:
+            raise ValueError("Kế hoạch không có ý tưởng hợp lệ hoặc rank không hợp lệ.")
+        rank = int(ideas[0]["rank"])
+    except (OSError, json.JSONDecodeError, TypeError, ValueError) as exc:
+        return {"status": "blocked", "reason": f"Không đọc được rank của kế hoạch: {exc}"}
     if not all(env.get(name) for name in ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN")):
         return {"status": "skipped", "reason": "Thiếu OAuth YouTube secrets."}
     privacy = "public" if readiness.get("publish_public_ready") is True and env.get("BQI_ALLOW_PUBLIC_UPLOAD") == "YES" else "private"
     results = []
     for fmt in ("long", "short"):
-        manifest_path = folder / "production" / f"idea-01-{fmt}-manifest.json"
+        manifest_path = folder / "production" / f"idea-{rank:02d}-{fmt}-manifest.json"
         if manifest_path.is_file():
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             existing_id = manifest.get("youtube_video_id")
@@ -37,15 +45,16 @@ def publish_daily(output_dir="output", environ=None):
                 results.append({"format": fmt, "upload_status": "reconciliation_required",
                                 "reason": "Không tự thử lại để tránh đăng trùng; hãy đối chiếu YouTube Studio."})
                 return {"status": "blocked", "privacy_status": privacy, "videos": results}
-        video = folder / "production" / f"idea-01-{fmt}" / f"preview-{fmt}.mp4"
-        result = upload_approved_plan_item(plans[-1], 1, fmt, video, privacy_status=privacy, environ=env)
+        video = folder / "production" / f"idea-{rank:02d}-{fmt}" / f"preview-{fmt}.mp4"
+        result = upload_approved_plan_item(plans[-1], rank, fmt, video, privacy_status=privacy, environ=env)
         result["format"] = fmt
         results.append(result)
         (folder / "publishing-results.json").write_text(
             json.dumps({"status": "partial", "privacy_status": privacy, "videos": results},
                        ensure_ascii=False, indent=2), encoding="utf-8"
         )
-    report = {"status": "uploaded", "privacy_status": privacy, "videos": results}
+    complete = all(item.get("upload_status") in {"uploaded", "already_uploaded"} for item in results)
+    report = {"status": "uploaded" if complete else "partial", "privacy_status": privacy, "videos": results}
     (folder / "publishing-results.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
     )
