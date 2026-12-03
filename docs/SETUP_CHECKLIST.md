@@ -6,18 +6,17 @@ Các thông tin xác thực thuộc chủ tài khoản không thể tự sinh ho
 
 ## 1. GitHub Actions Secrets bắt buộc
 
-Mở repository `BQI-Agent` → Settings → Secrets and variables → Actions → New repository secret.
+Mở repository `BQI-Agent` → Settings → Secrets and variables → Actions → New repository secret. Gói duyệt biên tập không còn là secret cố định.
 
 | Secret | Dùng để |
 |---|---|
 | `BQI_SOURCE_EVIDENCE_JSON` | Gói transcript tiếng Trung, bản dịch tiếng Việt do người cung cấp, mô tả hình ảnh từng cảnh, URL và phương pháp xác minh nội dung |
 | `BQI_TTS_SPEAKER_MAP_JSON` | Ánh xạ mỗi nhãn nhân vật sang preset VieNeu riêng |
-| `BQI_EDITORIAL_APPROVAL_JSON` | Gói duyệt theo đúng hash kịch bản và trend; phải tạo lại cho từng kịch bản mới |
 | `YOUTUBE_CLIENT_ID` | OAuth YouTube |
 | `YOUTUBE_CLIENT_SECRET` | OAuth YouTube |
 | `YOUTUBE_REFRESH_TOKEN` | OAuth YouTube |
 
-`BQI_EDITORIAL_APPROVAL_JSON` là gói duyệt biên tập bắt buộc cho cả video dài và Short. Gói duyệt phải gắn với SHA-256 chính xác của bộ kịch bản được tạo, đúng `matched_trend_title`, có người duyệt, thời điểm duyệt ISO-8601 và xác nhận cả hai định dạng. Pipeline kiểm tra hash lại sau khi tạo kịch bản; preflight cũng chặn nếu tiêu đề trend trong gói duyệt khác source evidence. Vì kịch bản thay đổi theo từng ngày, một giá trị Secret cố định không thể tự phê duyệt kịch bản mới. Không dùng lại hash hoặc danh tính người duyệt cũ. Muốn sản xuất từng ngày cần một quy trình phê duyệt theo từng run sau khi kịch bản được tạo; hiện workflow chưa tự động hóa vòng đời hai giai đoạn này. Pipeline không tự duyệt bằng biến môi trường. Bản dịch máy chưa được người rà soát sẽ bị chặn.
+**Phê duyệt theo từng lần chạy:** không tạo hoặc lưu secret `BQI_EDITORIAL_APPROVAL_JSON`. Lần chạy theo lịch hằng ngày chỉ nghiên cứu và tạo artifact rà soát. Sau khi kiểm tra kịch bản và lấy đúng SHA-256 trong artifact, người duyệt tạo JSON gồm `decision`, `reviewer`, `script_sha256`, `matched_trend_title`, `approved_formats: ["long","short"]` và `approved_at` có múi giờ. Chạy workflow thủ công (Actions → BQI Daily Video Production and YouTube Publishing → Run workflow), dán JSON vào input `editorial_approval_json`; chỉ bật `publish` khi thực sự muốn cho phép đăng công khai. Pipeline kiểm tra lại hash và trend, nên nếu kịch bản thay đổi thì lần chạy bị từ chối an toàn. Không dùng lại hash hoặc danh tính người duyệt cũ. Bản dịch máy chưa được người rà soát vẫn bị chặn.
 
 ## 2. Source evidence
 
@@ -66,6 +65,6 @@ Không có cách hợp lệ để tự tạo thay chủ sở hữu OAuth token, 
 
 
 ## Chế độ chạy an toàn
-- Nếu thiếu source evidence hợp lệ, gói duyệt hash-bound cho cả long/short hoặc speaker map đủ cho từng nhân vật, workflow vẫn chạy nghiên cứu trend hằng ngày, tạo plan và phiếu rà soát phụ đề công khai (nếu có), lưu artifact để tiếp tục xử lý; bỏ qua FFmpeg/TTS/tải nguồn/dựng video và tuyệt đối không đăng. Preflight chạy trước khi cài các dependency media nặng. Unit test chạy riêng ở CI khi có commit, không làm chậm lịch sản xuất hằng ngày.
+- Nếu thiếu source evidence hợp lệ hoặc speaker map đủ cho từng nhân vật, workflow vẫn chạy nghiên cứu trend hằng ngày, tạo plan và phiếu rà soát phụ đề công khai (nếu có), lưu artifact để tiếp tục xử lý; bỏ qua FFmpeg/TTS/tải nguồn/dựng video và tuyệt đối không đăng. Gói duyệt được nhập theo từng lần chạy thủ công sau khi đã kiểm tra artifact; lịch hằng ngày không thể tự tạo phê duyệt. Preflight chạy trước khi cài các dependency media nặng. Unit test chạy riêng ở CI khi có commit, không làm chậm lịch sản xuất hằng ngày.
 - Nếu VieNeu-TTS hoặc speaker mapping lỗi, pipeline dừng sản xuất; không tự hạ chất lượng bằng eSpeak giọng mặc định. Mục tiêu giọng tự nhiên theo từng nhân vật không được thay bằng fallback chất lượng thấp.
 - Push commit lên `main` chỉ chạy unit-test CI, không kích hoạt sản xuất video. Workflow sản xuất chỉ chạy theo lịch hằng ngày hoặc khi chạy thủ công; chạy thủ công mặc định không đăng, chỉ đăng khi bật input `publish`. Lịch hằng ngày chỉ đăng khi tất cả cổng kiểm tra đạt.
