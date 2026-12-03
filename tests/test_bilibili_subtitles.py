@@ -7,8 +7,15 @@ from bqi_agent.bilibili_subtitles import fetch_bilibili_public_subtitles
 
 class BilibiliSubtitleTests(unittest.TestCase):
     def test_rejects_non_bilibili_video_url(self):
-        result = fetch_bilibili_public_subtitles("https://example.com/BV1rJQoB4Evx")
-        self.assertEqual(result["status"], "invalid_video_url")
+        for url in (
+            "https://example.com/BV1rJQoB4Evx",
+            "https://bilibili.com.example.org/video/BV1rJQoB4Evx",
+            "http://www.bilibili.com/video/BV1rJQoB4Evx",
+            "https://www.bilibili.com/not-a-video",
+        ):
+            with self.subTest(url=url):
+                result = fetch_bilibili_public_subtitles(url)
+                self.assertEqual(result["status"], "invalid_video_url")
 
     @patch("bqi_agent.bilibili_subtitles.urllib.request.urlopen")
     def test_fetches_public_subtitles_without_marking_content_or_rights_verified(self, urlopen):

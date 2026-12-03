@@ -16,6 +16,20 @@ _HEADERS = {
 }
 
 
+def _is_bilibili_video_url(value: str) -> bool:
+    try:
+        parsed = urllib.parse.urlsplit(str(value or "").strip())
+        host = (parsed.hostname or "").lower().rstrip(".")
+        return (
+            parsed.scheme == "https"
+            and (host == "bilibili.com" or host.endswith(".bilibili.com"))
+            and not parsed.username
+            and not parsed.password
+        )
+    except ValueError:
+        return False
+
+
 def _get_json(url: str, timeout: int = 15) -> dict[str, Any]:
     request = urllib.request.Request(url, headers=_HEADERS)
     with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -33,7 +47,7 @@ def _subtitle_url_is_public_cdn(value: str) -> str:
     parsed = urllib.parse.urlparse(value)
     host = (parsed.hostname or "").lower()
     allowed = host.endswith(".hdslb.com") or host == "hdslb.com" or host.endswith(".bilibili.com")
-    if parsed.scheme != "https" or not allowed:
+    if parsed.scheme != "https" or not allowed or parsed.username or parsed.password:
         raise ValueError("Subtitle URL is not on an approved HTTPS Bilibili subtitle CDN")
     return value
 
@@ -44,7 +58,10 @@ def fetch_bilibili_public_subtitles(video_url: str, *, timeout: int = 15) -> dic
     Captions are source material, not proof of translation accuracy, editorial verification,
     permission to reuse footage, or permission to republish the underlying work.
     """
-    match = _BVID_RE.search(str(video_url or ""))
+    if not _is_bilibili_video_url(video_url):
+        return {"status": "invalid_video_url", "platform": "Bilibili", "content_verified": False, "rights_verified": False}
+    parsed_video_url = urllib.parse.urlsplit(str(video_url).strip())
+    match = _BVID_RE.search(parsed_video_url.path)
     if not match:
         return {"status": "invalid_video_url", "platform": "Bilibili", "content_verified": False, "rights_verified": False}
     bvid = match.group(0)
