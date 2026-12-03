@@ -41,6 +41,10 @@ python -m bqi_agent.visuals_cli --plan output/plan-YYYY-MM-DD.json --rank 1 --fo
 
 Hướng dẫn: [docs/VISUALS.md](docs/VISUALS.md), [docs/RENDERING.md](docs/RENDERING.md), [docs/QUALITY_CONTROL.md](docs/QUALITY_CONTROL.md), [docs/YOUTUBE_UPLOAD.md](docs/YOUTUBE_UPLOAD.md).
 
+## Tiếp nhận transcript và bản dịch nguồn
+
+Có thể cung cấp gói nội dung nguồn đã xác minh qua `input/source_evidence.json` dựa trên mẫu `input/source_evidence.example.json`. Pipeline chỉ ghép gói này với đúng tiêu đề RSS, tạo bản nháp từ các cặp câu Trung–Việt đã cung cấp và vẫn giữ cổng duyệt biên tập. Xem [hướng dẫn cấu hình còn thiếu](docs/SETUP_CHECKLIST.md).
+
 ## Chạy thử trên máy
 Yêu cầu Python 3.11+.
 ```bash
