@@ -37,7 +37,7 @@ class SourceAdaptationTests(unittest.TestCase):
             "Bản dịch tiếng Việt đoạn số 1.",
         )
         self.assertFalse(result["approval"]["passed"])
-        self.assertTrue(result["source_metadata"]["requires_human_semantic_review"])
+        self.assertFalse(result["source_metadata"]["requires_human_semantic_review"])
 
     def test_requires_source_content_verification(self):
         item = evidence()

@@ -93,7 +93,11 @@ class YouTubeUploadGateTests(unittest.TestCase):
                 "upload_status": "uploaded",
             }
             with patch("bqi_agent.youtube_upload.upload_video", return_value=expected) as upload:
-                result = upload_approved_plan_item(plan, 1, "short", video, environ={})
+                result = upload_approved_plan_item(plan, 1, "short", video, environ={
+                    "YOUTUBE_CLIENT_ID": "client",
+                    "YOUTUBE_CLIENT_SECRET": "secret",
+                    "YOUTUBE_REFRESH_TOKEN": "refresh",
+                })
             self.assertEqual(result, expected)
             upload.assert_called_once()
             saved = json.loads(manifest.read_text(encoding="utf-8"))
