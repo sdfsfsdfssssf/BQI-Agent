@@ -74,7 +74,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         expected_script_hash = scripts_sha256(idea.get("scripts") or {})
         script_approved = (
             script.get("status") == "approved"
-            and approval.get("approval_method") == "automated_quality_gate"
+            and approval.get("approval_method") == "hash_bound_human_editorial_review"
             and approval.get("script_sha256") == expected_script_hash
             and manifest.get("script_sha256") == expected_script_hash
             and bool(approval.get("reviewer"))
