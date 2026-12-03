@@ -9,13 +9,11 @@ from .config import ROOT
 from .qc import quality_report
 from .research import collect
 from .scoring import rank_items
-from .scripts import make_scripts
 from .production import prepare_production_package
 from .visuals import create_visual_package
 from .render import render_preview
 from .media_qc import save_video_qc
 from .voice import synthesize_plan_item
-from .editorial import auto_review_scripts
 from .stock_media import create_stock_footage_package
 from .render_stock import render_stock_preview
 import os
@@ -50,7 +48,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
             "passed_structure": False,
             "approved_for_production": False,
             "approved_for_publishing": False,
-            "status": "blocked_waiting_for_verified_source_content",
+            "status": "blocked_waiting_for_source_led_script_engine",
             "global_checks": [
                 "RSS headline is discovery metadata only, not proof of original video content.",
                 "Retrieve and verify the original source transcript/summary before writing a source-led script.",
@@ -59,12 +57,10 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         }
         long_angle = "Chờ nội dung nguồn được xác minh"
         short_angle = "Chờ nội dung nguồn được xác minh"
-        if evidence_ready:
-            scripts = make_scripts(item)
-            auto_review_scripts(scripts, config)
-            qc = quality_report(scripts)
-            long_angle = scripts["long_video"]["working_title"]
-            short_angle = scripts["short_video"]["working_title"]
+        # Do not call the legacy fictional-comedy generator here.
+        # It does not translate/adapt verified source material and produced
+        # unrelated Nam/Vy/Bao stories. Keep production blocked until a genuine
+        # source-led translation/adaptation engine is implemented and tested.
         ideas.append({
             "rank": index,
             "trend_title": item["title"],
@@ -91,6 +87,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         "collected_count": len(raw),
         "accepted_count": len(accepted),
         "verified_source_count": sum(1 for item in ideas if item["source_content_verified"]),
+        "source_led_script_engine_ready": False,
         "ideas": ideas,
         "publishing_enabled": bool(config.get("publishing", {}).get("enabled", False)),
         "notice": "RSS chỉ phát hiện chủ đề. Không tạo kịch bản/video từ headline nếu chưa có transcript hoặc tóm tắt nguồn đã xác minh.",
