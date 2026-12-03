@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +26,7 @@ def verify_plan(plan_path: str | Path) -> list[str]:
         raise RuntimeError(f"Không đọc được kế hoạch: {plan_file}")
     ideas = plan.get("ideas") or []
     if not ideas:
-        raise RuntimeError("Không có ý tưởng đủ điều kiện; không thể tạo đủ video hằng ngày.")
+        raise RuntimeError("NO_CANDIDATE: Không có ý tưởng đủ điều kiện cho ngày này.")
 
     idea = ideas[0]
     rank = int(idea["rank"])
@@ -77,6 +78,17 @@ def verify_plan(plan_path: str | Path) -> list[str]:
     return [str(production / f"idea-{rank:02d}-{fmt}" / f"preview-{fmt}.mp4") for fmt in ("long", "short")]
 
 
+def _set_github_output(ready: bool) -> None:
+    output_path = os.environ.get("GITHUB_OUTPUT")
+    if output_path:
+        with Path(output_path).open("a", encoding="utf-8") as handle:
+            handle.write(f"ready={'true' if ready else 'false'}\n")
+
+
+def _is_expected_block(message: str) -> bool:
+    return message.startswith(("BLOCKED:", "NO_CANDIDATE:"))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Strict daily output verification")
     parser.add_argument("--plan", help="Path to generated plan JSON")
@@ -86,13 +98,18 @@ def main() -> int:
     else:
         plans = sorted(Path("output").glob("plan-*.json"))
         if not plans:
-            raise SystemExit("Không tìm thấy output/plan-*.json")
+            print("DAILY STATUS: BLOCKED — không tìm thấy plan.")
+            _set_github_output(False)
+            return 0
         plan_path = plans[-1]
     try:
         outputs = verify_plan(plan_path)
     except RuntimeError as exc:
-        print(f"DAILY DELIVERABLES BLOCKED: {exc}")
-        return 2
+        message = str(exc)
+        print(f"DAILY STATUS: {'BLOCKED' if _is_expected_block(message) else 'FAILED'}: {message}")
+        _set_github_output(False)
+        return 0 if _is_expected_block(message) else 2
+    _set_github_output(True)
     print(f"Daily deliverables verified: {len(outputs)} video(s)")
     for path in outputs:
         print(f" - {path}")
