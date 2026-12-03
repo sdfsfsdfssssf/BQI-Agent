@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from .rights import all_asset_rights_reviews_passed
+
 
 UPLOAD_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
 
@@ -140,6 +142,8 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
     qc = json.loads(qc_path.read_text(encoding="utf-8"))
     if qc.get("passed_preview_technical_qc") is not True:
         raise RuntimeError("Chặn upload: technical QC chưa đạt (bao gồm kiểm tra có âm thanh).")
+    if not all_asset_rights_reviews_passed(stock_assets):
+        raise RuntimeError("Chặn upload: chưa có hồ sơ duyệt quyền riêng cho từng clip.")
     description = (
         "Nội dung giải trí nguyên bản từ kênh CHUYỆN SAU 0 GIỜ.\n\n"
         "Video được sản xuất từ kịch bản đã duyệt và tài nguyên đã kiểm tra quyền sử dụng."
