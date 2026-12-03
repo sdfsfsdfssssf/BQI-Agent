@@ -86,10 +86,20 @@ def validate_production_inputs(
     return ready and not reasons, reasons
 
 
-def _load_input(raw_name: str, path_name: str, default_path: str) -> str:
+def _load_input(raw_name: str, path_name: str, default_path: str,
+                *, fallback_on_invalid_json_object: bool = False) -> str:
     raw = os.environ.get(raw_name, "").strip()
-    if raw:
+    if raw and not fallback_on_invalid_json_object:
         return raw
+    if raw:
+        try:
+            value = json.loads(raw)
+            if isinstance(value, str):
+                value = json.loads(value)
+            if isinstance(value, dict):
+                return raw
+        except (json.JSONDecodeError, TypeError, ValueError):
+            pass
     path = os.environ.get(path_name, default_path)
     try:
         with open(path, "r", encoding="utf-8") as handle:
@@ -103,7 +113,7 @@ def _load_input(raw_name: str, path_name: str, default_path: str) -> str:
 
 def main() -> int:
     ready, reasons = validate_production_inputs(
-        _load_input("BQI_SOURCE_EVIDENCE_JSON", "BQI_SOURCE_EVIDENCE_PATH", "input/source_evidence.json"),
+        _load_input("BQI_SOURCE_EVIDENCE_JSON", "BQI_SOURCE_EVIDENCE_PATH", "input/source_evidence.json", fallback_on_invalid_json_object=True),
         _load_input("BQI_EDITORIAL_APPROVAL_JSON", "BQI_EDITORIAL_APPROVAL_PATH", "input/editorial_approval.json"),
         _load_input("BQI_TTS_SPEAKER_MAP_JSON", "BQI_TTS_SPEAKER_MAP_PATH", "input/speaker_voice_map.json"),
         source_evidence_valid=os.environ.get("SOURCE_EVIDENCE_VALID") == "true",
