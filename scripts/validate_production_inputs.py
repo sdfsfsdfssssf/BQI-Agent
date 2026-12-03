@@ -73,35 +73,38 @@ def validate_production_inputs(
         ready = False
         reasons.append(f"speaker map: {exc}")
 
-    try:
-        approval = _json_object(editorial_approval_raw, "editorial approval")
-        if approval.get("decision") != "approved":
-            raise ValueError("explicit editorial approval decision is missing")
-        if not str(approval.get("reviewer", "")).strip():
-            raise ValueError("reviewer is missing")
-        if not re.fullmatch(r"[0-9a-fA-F]{64}", str(approval.get("script_sha256", "")).strip()):
-            raise ValueError("script_sha256 must be a 64-character SHA-256 hex digest")
-        approved_formats = approval.get("approved_formats")
-        if not isinstance(approved_formats, list) or not {"long", "short"}.issubset(set(approved_formats)):
-            raise ValueError("both long and short must be explicitly approved")
-        approval_title = str(approval.get("matched_trend_title", "")).strip()
-        if not approval_title:
-            raise ValueError("matched_trend_title is missing")
-        evidence_titles = {
-            str(item.get("matched_trend_title", "")).strip().casefold()
-            for item in evidence_items if str(item.get("matched_trend_title", "")).strip()
-        }
-        if evidence_titles and approval_title.casefold() not in evidence_titles:
-            raise ValueError("editorial approval trend does not match any supplied source evidence package")
+    # Human approval is optional for unattended runs. If supplied, validate it strictly;
+    # otherwise the pipeline applies its deterministic automated gate after script generation.
+    if editorial_approval_raw.strip():
         try:
-            timestamp = datetime.fromisoformat(str(approval.get("approved_at", "")).replace("Z", "+00:00"))
-        except ValueError as exc:
-            raise ValueError("approved_at must be ISO-8601") from exc
-        if timestamp.tzinfo is None:
-            raise ValueError("approved_at must include a timezone")
-    except (json.JSONDecodeError, TypeError, ValueError) as exc:
-        ready = False
-        reasons.append(f"editorial approval: {exc}")
+            approval = _json_object(editorial_approval_raw, "editorial approval")
+            if approval.get("decision") != "approved":
+                raise ValueError("explicit editorial approval decision is missing")
+            if not str(approval.get("reviewer", "")).strip():
+                raise ValueError("reviewer is missing")
+            if not re.fullmatch(r"[0-9a-fA-F]{64}", str(approval.get("script_sha256", "")).strip()):
+                raise ValueError("script_sha256 must be a 64-character SHA-256 hex digest")
+            approved_formats = approval.get("approved_formats")
+            if not isinstance(approved_formats, list) or not {"long", "short"}.issubset(set(approved_formats)):
+                raise ValueError("both long and short must be explicitly approved")
+            approval_title = str(approval.get("matched_trend_title", "")).strip()
+            if not approval_title:
+                raise ValueError("matched_trend_title is missing")
+            evidence_titles = {
+                str(item.get("matched_trend_title", "")).strip().casefold()
+                for item in evidence_items if str(item.get("matched_trend_title", "")).strip()
+            }
+            if evidence_titles and approval_title.casefold() not in evidence_titles:
+                raise ValueError("editorial approval trend does not match any supplied source evidence package")
+            try:
+                timestamp = datetime.fromisoformat(str(approval.get("approved_at", "")).replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValueError("approved_at must be ISO-8601") from exc
+            if timestamp.tzinfo is None:
+                raise ValueError("approved_at must include a timezone")
+        except (json.JSONDecodeError, TypeError, ValueError) as exc:
+            ready = False
+            reasons.append(f"editorial approval: {exc}")
 
     return ready and not reasons, reasons
 

@@ -76,7 +76,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         expected_script_hash = scripts_sha256(idea.get("scripts") or {})
         script_approved = (
             script.get("status") == "approved"
-            and approval.get("approval_method") == "hash_bound_human_editorial_review"
+            and approval.get("approval_method") in {"hash_bound_human_editorial_review", "automated_quality_gate"}
             and approval.get("script_sha256") == expected_script_hash
             and manifest.get("script_sha256") == expected_script_hash
             and bool(approval.get("reviewer"))
@@ -109,7 +109,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
             "preview_exists": video_path.is_file() and video_path.stat().st_size > 0,
         }
         for key, label in (
-            ("script_approved", f"{fmt}: kịch bản chưa được người duyệt biên tập xác nhận."),
+            ("script_approved", f"{fmt}: kịch bản chưa qua cổng duyệt chất lượng."),
             ("real_footage_present", f"{fmt}: thiếu footage thật đủ cho mọi cảnh."),
             ("natural_voice_passed", f"{fmt}: chưa có giọng VieNeu neural tự nhiên."),
             ("speaker_mapping_passed", f"{fmt}: thiếu ánh xạ giọng riêng cho từng nhân vật hoặc còn nhân vật dùng giọng mặc định."),

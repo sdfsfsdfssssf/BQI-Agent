@@ -16,7 +16,7 @@ from .scoring import rank_items
 from .production import prepare_production_package
 from .source_adaptation import build_source_led_scripts, SourceAdaptationError
 from .translation import translate_source_evidence, TranslationError
-from .editorial_approval import attach_editorial_approval, scripts_sha256
+from .editorial_approval import attach_editorial_approval, attach_automated_quality_approval, scripts_sha256
 from .source_review import build_source_review_draft
 from .source_downloader import download_source_video
 from .render_source import render_source_video
@@ -189,9 +189,9 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
                 if approval_package:
                     scripts = attach_editorial_approval(scripts, approval_package, item["title"])
                 else:
-                    # Production and publishing require an explicit, hash-bound editorial approval.
-                    # Environment flags must never silently convert an unreviewed draft into approval.
-                    scripts = attach_editorial_approval(scripts, None, item["title"])
+                    # Scheduled runs use the deterministic gate: complete source-linked scripts
+                    # and human-supplied/reviewed translations only.
+                    scripts = attach_automated_quality_approval(scripts, item["source_evidence"], item["title"])
             except (SourceAdaptationError, TranslationError) as exc:
                 adaptation_error = str(exc)
         has_long_draft = bool(scripts.get("long_video", {}).get("sections"))

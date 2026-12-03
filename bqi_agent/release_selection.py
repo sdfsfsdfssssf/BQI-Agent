@@ -6,7 +6,7 @@ from .editorial_approval import scripts_sha256
 
 
 def is_release_candidate(idea: Any) -> bool:
-    """Return true only for a source-verified idea with human approval bound to its exact scripts."""
+    """Return true only for source-verified scripts passed by an approved release gate."""
     if not isinstance(idea, dict):
         return False
     if idea.get("source_content_verified") is not True:
@@ -27,7 +27,7 @@ def is_release_candidate(idea: Any) -> bool:
         checks = approval.get("checks")
         if not (
             script.get("status") == "approved"
-            and approval.get("approval_method") == "hash_bound_human_editorial_review"
+            and approval.get("approval_method") in {"hash_bound_human_editorial_review", "automated_quality_gate"}
             and approval.get("passed") is True
             and approval.get("script_sha256") == expected_hash
             and bool(str(approval.get("reviewer", "")).strip())

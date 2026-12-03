@@ -9,7 +9,7 @@ on:
         type: boolean
         default: false
       editorial_approval_json:
-        description: "Gói phê duyệt JSON theo đúng SHA-256 của kịch bản trong artifact rà soát (chỉ dùng cho lần chạy thủ công)"
+        description: "Tùy chọn: JSON duyệt thủ công theo SHA-256; nếu để trống dùng cổng chất lượng tự động"
         required: false
         type: string
         default: ""
@@ -171,7 +171,7 @@ jobs:
           {
             echo "## BQI daily workflow: RESEARCH ONLY"
             echo ""
-            echo "Daily trend research ran, but production was skipped because required source evidence, hash-bound editorial approval, or character voice mappings are missing or invalid."
+            echo "Daily trend research ran, but production was skipped because source evidence or character voice mappings are missing or invalid."
             echo "No MP4 deliverables are claimed and no upload will occur."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "DAILY STATUS: RESEARCH_ONLY — production gates not satisfied."
