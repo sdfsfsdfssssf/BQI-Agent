@@ -33,7 +33,8 @@ def verify_plan(plan_path: str | Path) -> list[str]:
     idea = select_release_candidate(ideas)
     if idea is None:
         raise RuntimeError(
-            "BLOCKED: không có ý tưởng nguồn đã xác minh và được người duyệt khớp hash cho cả video dài và Short."
+            "BLOCKED: source-led editorial approval is missing. "
+            "Không có ý tưởng nguồn đã xác minh và được người duyệt khớp hash cho cả video dài và Short."
         )
     rank = int(idea["rank"])
     scripts = idea.get("scripts") or {}
