@@ -111,7 +111,8 @@ def scene_search_query(scene: dict[str, Any], topic: str = "") -> str:
     for needles, query in mappings:
         if any(word in source for word in needles):
             return query
-    return "friends funny moments candid"
+    # Fail closed rather than filling an unknown scene with generic, unrelated footage.
+    return ""
 
 
 def create_stock_footage_package(
@@ -125,6 +126,8 @@ def create_stock_footage_package(
     manifest_assets = []
     for index, scene in enumerate(scenes, start=1):
         query = scene_search_query(scene, topic)
+        if not query:
+            continue
         candidates = search_pixabay_videos(query, api_key=api_key, per_page=12)
         chosen = next((item for item in candidates if item["provider_video_id"] not in used), None)
         if not chosen:
@@ -148,11 +151,12 @@ def create_stock_footage_package(
         "third_party_media_used": True,
         "scene_count": len(scenes),
         "downloaded_count": len(manifest_assets),
+        "unmatched_scene_count": max(0, len(scenes) - len(manifest_assets)),
         "files": [item["local_path"] for item in manifest_assets],
         "assets": manifest_assets,
-        "status": "manual_content_rights_review_required",
+        "status": "manual_content_rights_review_required" if len(manifest_assets) == len(scenes) else "incomplete_scene_coverage_blocked",
         "publishable": False,
-        "note": "API license metadata is not a guarantee of model releases, trademark clearance, or rights to every depicted person/property.",
+        "note": "API license metadata is not a guarantee of model releases, trademark clearance, or rights to every depicted person/property. Unmatched scenes are intentionally left without footage rather than filled with unrelated generic clips.",
     }
     (folder / "stock-footage-manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"

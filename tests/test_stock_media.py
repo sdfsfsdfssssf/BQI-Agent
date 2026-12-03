@@ -9,6 +9,12 @@ class StockMediaTests(unittest.TestCase):
             "friends cooking together funny",
         )
 
+    def test_unknown_scene_does_not_fall_back_to_generic_unrelated_footage(self):
+        self.assertEqual(
+            scene_search_query({"visual": "Cô gái phát hiện bí mật trong căn phòng tối"}),
+            "",
+        )
+
     def test_requires_api_key(self):
         with self.assertRaisesRegex(RuntimeError, "PIXABAY_API_KEY"):
             search_pixabay_videos("friends laughing", api_key="")
