@@ -58,6 +58,12 @@ class SourceEvidenceValidatorTests(unittest.TestCase):
     def test_rejects_empty_source_array(self):
         self.assertTrue(any("không được rỗng" in error for error in validate_source_evidence([])))
 
+    def test_rejects_duplicate_trend_keys_in_source_registry(self):
+        first = self.valid_package()
+        second = self.valid_package()
+        errors = validate_source_evidence([first, second])
+        self.assertTrue(any("matched_trend_title bị trùng" in error for error in errors))
+
 
 if __name__ == "__main__":
     unittest.main()
