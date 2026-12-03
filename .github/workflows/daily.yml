@@ -94,7 +94,7 @@ jobs:
       - name: Run full unit test suite
         run: python -m unittest discover -s tests -v
 
-      - name: Research and prepare source-led drafts; block until original footage is available
+      - name: Research, download original source video, dub and edit source footage
         env:
           BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
           BQI_EDITORIAL_APPROVAL_JSON: ${{ secrets.BQI_EDITORIAL_APPROVAL_JSON }}
@@ -104,7 +104,7 @@ jobs:
           BQI_TTS_SPEAKER_MAP_JSON: ${{ secrets.BQI_TTS_SPEAKER_MAP_JSON }}
           BQI_SOURCE_EVIDENCE_VALID: ${{ steps.source_evidence.outputs.valid }}
         run: |
-          echo "Source evidence valid: ${BQI_SOURCE_EVIDENCE_VALID:-false}. Without verified source media, the pipeline must stop without rendering a substitute video."
+          echo "Source evidence valid: ${BQI_SOURCE_EVIDENCE_VALID:-false}. Download only authorized public source URLs; do not substitute stock footage or synthetic cards."
           for attempt in 1 2; do
             python -m bqi_agent.cli run && break
             echo "Production pipeline attempt $attempt failed."
