@@ -130,7 +130,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def save_plan(plan: dict[str, Any]) -> tuple[Path, Path]:
+def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
     date_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     output_dir = ROOT / "output"
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -179,6 +179,9 @@ def save_plan(plan: dict[str, Any]) -> tuple[Path, Path]:
             lines += [f"**{beat['time']} – {beat['name']}**", beat["dialogue"], f"_Hình ảnh: {beat['visual']}_", ""]
         lines += ["### Kiểm tra trước sản xuất", *[f"- {x}" for x in idea["quality_control"]["global_checks"]], ""]
     md_path.write_text("\n".join(lines), encoding="utf-8")
+    if not produce:
+        print("DRY RUN: chỉ nghiên cứu và lập kế hoạch; bỏ qua voice, tải media và render.")
+        return json_path, md_path
     prepare_production_package(plan, output_dir)
     if not plan["ideas"]:
         print("Không có ý tưởng; bỏ qua sản xuất.")
@@ -235,7 +238,7 @@ def save_plan(plan: dict[str, Any]) -> tuple[Path, Path]:
     return json_path, md_path
 
 
-def run_pipeline(config: dict[str, Any]) -> tuple[dict[str, Any], Path, Path]:
+def run_pipeline(config: dict[str, Any], dry_run: bool = False) -> tuple[dict[str, Any], Path, Path]:
     plan = build_plan(config)
-    json_path, md_path = save_plan(plan)
+    json_path, md_path = save_plan(plan, produce=not dry_run)
     return plan, json_path, md_path
