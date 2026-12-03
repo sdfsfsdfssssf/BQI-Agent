@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+import re
 
 
 def build_original_trend_scripts(item: dict[str, Any]) -> dict[str, Any]:
@@ -10,7 +11,11 @@ def build_original_trend_scripts(item: dict[str, Any]) -> dict[str, Any]:
     beyond the fact that a headline/link was discovered by the research feed.
     """
     evergreen = item.get("discovery_type") == "original_evergreen_fallback"
-    title = " ".join(str(item.get("title") or "Chủ đề đang được quan tâm").split())[:180]
+    original_title = " ".join(str(item.get("title") or "Chủ đề đang được quan tâm").split())[:180]
+    title = original_title
+    if re.search(r"[\u3400-\u9fff]", original_title):
+        # Do not render untranslated Chinese glyphs with a Latin-only font or imply a verified translation.
+        title = "Một tiêu đề tiếng Trung vừa được BQI thu thập"
     source = " ".join(str(item.get("source") or "nguồn tin công khai").split())[:100]
     url = str(item.get("url") or "")
     if evergreen:
@@ -76,6 +81,8 @@ def build_original_trend_scripts(item: dict[str, Any]) -> dict[str, Any]:
         "source_metadata": {
             "source_url": url,
             "source": source,
+            "original_title": original_title,
+            "display_title_note": "Chinese source headline is not translated or presented as verified.",
             "content_status": "metadata_only_not_content_verified",
             "rights_status": "source_media_not_downloaded_or_reused",
         },
