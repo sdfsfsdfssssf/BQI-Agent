@@ -68,11 +68,84 @@ def search_pixabay_videos(query: str, api_key: str | None = None, per_page: int 
     return results
 
 
+
+def search_pexels_videos(query: str, api_key: str | None = None, per_page: int = 12) -> list[dict[str, Any]]:
+    """Search Pexels' official video API as a second licensed-stock provider."""
+    key = api_key or os.environ.get("PEXELS_API_KEY")
+    if not key:
+        raise RuntimeError("Thiếu PEXELS_API_KEY; Pexels fallback chưa được cấu hình.")
+    if not query.strip():
+        raise ValueError("Từ khóa tìm video không được để trống.")
+    params = urllib.parse.urlencode({"query": query[:100], "per_page": max(3, min(int(per_page), 20))})
+    request = urllib.request.Request(
+        f"https://api.pexels.com/videos/search?{params}",
+        headers={"Authorization": key, "User-Agent": "BQI-Agent/1.0"},
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        payload = json.loads(response.read(5_000_000).decode("utf-8"))
+    results = []
+    for hit in payload.get("videos", []):
+        files = hit.get("video_files") or []
+        files = sorted(
+            [item for item in files if str(item.get("link", "")).startswith("https://")],
+            key=lambda item: (int(item.get("width") or 0), int(item.get("height") or 0)),
+            reverse=True,
+        )
+        if not files:
+            continue
+        file = files[0]
+        user = hit.get("user") or {}
+        results.append({
+            "provider": "Pexels",
+            "provider_video_id": str(hit.get("id", "")),
+            "source_url": str(hit.get("url", "")),
+            "download_url": str(file.get("link", "")),
+            "creator": str(user.get("name", "")),
+            "creator_profile": str(user.get("url", "")),
+            "license": "Pexels License",
+            "license_url": "https://www.pexels.com/license/",
+            "width": int(file.get("width") or 0),
+            "height": int(file.get("height") or 0),
+            "duration_seconds": int(hit.get("duration") or 0),
+            "tags": query,
+            "permission_verified": False,
+            "status": "provider_license_recorded_subject_to_content_specific_restrictions",
+        })
+    return results
+
+
+def search_stock_videos(
+    query: str, per_page: int = 12, pixabay_api_key: str | None = None,
+    pexels_api_key: str | None = None,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Try Pixabay first, then Pexels; isolate provider failures and preserve diagnostics."""
+    results: list[dict[str, Any]] = []
+    errors: list[str] = []
+    providers = (
+        ("Pixabay", lambda: search_pixabay_videos(query, api_key=pixabay_api_key, per_page=per_page)),
+        ("Pexels", lambda: search_pexels_videos(query, api_key=pexels_api_key, per_page=per_page)),
+    )
+    for name, searcher in providers:
+        try:
+            found = searcher()
+            if found:
+                results.extend(found)
+                # Keep a second provider's candidates available if the first returns too few.
+                if len(results) >= 3:
+                    break
+        except Exception as exc:
+            errors.append(f"{name}: {type(exc).__name__}: {exc}")
+    return results, errors
+
+
 def download_stock_video(asset: dict[str, Any], output_path: str | Path, max_bytes: int = 80_000_000) -> Path:
     """Download one API-returned clip with size/type checks and source metadata retained."""
     url = str(asset.get("download_url", ""))
-    if not url.startswith("https://") or asset.get("provider") != "Pixabay":
-        raise ValueError("Chỉ chấp nhận HTTPS download URL được trả về từ Pixabay API.")
+    if not url.startswith("https://") or asset.get("provider") not in {"Pixabay", "Pexels"}:
+        raise ValueError("Chỉ chấp nhận HTTPS download URL từ Pixabay hoặc Pexels API.")
+    host = urllib.parse.urlsplit(url).hostname or ""
+    if not (host == "pixabay.com" or host.endswith(".pixabay.com") or host == "pexels.com" or host.endswith(".pexels.com")):
+        raise ValueError("Tên miền tải footage không thuộc nhà cung cấp được hỗ trợ.")
     request = urllib.request.Request(url, headers={"User-Agent": "BQI-Agent/1.0"})
     output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -100,8 +173,8 @@ def download_stock_video(asset: dict[str, Any], output_path: str | Path, max_byt
 def scene_search_query(scene: dict[str, Any], topic: str = "") -> str:
     """Convert Vietnamese scene descriptions into conservative stock-footage search hints."""
     source = f"{topic} {scene.get('visual', '')} {scene.get('narration', '')} {scene.get('dialogue', '')}".casefold()
-    group_cooking = any(re.search(rf"(?<!\w){re.escape(word)}(?!\\w)", source, flags=re.UNICODE) for word in ("bạn bè", "nhóm bạn", "hội bạn"))
-    cooking = any(re.search(rf"(?<!\w){re.escape(word)}(?!\\w)", source, flags=re.UNICODE) for word in ("nấu ăn", "bếp", "đồ ăn", "món ăn"))
+    group_cooking = any(re.search(rf"(?<!\w){re.escape(word)}(?!\w)", source, flags=re.UNICODE) for word in ("bạn bè", "nhóm bạn", "hội bạn"))
+    cooking = any(re.search(rf"(?<!\w){re.escape(word)}(?!\w)", source, flags=re.UNICODE) for word in ("nấu ăn", "bếp", "đồ ăn", "món ăn"))
     if group_cooking and cooking:
         return "friends cooking together funny"
     mappings = [
@@ -133,40 +206,50 @@ def scene_search_query(scene: dict[str, Any], topic: str = "") -> str:
     return ""
 
 
+
 def create_stock_footage_package(
     scenes: list[dict[str, Any]], output_dir: str | Path, topic: str = "",
     api_key: str | None = None, clips_per_scene: int = 1,
 ) -> dict[str, Any]:
-    """Build a footage manifest; assets stay blocked from publishing pending content-specific checks."""
+    """Build a multi-provider footage manifest; unmatched scenes stay blocked."""
     folder = Path(output_dir)
     folder.mkdir(parents=True, exist_ok=True)
     used: set[str] = set()
-    manifest_assets = []
+    manifest_assets: list[dict[str, Any]] = []
+    provider_errors: list[str] = []
     for index, scene in enumerate(scenes, start=1):
         query = scene_search_query(scene, topic)
         if not query:
             continue
-        candidates = search_pixabay_videos(query, api_key=api_key, per_page=12)
-        chosen = next((item for item in candidates if item["provider_video_id"] not in used), None)
+        candidates, errors = search_stock_videos(query, per_page=12, pixabay_api_key=api_key)
+        provider_errors.extend(errors)
+        chosen = None
+        path = folder / f"footage-{index:02d}.mp4"
+        for candidate in candidates:
+            identity = f"{candidate.get('provider')}:{candidate.get('provider_video_id')}"
+            if identity in used:
+                continue
+            try:
+                download_stock_video(candidate, path)
+                chosen = candidate
+                used.add(identity)
+                break
+            except Exception as exc:
+                path.unlink(missing_ok=True)
+                provider_errors.append(f"{candidate.get('provider')} download scene {index}: {type(exc).__name__}: {exc}")
         if not chosen:
             continue
-        used.add(chosen["provider_video_id"])
-        path = folder / f"footage-{index:02d}.mp4"
-        try:
-            download_stock_video(chosen, path)
-        except Exception:
-            path.unlink(missing_ok=True)
-            raise
         chosen["scene_index"] = index
         chosen["search_query"] = query
-        chosen["usage_note"] = "Stock footage; not the original viral clip. Provider/license metadata retained; this pipeline does not perform a separate copyright confirmation step."
+        chosen["usage_note"] = "Licensed stock footage, not the original viral clip. Provider/license metadata retained; no separate copyright confirmation step."
         manifest_assets.append(chosen)
+    providers_used = sorted({str(item.get("provider")) for item in manifest_assets})
     manifest = {
         "asset_origin": "licensed_stock_video_api",
-        "provider": "Pixabay",
-        "license": PIXABAY_LICENSE,
-        "license_reference": "https://pixabay.com/service/license-summary/",
-        "third_party_media_used": True,
+        "provider": "multi_provider" if len(providers_used) > 1 else (providers_used[0] if providers_used else "none"),
+        "providers_used": providers_used,
+        "provider_errors": provider_errors,
+        "third_party_media_used": bool(manifest_assets),
         "scene_count": len(scenes),
         "downloaded_count": len(manifest_assets),
         "unmatched_scene_count": max(0, len(scenes) - len(manifest_assets)),
@@ -174,7 +257,7 @@ def create_stock_footage_package(
         "assets": manifest_assets,
         "status": "downloaded_copyright_confirmation_disabled" if len(manifest_assets) == len(scenes) else "incomplete_scene_coverage_blocked",
         "publishable": False,
-        "note": "Provider/license metadata is retained for traceability; no separate copyright confirmation gate is run. Unmatched scenes remain without footage rather than being filled with unrelated generic clips.",
+        "note": "Pixabay is tried first and Pexels is the fallback. Provider license metadata is retained; no separate copyright confirmation gate is run. Unmatched scenes are never filled with unrelated clips.",
     }
     (folder / "stock-footage-manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"

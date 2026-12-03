@@ -1,6 +1,6 @@
 # BQI-Agent – cấu hình để tự động tạo video dài, Short và đăng YouTube
 
-Workflow đã được nối thành một luồng: nghiên cứu → đối chiếu source evidence → tạo kịch bản long/short → tạo giọng VieNeu theo nhân vật → tìm footage Pixabay theo từng cảnh → dựng MP4 ngang/dọc → nhúng phụ đề → technical QC → release audit → upload YouTube.
+Workflow đã được nối thành một luồng có dự phòng nghiên cứu (Google News → Bing News → GDELT) và footage (Pixabay → Pexels): nghiên cứu → đối chiếu source evidence → tạo kịch bản long/short → tạo giọng VieNeu theo nhân vật → tìm footage Pixabay theo từng cảnh → dựng MP4 ngang/dọc → nhúng phụ đề → technical QC → release audit → upload YouTube.
 
 Các thông tin xác thực thuộc chủ tài khoản không thể tự sinh hoặc tự cấp quyền thay chủ sở hữu. Không gửi khóa trong ChatGPT, issue, commit hoặc log.
 
@@ -11,7 +11,8 @@ Mở repository `BQI-Agent` → Settings → Secrets and variables → Actions �
 | Secret | Dùng để |
 |---|---|
 | `BQI_SOURCE_EVIDENCE_JSON` | Gói transcript tiếng Trung, bản dịch tiếng Việt do người cung cấp, mô tả hình ảnh từng cảnh, URL và phương pháp xác minh nội dung |
-| `PIXABAY_API_KEY` | Tìm và tải footage stock thật qua API chính thức; không phải clip gốc viral Trung Quốc |
+| `PIXABAY_API_KEY` | Nhà cung cấp footage chính; tùy chọn nhưng khuyến nghị |
+| `PEXELS_API_KEY` | Nhà cung cấp footage dự phòng nếu Pixabay lỗi/không có kết quả; tùy chọn |
 | `BQI_TTS_SPEAKER_MAP_JSON` | Ánh xạ mỗi nhãn nhân vật sang preset VieNeu riêng |
 | `YOUTUBE_CLIENT_ID` | OAuth YouTube |
 | `YOUTUBE_CLIENT_SECRET` | OAuth YouTube |
@@ -61,3 +62,8 @@ Footage Pixabay là stock video, **không phải video gốc trên Douyin/Bilibi
 - Upload có lưu trạng thái trước khi gọi API; nếu kết quả không rõ, hệ thống yêu cầu đối chiếu YouTube Studio thay vì tự upload lại và gây trùng.
 
 Không có cách hợp lệ để tự tạo thay chủ sở hữu OAuth token, API key hoặc bằng chứng nội dung nguồn.
+
+
+## Chế độ chạy an toàn
+- Nếu `BQI_SOURCE_EVIDENCE_JSON` thiếu hoặc không phải JSON object hợp lệ, workflow chỉ chạy nghiên cứu và báo cáo; không cài mô hình sản xuất không cần thiết, không dựng hoặc đăng.
+- Push commit lên `main` không tự đăng công khai. Lịch hằng ngày được phép đăng khi tất cả cổng kiểm tra đạt; chạy thủ công mặc định không đăng, chỉ đăng khi bật input `publish`.

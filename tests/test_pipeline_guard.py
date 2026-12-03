@@ -1,10 +1,26 @@
 import unittest
+import os
 from unittest.mock import patch
 
 from bqi_agent import pipeline
 
 
 class PipelineSourceGuardTests(unittest.TestCase):
+
+    def test_malformed_optional_source_secret_degrades_to_research_only(self):
+        with patch.dict(os.environ, {
+            "BQI_SOURCE_EVIDENCE_JSON": "{not-json",
+            "BQI_SOURCE_EVIDENCE_PATH": "/tmp/bqi-source-evidence-does-not-exist.json",
+        }, clear=True):
+            self.assertIsNone(pipeline._load_external_source_evidence())
+
+    def test_empty_source_secret_degrades_to_research_only(self):
+        with patch.dict(os.environ, {
+            "BQI_SOURCE_EVIDENCE_JSON": "   ",
+            "BQI_SOURCE_EVIDENCE_PATH": "/tmp/bqi-source-evidence-does-not-exist.json",
+        }, clear=True):
+            self.assertIsNone(pipeline._load_external_source_evidence())
+
     @patch("bqi_agent.pipeline.collect")
     @patch("bqi_agent.pipeline.rank_items")
     def test_rss_only_candidate_never_gets_a_fictional_script(self, rank_items, collect):

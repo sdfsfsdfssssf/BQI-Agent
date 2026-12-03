@@ -154,6 +154,64 @@ def bilibili_search(query: str, limit: int = 15) -> list[dict[str, Any]]:
     return items
 
 
+
+def _fallback_news_rss(query: str, *, hl: str = "zh-CN", gl: str = "CN", limit: int = 15) -> list[dict[str, Any]]:
+    """Backup discovery provider: Bing News RSS. Metadata only."""
+    params = urllib.parse.urlencode({"q": query, "format": "rss", "setlang": hl, "cc": gl})
+    request = urllib.request.Request(
+        f"https://www.bing.com/news/search?{params}",
+        headers={"User-Agent": "BQI-Agent/1.0"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            root = ET.fromstring(response.read(2_000_000))
+    except Exception as exc:
+        return [{"error": f"Bing News RSS failed: {type(exc).__name__}: {exc}", "query": query}]
+    items = []
+    for node in root.findall("./channel/item")[:max(1, min(int(limit), 30))]:
+        title = (node.findtext("title") or "").strip()
+        link = (node.findtext("link") or "").strip()
+        if title and link.startswith("https://"):
+            items.append({
+                "title": html.unescape(re.sub(r"<[^>]*>", "", title)), "url": link,
+                "published": node.findtext("pubDate") or "", "source": "Bing News RSS",
+                "query": query, "language": hl, "region": gl,
+                "discovery_type": "bing_news_rss_metadata", "content_verified": False,
+                "collected_at": datetime.now(timezone.utc).isoformat(),
+            })
+    return items
+
+
+def gdelt_news_search(query: str, *, limit: int = 15) -> list[dict[str, Any]]:
+    """Second backup discovery provider: GDELT public DOC API. Metadata only."""
+    params = urllib.parse.urlencode({
+        "query": query, "mode": "ArtList", "format": "json",
+        "maxrecords": max(1, min(int(limit), 50)), "sort": "HybridRel",
+    })
+    request = urllib.request.Request(
+        f"https://api.gdeltproject.org/api/v2/doc/doc?{params}",
+        headers={"User-Agent": "BQI-Agent/1.0"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=25) as response:
+            payload = json.loads(response.read(3_000_000).decode("utf-8"))
+    except Exception as exc:
+        return [{"error": f"GDELT DOC API failed: {type(exc).__name__}: {exc}", "query": query}]
+    items = []
+    for row in (payload.get("articles") or [])[:max(1, min(int(limit), 50))]:
+        title = str(row.get("title") or "").strip()
+        link = str(row.get("url") or "").strip()
+        if title and link.startswith("https://"):
+            items.append({
+                "title": title, "url": link, "published": str(row.get("seendate") or ""),
+                "source": str(row.get("domain") or "GDELT"), "query": query,
+                "language": str(row.get("language") or "unknown"), "region": "unknown",
+                "discovery_type": "gdelt_article_metadata", "content_verified": False,
+                "collected_at": datetime.now(timezone.utc).isoformat(),
+            })
+    return items
+
+
 def collect_with_diagnostics(config: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     collected: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -180,9 +238,37 @@ def collect_with_diagnostics(config: dict[str, Any]) -> tuple[list[dict[str, Any
         )
         valid_feed_items = [item for item in feed_items if not item.get("error")]
         diagnostics["providers"]["google_news_rss"]["items"] += len(valid_feed_items)
+        if not valid_feed_items:
+            diagnostics["errors"].extend(
+                {"provider": "google_news_rss", "query": query, "message": item.get("error", "0 results")}
+                for item in feed_items
+            )
+            fallback = _fallback_news_rss(
+                query, hl=str(feed.get("hl", "zh-CN")), gl=str(feed.get("gl", "CN")),
+                limit=int(config.get("max_items_per_feed", 15)),
+            )
+            valid_fallback = [item for item in fallback if not item.get("error")]
+            diagnostics["providers"].setdefault("bing_news_rss", {"queries": 0, "items": 0})
+            diagnostics["providers"]["bing_news_rss"]["queries"] += 1
+            diagnostics["providers"]["bing_news_rss"]["items"] += len(valid_fallback)
+            if not valid_fallback:
+                diagnostics["errors"].extend(
+                    {"provider": "bing_news_rss", "query": query, "message": item.get("error", "0 results")}
+                    for item in fallback
+                )
+                fallback = gdelt_news_search(query, limit=int(config.get("max_items_per_feed", 15)))
+                valid_fallback = [item for item in fallback if not item.get("error")]
+                diagnostics["providers"].setdefault("gdelt", {"queries": 0, "items": 0})
+                diagnostics["providers"]["gdelt"]["queries"] += 1
+                diagnostics["providers"]["gdelt"]["items"] += len(valid_fallback)
+                if not valid_fallback:
+                    diagnostics["errors"].extend(
+                        {"provider": "gdelt", "query": query, "message": item.get("error", "0 results")}
+                        for item in fallback
+                    )
+            feed_items = valid_fallback
         for item in feed_items:
             if item.get("error"):
-                diagnostics["errors"].append({"provider": "google_news_rss", "query": query, "message": item["error"]})
                 continue
             url = item.get("url", "")
             if url and url not in seen:

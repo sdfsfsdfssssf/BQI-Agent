@@ -36,3 +36,11 @@ python -m unittest discover -s tests -v
 
 ## Rights and footage note
 Pixabay stock footage is not the original viral clip from Chinese social platforms. Provider license metadata is retained. The separate manual copyright-confirmation step is disabled by owner configuration, but the agent does not certify legal ownership, model/property releases, trademarks or permission for every use. Do not download/reuse creator footage without appropriate authorization.
+
+
+## Automatic provider failover
+- Trend discovery falls back from Google News RSS to Bing News RSS and then GDELT DOC API. Bilibili remains an independent, best-effort platform signal.
+- Real stock footage search tries Pixabay first and Pexels second. Configure optional `PEXELS_API_KEY` to activate the backup provider.
+- Provider failures are recorded in research/footage diagnostics. Unknown scenes remain unmatched; unrelated clips are never inserted.
+- Missing or malformed source evidence degrades safely to research-only mode. It never fabricates transcripts or publishes a placeholder video.
+- Push events no longer publish publicly. Daily schedule is the unattended publishing trigger; manual dispatch defaults to no public upload and requires the `publish` input.

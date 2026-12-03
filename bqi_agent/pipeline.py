@@ -48,24 +48,37 @@ def _source_evidence_ready(item: dict[str, Any]) -> bool:
     )
 
 
+
 def _load_external_source_evidence() -> dict[str, Any] | None:
+    """Load source evidence safely; malformed optional secrets degrade to research-only mode."""
     secret_payload = os.environ.get("BQI_SOURCE_EVIDENCE_JSON", "").strip()
+    candidates: list[tuple[str, str]] = []
     if secret_payload:
+        candidates.append(("BQI_SOURCE_EVIDENCE_JSON", secret_payload))
+    source_path = Path(os.environ.get("BQI_SOURCE_EVIDENCE_PATH", ROOT / "input/source_evidence.json"))
+    if source_path.is_file():
         try:
-            evidence = json.loads(secret_payload)
+            candidates.append((str(source_path), source_path.read_text(encoding="utf-8").strip()))
+        except OSError as exc:
+            print(f"SOURCE EVIDENCE WARNING: cannot read {source_path}: {type(exc).__name__}: {exc}")
+    for label, payload in candidates:
+        if not payload:
+            print(f"SOURCE EVIDENCE WARNING: {label} is empty; trying next source.")
+            continue
+        try:
+            evidence = json.loads(payload)
+            # Support a JSON string containing an escaped JSON object, common when
+            # secrets are copied through an extra quoting layer.
+            if isinstance(evidence, str):
+                evidence = json.loads(evidence)
         except json.JSONDecodeError as exc:
-            raise ValueError("BQI_SOURCE_EVIDENCE_JSON không phải JSON hợp lệ.") from exc
-    else:
-        source_path = Path(os.environ.get("BQI_SOURCE_EVIDENCE_PATH", ROOT / "input/source_evidence.json"))
-        if not source_path.is_file():
-            return None
-        try:
-            evidence = json.loads(source_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            raise ValueError(f"Không đọc được source evidence package: {source_path}: {exc}") from exc
-    if not isinstance(evidence, dict):
-        raise ValueError("Source evidence package phải là một JSON object.")
-    return evidence
+            print(f"SOURCE EVIDENCE WARNING: {label} is invalid JSON at line {exc.lineno}, column {exc.colno}; trying fallback.")
+            continue
+        if isinstance(evidence, dict):
+            return evidence
+        print(f"SOURCE EVIDENCE WARNING: {label} must contain a JSON object; trying fallback.")
+    print("SOURCE EVIDENCE UNAVAILABLE: continue in research-only mode; no scripts, voice, footage, MP4 or upload will be fabricated.")
+    return None
 
 
 def _load_editorial_approval() -> dict[str, Any] | None:

@@ -6,6 +6,37 @@ from bqi_agent import research
 
 
 class ResearchTests(unittest.TestCase):
+
+    @patch("bqi_agent.research.gdelt_news_search")
+    @patch("bqi_agent.research._fallback_news_rss")
+    @patch("bqi_agent.research.google_news_rss")
+    @patch("bqi_agent.research.bilibili_search")
+    def test_news_discovery_falls_back_from_google_to_bing(self, bili, google, bing, gdelt):
+        google.return_value = [{"error": "Google RSS unavailable", "query": "搞笑短剧"}]
+        bing.return_value = [{"title": "Bing fallback result", "url": "https://news.example/fallback", "source": "Bing News RSS", "content_verified": False}]
+        bili.return_value = []
+        items, diagnostics = research.collect_with_diagnostics({
+            "rss_feeds": [{"query": "搞笑短剧", "hl": "zh-CN", "gl": "CN", "ceid": "CN:zh-Hans"}],
+            "bilibili_queries": [],
+        })
+        self.assertEqual([item["title"] for item in items], ["Bing fallback result"])
+        self.assertEqual(diagnostics["providers"]["bing_news_rss"]["items"], 1)
+        gdelt.assert_not_called()
+
+    @patch("bqi_agent.research.gdelt_news_search")
+    @patch("bqi_agent.research._fallback_news_rss")
+    @patch("bqi_agent.research.google_news_rss")
+    def test_news_discovery_falls_back_to_gdelt(self, google, bing, gdelt):
+        google.return_value = [{"error": "Google down"}]
+        bing.return_value = [{"error": "Bing down"}]
+        gdelt.return_value = [{"title": "GDELT result", "url": "https://news.example/gdelt", "source": "GDELT", "content_verified": False}]
+        items, diagnostics = research.collect_with_diagnostics({
+            "rss_feeds": [{"query": "搞笑短剧", "hl": "zh-CN", "gl": "CN", "ceid": "CN:zh-Hans"}],
+            "bilibili_queries": [],
+        })
+        self.assertEqual([item["title"] for item in items], ["GDELT result"])
+        self.assertEqual(diagnostics["providers"]["gdelt"]["items"], 1)
+
     @patch("bqi_agent.research.google_news_rss")
     def test_collect_uses_each_feed_locale_and_deduplicates_urls(self, rss):
         rss.side_effect = [

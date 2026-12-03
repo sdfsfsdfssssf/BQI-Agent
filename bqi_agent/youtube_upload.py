@@ -125,9 +125,15 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
         and len(stock_files) == len(scenes or [])
         and all(Path(p).is_file() and Path(p).suffix.lower() == ".mp4" for p in stock_files)
         and all(
-            asset.get("provider") == "Pixabay"
-            and asset.get("license") == "Pixabay Content License"
-            and str(asset.get("source_url", "")).startswith("https://pixabay.com/videos/")
+            (
+                asset.get("provider") == "Pixabay"
+                and asset.get("license") == "Pixabay Content License"
+                and str(asset.get("source_url", "")).startswith("https://pixabay.com/videos/")
+            ) or (
+                asset.get("provider") == "Pexels"
+                and asset.get("license") == "Pexels License"
+                and str(asset.get("source_url", "")).startswith("https://www.pexels.com/video/")
+            )
             for asset in stock_assets
         )
     ):

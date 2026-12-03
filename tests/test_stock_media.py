@@ -1,4 +1,7 @@
 import unittest
+from unittest.mock import patch
+
+from bqi_agent import stock_media
 from bqi_agent.stock_media import scene_search_query, search_pixabay_videos
 
 
@@ -30,6 +33,21 @@ class StockMediaTests(unittest.TestCase):
             scene_search_query({"visual": "Cô gái phát hiện bí mật trong căn phòng tối"}),
             "",
         )
+
+
+    @patch("bqi_agent.stock_media.search_pexels_videos")
+    @patch("bqi_agent.stock_media.search_pixabay_videos")
+    def test_stock_search_falls_back_to_pexels_when_pixabay_fails(self, pixabay, pexels):
+        pixabay.side_effect = RuntimeError("Pixabay unavailable")
+        pexels.return_value = [{
+            "provider": "Pexels", "provider_video_id": "42",
+            "source_url": "https://www.pexels.com/video/example/",
+            "download_url": "https://videos.pexels.com/video-files/example.mp4",
+            "license": "Pexels License",
+        }]
+        results, errors = stock_media.search_stock_videos("friends cooking")
+        self.assertEqual(results[0]["provider"], "Pexels")
+        self.assertTrue(any("Pixabay" in error for error in errors))
 
     def test_requires_api_key(self):
         with self.assertRaisesRegex(RuntimeError, "PIXABAY_API_KEY"):

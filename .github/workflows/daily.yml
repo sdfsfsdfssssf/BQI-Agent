@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Cho phép đăng công khai sau khi mọi cổng QC đạt"
+        required: false
+        type: boolean
+        default: false
   schedule:
     - cron: "0 1 * * *"
 
@@ -32,7 +38,28 @@ jobs:
             requirements-production.txt
             requirements-translation.txt
 
+      - name: Validate optional source evidence input
+        id: source_evidence
+        env:
+          BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
+        run: |
+          python - <<'PY'
+          import json, os
+          raw = os.environ.get("BQI_SOURCE_EVIDENCE_JSON", "").strip()
+          try:
+              value = json.loads(raw) if raw else None
+              if isinstance(value, str):
+                  value = json.loads(value)
+              valid = isinstance(value, dict)
+          except json.JSONDecodeError:
+              valid = False
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("valid=" + ("true" if valid else "false") + "\n")
+          print("Source evidence input:", "valid JSON object" if valid else "missing/invalid; research-only mode")
+          PY
+
       - name: Install FFmpeg for source-evidence production runs
+        if: steps.source_evidence.outputs.valid == 'true'
         env:
           BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
         run: |
@@ -62,6 +89,7 @@ jobs:
           key: argos-zh-vi-${{ runner.os }}-v1
 
       - name: Install translation and TTS dependencies when evidence exists
+        if: steps.source_evidence.outputs.valid == 'true'
         env:
           BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
         run: |
@@ -79,6 +107,7 @@ jobs:
       - name: Research, generate both scripts, synthesize voices, fetch footage and render MP4s
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
           BQI_EDITORIAL_APPROVAL_JSON: ${{ secrets.BQI_EDITORIAL_APPROVAL_JSON }}
           BQI_AUTO_APPROVE_EDITORIAL: "YES"
@@ -107,7 +136,7 @@ jobs:
         run: python scripts/release_audit.py
 
       - name: Automatically publish the long video and Short
-        if: success() && steps.deliverables.outputs.ready == 'true'
+        if: success() && steps.deliverables.outputs.ready == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.publish == 'true'))
         env:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
