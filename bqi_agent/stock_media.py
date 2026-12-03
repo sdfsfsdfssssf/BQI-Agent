@@ -112,7 +112,7 @@ def scene_search_query(scene: dict[str, Any], topic: str = "") -> str:
     for needles, query in mappings:
         # Match whole Vietnamese words/phrases only: e.g. "hát" must not
         # match inside "phát hiện", which otherwise selects karaoke footage.
-        if any(re.search(rf"(?<!\\w){re.escape(word)}(?!\\w)", source, flags=re.UNICODE) for word in needles):
+        if any(re.search(rf"(?<!\w){re.escape(word)}(?!\w)", source, flags=re.UNICODE) for word in needles):
             return query
     # Fail closed rather than filling an unknown scene with generic, unrelated footage.
     return ""
