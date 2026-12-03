@@ -329,7 +329,8 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
                     synthesize_plan_item(json_path, 1, video_format)
                 except (RuntimeError, ValueError, FileNotFoundError) as exc:
                     print(f"Voice {video_format} chưa tạo được: {exc}")
-            stock_ready = bool(os.environ.get("PIXABAY_API_KEY"))
+            # Either supported provider can start automatic footage retrieval; Pexels is the backup when Pixabay is unavailable.
+            stock_ready = bool(os.environ.get("PIXABAY_API_KEY") or os.environ.get("PEXELS_API_KEY"))
             for video_format in ("long", "short"):
                 if stock_ready:
                     key = "long_video" if video_format == "long" else "short_video"
