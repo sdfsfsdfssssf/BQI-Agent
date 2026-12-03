@@ -5,7 +5,7 @@ from unittest.mock import patch
 from types import SimpleNamespace
 import sys
 
-from bqi_agent.voice import script_text, synthesize_text, synthesize_natural_text, synthesize_natural_script, _speaker_voice_map
+from bqi_agent.voice import script_text, synthesize_text, synthesize_natural_text, synthesize_natural_script, synthesize_plan_item, _speaker_voice_map
 
 
 class VoiceTests(unittest.TestCase):
@@ -92,6 +92,42 @@ class VoiceTests(unittest.TestCase):
     def test_speaker_voice_map_requires_nonempty_voice_names(self):
         with self.assertRaises(ValueError):
             _speaker_voice_map('{"Nhân vật A": ""}')
+
+
+    @patch("bqi_agent.voice.subprocess.run")
+    def test_invalid_speaker_map_uses_espeak_fallback(self, run):
+        import json
+        def fake_run(args, **kwargs):
+            output = Path(args[args.index("-w") + 1])
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_bytes(b"RIFF-espeak-fallback")
+            return SimpleNamespace(returncode=0, stderr="", stdout="")
+        run.side_effect = fake_run
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            plan_path = root / "plan.json"
+            plan_path.write_text(json.dumps({
+                "ideas": [{
+                    "rank": 1,
+                    "scripts": {
+                        "long_video": {
+                            "sections": [{"speaker": "Người dẫn", "narration": "Xin chào các bạn."}]
+                        }
+                    }
+                }]
+            }), encoding="utf-8")
+            manifest = root / "production" / "idea-01-long-manifest.json"
+            manifest.parent.mkdir(parents=True, exist_ok=True)
+            manifest.write_text("{}", encoding="utf-8")
+            with patch.dict("os.environ", {
+                "BQI_TTS_PROVIDER": "vieneu",
+                "BQI_TTS_SPEAKER_MAP_JSON": "{invalid",
+            }, clear=False):
+                output = synthesize_plan_item(plan_path, 1, "long")
+            self.assertTrue(output.is_file())
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            self.assertIn("eSpeak NG Vietnamese fallback", data["voice_provider"])
+            self.assertEqual(data["voice_render"]["mode"], "single_fallback")
 
     @patch("bqi_agent.voice.subprocess.run")
     def test_writes_and_verifies_wav(self, run):
