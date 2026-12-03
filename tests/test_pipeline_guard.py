@@ -107,7 +107,7 @@ class PipelineSourceGuardTests(unittest.TestCase):
         }
         plan = pipeline.build_plan(config)
         scripts = plan["ideas"][0]["scripts"]
-        self.assertTrue(plan["ideas"][0]["source_content_verified"])
+        self.assertTrue(plan["ideas"][0]["source_evidence_supplied"])
         self.assertEqual(len(scripts["long_video"]["sections"]), 6)
         self.assertEqual(len(scripts["short_video"]["beats"]), 5)
         self.assertFalse(scripts["approval"]["passed"])
@@ -192,14 +192,14 @@ class PipelineSourceGuardTests(unittest.TestCase):
             "daily_targets": {"long_video": 1, "short_video": 1},
         }
         plan = pipeline.build_plan(config)
-        self.assertFalse(plan["ideas"][0]["source_content_verified"])
+        self.assertFalse(plan["ideas"][0]["source_evidence_supplied"])
         self.assertEqual(plan["ideas"][0]["scripts"], {})
 
     def test_source_evidence_can_be_loaded_from_encrypted_environment_secret(self):
         import json
         import os
         from unittest.mock import patch
-        payload = {"matched_trend_title": "A verified title", "content_verified": True}
+        payload = {"matched_trend_title": "A supplied title", "content_verified": True}
         with patch.dict(os.environ, {"BQI_SOURCE_EVIDENCE_JSON": json.dumps(payload)}):
             self.assertEqual(pipeline._load_external_source_evidence(), payload)
 
@@ -275,7 +275,7 @@ class PipelineSourceGuardTests(unittest.TestCase):
             [idea["public_subtitle_check"].get("status") for idea in plan["ideas"]],
             ["not_checked_source_inbox_mode"] * 4,
         )
-        self.assertEqual(plan["verified_source_count"], 0)
+        self.assertEqual(plan["source_evidence_count"], 0)
 
 
     @patch("bqi_agent.pipeline.fetch_bilibili_public_subtitles")
