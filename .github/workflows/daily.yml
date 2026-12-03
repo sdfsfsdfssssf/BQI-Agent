@@ -94,10 +94,8 @@ jobs:
       - name: Run full unit test suite
         run: python -m unittest discover -s tests -v
 
-      - name: Research, generate both scripts, synthesize voices, fetch footage and render MP4s
+      - name: Research and prepare source-led drafts; block until original footage is available
         env:
-          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
           BQI_EDITORIAL_APPROVAL_JSON: ${{ secrets.BQI_EDITORIAL_APPROVAL_JSON }}
           BQI_AUTO_APPROVE_EDITORIAL: "YES"
