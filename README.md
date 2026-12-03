@@ -39,7 +39,7 @@ Stock footage chung từ Pixabay/Pexels không được coi là video viral gố
 
 ## Automatic provider failover
 - Trend discovery falls back from Google News RSS to Bing News RSS and then GDELT DOC API. Bilibili remains an independent, best-effort platform signal.
-- Adapter tải video nguồn gốc từ nền tảng chưa hoàn thiện. Khi chưa có video nguồn được tải hợp lệ, pipeline dừng trước tạo voice/MP4; tuyệt đối không thay bằng stock, slideshow hoặc đồ họa.
+- Module `bqi_agent/source_downloader.py` dùng yt-dlp để tải URL video công khai từ Bilibili/YouTube/Douyin, chỉ khi gói evidence khai báo `download_authorized=true` và `download_authorization_basis`. Không dùng cookie, proxy hoặc bypass. Sau đó pipeline lồng tiếng VieNeu, ghép phụ đề và dựng trực tiếp trên video nguồn bằng FFmpeg. Nếu extractor bị chặn hoặc không đủ căn cứ tải/sử dụng, job ghi BLOCKED; không thay bằng stock, slideshow hoặc đồ họa.
 - Provider failures are recorded in research/footage diagnostics. Unknown scenes remain unmatched; unrelated clips are never inserted.
 - Missing/malformed source evidence hoặc thiếu footage thật: dừng sản xuất, chỉ lưu research diagnostics/source review; không sinh kịch bản giả, không tạo MP4 thay thế.
 - Push events no longer publish publicly. Daily schedule is the unattended publishing trigger; manual dispatch defaults to no public upload and requires the `publish` input.
