@@ -19,9 +19,22 @@ def validate_source_evidence(value: Any) -> list[str]:
         if not value:
             return ["Danh sách source evidence không được rỗng."]
         errors: list[str] = []
+        seen_titles: set[str] = set()
+        seen_urls: set[str] = set()
         for index, package in enumerate(value, start=1):
             package_errors = _validate_source_evidence_object(package)
             errors.extend(f"Gói nguồn {index}: {error}" for error in package_errors)
+            if isinstance(package, dict):
+                title = str(package.get("matched_trend_title", "")).strip().casefold()
+                trend_url = str(package.get("matched_trend_url", "")).strip()
+                if title and title in seen_titles:
+                    errors.append(f"Gói nguồn {index}: matched_trend_title bị trùng với gói khác.")
+                if trend_url and trend_url in seen_urls:
+                    errors.append(f"Gói nguồn {index}: matched_trend_url bị trùng với gói khác.")
+                if title:
+                    seen_titles.add(title)
+                if trend_url:
+                    seen_urls.add(trend_url)
         return errors
     return _validate_source_evidence_object(value)
 
