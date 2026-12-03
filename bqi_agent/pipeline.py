@@ -25,11 +25,7 @@ import shutil
 
 
 def _source_evidence_ready(item: dict[str, Any]) -> bool:
-    """Accept a supplied source package without a separate content-verification flag.
-
-    This checks package completeness only. It does not claim that the transcript,
-    translation, visuals, or rights have been independently verified.
-    """
+    """Require source-content verification, but not a separate copyright confirmation step."""
     evidence = item.get("source_evidence")
     if not isinstance(evidence, dict):
         return False
@@ -37,8 +33,8 @@ def _source_evidence_ready(item: dict[str, Any]) -> bool:
     if not (
         str(evidence.get("source_url", "")).strip().startswith("https://")
         and bool(str(evidence.get("platform", "")).strip())
-        and evidence.get("rights_status") in {"owned", "licensed", "public_domain"}
-        and bool(str(evidence.get("rights_basis", "")).strip())
+        and evidence.get("content_verified") is True
+        and bool(str(evidence.get("verification_method", "")).strip())
         and 10 <= len(str(evidence.get("working_title_vi", "")).strip()) <= 90
         and isinstance(segments, list)
         and len(segments) >= 6
@@ -99,14 +95,30 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     ranked = rank_items(raw, config)
     accepted = [item for item in ranked if item["accepted"]]
     top = accepted[:8]
-    # Source verification/subtitle probing is intentionally removed from the daily
-    # discovery pass. A separately supplied BQI_SOURCE_EVIDENCE_JSON package is
-    # used for script drafting; package completeness is not proof of accuracy or rights.
+    # Restore public source-content checks for up to three Bilibili leads.
+    # This is separate from copyright confirmation, which is disabled by owner configuration.
+    subtitle_checks = 0
+    subtitle_provider_blocked = False
+    blocked_statuses = {"endpoint_blocked_http_412", "rate_limited", "access_denied"}
     for candidate in top:
-        candidate["public_subtitle_check"] = {
-            "status": "not_checked_source_inbox_mode",
-            "notice": "Không chạy lượt xác minh/phụ đề tự động; nội dung đầu vào do chủ kênh cung cấp.",
-        }
+        is_bilibili = candidate.get("platform") == "Bilibili" or "bilibili.com/video/" in str(candidate.get("url", ""))
+        if not is_bilibili:
+            continue
+        if subtitle_provider_blocked:
+            candidate["public_subtitle_check"] = {
+                "status": "skipped_after_provider_block",
+                "content_verified": False,
+                "notice": "Đã dừng kiểm tra tiếp sau khi API từ chối hoặc giới hạn truy cập.",
+            }
+            continue
+        if subtitle_checks >= 3:
+            candidate["public_subtitle_check"] = {"status": "not_checked_limit_reached", "content_verified": False}
+            continue
+        result = fetch_bilibili_public_subtitles(str(candidate.get("url", "")))
+        candidate["public_subtitle_check"] = result
+        subtitle_checks += 1
+        if result.get("status") in blocked_statuses:
+            subtitle_provider_blocked = True
     ideas = []
     for index, original_item in enumerate(top, start=1):
         item = dict(original_item)
@@ -150,7 +162,6 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
             "global_checks": [
                 "Đối chiếu nội dung nguồn, phân đoạn, hình ảnh và chủ đề trước khi duyệt biên tập.",
                 "Đối chiếu bản dịch, sắc thái, tên riêng và người nói với nội dung gốc.",
-                "Xác minh giấy phép và quyền sử dụng riêng cho từng tư liệu hình ảnh/âm thanh.",
                 "Dựng thử, đồng bộ giọng đọc-phụ đề và chạy technical QC trước khi xuất bản.",
             ],
         }
@@ -177,6 +188,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
                 if key != "tracks"
             },
             "source_evidence_supplied": evidence_ready,
+            "source_content_verified": evidence_ready,
             "source_adaptation_error": adaptation_error,
             "score": item["score"],
             "reasons": item["reasons"],
@@ -184,7 +196,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
             "short_video_angle": short_angle,
             "scripts": scripts,
             "quality_control": qc,
-            "rights_check": "Chưa xác minh quyền sử dụng tư liệu; chỉ dùng làm gợi ý nghiên cứu.",
+            "copyright_confirmation": "Bước xác nhận bản quyền riêng đã tắt; hệ thống không kết luận tình trạng pháp lý của tư liệu.",
         })
 
     return {
@@ -199,7 +211,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         "source_led_script_engine_ready": any(bool(idea.get("scripts")) for idea in ideas),
         "ideas": ideas,
         "publishing_enabled": bool(config.get("publishing", {}).get("enabled", False)),
-        "notice": "RSS chỉ phát hiện chủ đề. Source inbox do chủ kênh cung cấp tạo bản nháp; không tự chứng minh độ chính xác, quyền sử dụng hoặc quyền phát hành.",
+        "notice": "RSS chỉ phát hiện chủ đề. Source inbox chỉ tạo bản nháp khi nội dung nguồn đã được xác minh; bước xác nhận bản quyền riêng đã tắt và hệ thống không xác nhận tình trạng pháp lý của tư liệu.",
     }
 
 
@@ -240,13 +252,13 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
             f"- Điểm: {idea['score']}",
             f"- Góc video dài: {idea['long_video_angle']}",
             f"- Góc Short: {idea['short_video_angle']}",
-            f"- Bản quyền: {idea['rights_check']}",
+            f"- Xác nhận bản quyền: {idea['copyright_confirmation']}",
             "",
         ]
         if not idea["scripts"]:
             lines += [
                 "### Trạng thái biên tập",
-                "Chưa viết lời thoại. Cần gói BQI_SOURCE_EVIDENCE_JSON đủ trường, tối thiểu 6 phân đoạn và căn cứ quyền sử dụng.",
+                "Chưa viết lời thoại. Cần gói BQI_SOURCE_EVIDENCE_JSON có nội dung nguồn đã xác minh, phương pháp xác minh và tối thiểu 6 phân đoạn.",
                 "",
             ]
             continue

@@ -52,21 +52,6 @@ def script_to_srt(script: dict[str, Any]) -> str:
     return "\n".join(cues)
 
 
-def rights_preflight(assets: list[dict[str, Any]]) -> dict[str, Any]:
-    issues = []
-    if not assets:
-        issues.append("Chưa khai báo tài nguyên hình ảnh/âm thanh được phép sử dụng.")
-    for index, asset in enumerate(assets, start=1):
-        for field, label in (("path", "đường dẫn/tên tệp"), ("source", "nguồn"), ("license", "giấy phép")):
-            if not asset.get(field):
-                issues.append(f"Tài nguyên {index}: thiếu {label}.")
-        if asset.get("permission_verified") is not True:
-            issues.append(f"Tài nguyên {index}: chưa xác minh quyền sử dụng.")
-        if "cc by" in str(asset.get("license", "")).casefold() and not asset.get("attribution"):
-            issues.append(f"Tài nguyên {index}: giấy phép CC BY yêu cầu thông tin ghi công.")
-    return {"passed": not issues, "assets_checked": len(assets), "issues": issues}
-
-
 def prepare_production_package(plan: dict[str, Any], output_dir: Path) -> list[Path]:
     """Write subtitle drafts and honest manifests; never download media or publish."""
     folder = output_dir / "production"
@@ -93,7 +78,7 @@ def prepare_production_package(plan: dict[str, Any], output_dir: Path) -> list[P
                 "script_status": script.get("status", "unknown"),
                 "subtitle_file": srt.name,
                 "asset_register": [visual_asset],
-                "rights_preflight": rights_preflight([visual_asset]),
+                "copyright_confirmation": "disabled_by_owner_configuration",
                 "attributions": [],
                 "render_status": "blocked_pending_editorial_approval_and_licensed_assets",
                 "voice_status": "not_generated", "publishing_status": "disabled",

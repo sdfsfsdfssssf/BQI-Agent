@@ -11,7 +11,6 @@ _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from bqi_agent.rights import all_asset_rights_reviews_passed
 from bqi_agent.editorial_approval import scripts_sha256
 
 
@@ -75,9 +74,6 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
                 for asset in stock_assets
             )
         )
-        stock_rights_confirmed = env.get("BQI_STOCK_RIGHTS_CONFIRMED") == "YES"
-        per_asset_rights_passed = all_asset_rights_reviews_passed(stock_assets)
-        stock_rights_gate = real_footage_present and stock_rights_confirmed and per_asset_rights_passed
         approval = script.get("approval") or {}
         script_bundle = idea.get("scripts") or {}
         expected_script_hash = scripts_sha256(script_bundle)
@@ -91,20 +87,14 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
             and bool(approval.get("checks"))
             and all((approval.get("checks") or {}).values())
         )
-        rights_passed = (
-            (manifest.get("rights_preflight") or {}).get("passed") is True
-            and stock_rights_gate
-        )
         natural_voice_passed = str(manifest.get("voice_provider", "")).startswith("VieNeu-TTS v3 Turbo")
         technical_qc_passed = qc.get("passed_preview_technical_qc") is True
         audio_ok = (qc.get("checks") or {}).get("has_audio") is True
         subtitles_ok = (qc.get("checks") or {}).get("has_embedded_subtitles") is True
         formats[fmt] = {
             "script_approved": script_approved,
-            "rights_preflight_passed": rights_passed,
+            "copyright_confirmation_required": False,
             "real_footage_present": real_footage_present,
-            "stock_rights_confirmed": stock_rights_confirmed,
-            "per_asset_rights_review_passed": per_asset_rights_passed,
             "natural_voice_passed": natural_voice_passed,
             "technical_qc_passed": technical_qc_passed,
             "audio_present": audio_ok,
@@ -113,10 +103,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         }
         for key, label in (
             ("script_approved", f"{fmt}: kịch bản chưa được duyệt."),
-            ("rights_preflight_passed", f"{fmt}: chưa có footage thật hoặc chưa xác nhận quyền sử dụng."),
             ("real_footage_present", f"{fmt}: thiếu footage thật đủ cho mọi cảnh."),
-            ("stock_rights_confirmed", f"{fmt}: chủ kênh chưa xác nhận quyền sử dụng footage."),
-            ("per_asset_rights_review_passed", f"{fmt}: thiếu duyệt quyền riêng cho từng clip (hình ảnh cá nhân, tài sản, nhãn hiệu)."),
             ("natural_voice_passed", f"{fmt}: chưa có giọng VieNeu neural tự nhiên."),
             ("technical_qc_passed", f"{fmt}: technical QC chưa đạt."),
             ("audio_present", f"{fmt}: chưa xác nhận có âm thanh."),
@@ -137,8 +124,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         reasons.append("Đăng công khai đang khóa; chỉ được mở sau khi chủ kênh cho phép rõ ràng.")
 
     base_ready = all(
-        item["script_approved"] and item["rights_preflight_passed"]
-        and item["natural_voice_passed"] and item["technical_qc_passed"] and item["audio_present"]
+        item["script_approved"] and item["natural_voice_passed"] and item["technical_qc_passed"] and item["audio_present"]
         and item["embedded_subtitles_present"] and item["preview_exists"]
         for item in formats.values()
     )
@@ -152,7 +138,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         "publishing_enabled": publishing_enabled,
         "formats": formats,
         "reasons": reasons,
-        "notice": "Technical QC không thay thế đánh giá nội dung, bản quyền và chính sách nền tảng.",
+        "notice": "Copyright confirmation gate is disabled by owner configuration; this report does not determine legal ownership, permission, or platform-policy compliance.",
     }
 
 

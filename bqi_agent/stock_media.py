@@ -144,7 +144,7 @@ def create_stock_footage_package(
             raise
         chosen["scene_index"] = index
         chosen["search_query"] = query
-        chosen["usage_note"] = "Stock footage; not the original viral clip. Confirm model/property/trademark rights and current provider terms before publication."
+        chosen["usage_note"] = "Stock footage; not the original viral clip. Provider/license metadata retained; this pipeline does not perform a separate copyright confirmation step."
         manifest_assets.append(chosen)
     manifest = {
         "asset_origin": "licensed_stock_video_api",
@@ -157,9 +157,9 @@ def create_stock_footage_package(
         "unmatched_scene_count": max(0, len(scenes) - len(manifest_assets)),
         "files": [item["local_path"] for item in manifest_assets],
         "assets": manifest_assets,
-        "status": "manual_content_rights_review_required" if len(manifest_assets) == len(scenes) else "incomplete_scene_coverage_blocked",
+        "status": "downloaded_copyright_confirmation_disabled" if len(manifest_assets) == len(scenes) else "incomplete_scene_coverage_blocked",
         "publishable": False,
-        "note": "API license metadata is not a guarantee of model releases, trademark clearance, or rights to every depicted person/property. Unmatched scenes are intentionally left without footage rather than filled with unrelated generic clips.",
+        "note": "Provider/license metadata is retained for traceability; no separate copyright confirmation gate is run. Unmatched scenes remain without footage rather than being filled with unrelated generic clips.",
     }
     (folder / "stock-footage-manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
