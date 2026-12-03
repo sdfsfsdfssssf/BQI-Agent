@@ -223,7 +223,7 @@ jobs:
 
       - name: Upload MP4s, reports and diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bqi-daily-production-${{ github.run_id }}
           path: |
@@ -235,7 +235,7 @@ jobs:
 
       - name: Persist upload ledger for next daily run
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bqi-upload-ledger
           path: input/upload-ledger.json
