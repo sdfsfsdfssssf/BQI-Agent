@@ -22,6 +22,7 @@ from .source_adaptation import build_source_led_scripts, SourceAdaptationError
 from .translation import translate_source_evidence, TranslationError
 from .editorial_approval import attach_editorial_approval, attach_automated_quality_approval, scripts_sha256
 from .render_stock import render_stock_preview
+from .source_review import build_source_review_draft
 
 
 def _source_evidence_ready(item: dict[str, Any]) -> bool:
@@ -202,6 +203,11 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
                 key: value for key, value in (item.get("public_subtitle_check") or {}).items()
                 if key != "tracks"
             },
+            "source_review_draft": build_source_review_draft(
+                trend_title=item["title"],
+                source_url=item["url"],
+                subtitle_check=item.get("public_subtitle_check") or {},
+            ),
             "source_evidence_supplied": evidence_ready,
             "source_content_verified": evidence_ready,
             "source_adaptation_error": adaptation_error,
@@ -237,11 +243,23 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
     json_path = output_dir / f"plan-{date_key}.json"
     md_path = output_dir / f"plan-{date_key}.md"
     json_path.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
+    review_drafts = []
+    for idea in plan.get("ideas", []):
+        draft = idea.get("source_review_draft") if isinstance(idea, dict) else None
+        if not isinstance(draft, dict):
+            continue
+        rank = int(idea.get("rank", 0) or 0)
+        review_path = output_dir / f"source-review-draft-{date_key}-rank-{rank:02d}.json"
+        review_path.write_text(json.dumps(draft, ensure_ascii=False, indent=2), encoding="utf-8")
+        review_drafts.append(review_path.name)
     lines = [
         f"# Kế hoạch nội dung BQI – {date_key}", "",
         f"- Kênh: {plan['channel']} ({plan['handle']})",
         f"- Thu thập: {plan['collected_count']} mục | Đạt tiêu chí chủ đề: {plan['accepted_count']}",
         f"- Gói nội dung nguồn đã cung cấp: {plan.get('source_evidence_count', 0)}", "",
+        "## Phiếu rà soát nguồn",
+        *([f"- {name} (bản nháp chưa xác minh; cần con người rà soát trước khi dùng)." for name in review_drafts] or ["- Chưa có phụ đề công khai đủ điều kiện để tạo phiếu rà soát."]),
+        "",
         "## Chẩn đoán nguồn thu thập",
         *[f"- {name}: {stats.get('items', 0)} mục từ {stats.get('queries', 0)} truy vấn" for name, stats in plan.get("research_diagnostics", {}).get("providers", {}).items()],
         *[f"- Lỗi {err.get('provider')} ({err.get('query')}): {err.get('message')}" for err in plan.get("research_diagnostics", {}).get("errors", [])],
