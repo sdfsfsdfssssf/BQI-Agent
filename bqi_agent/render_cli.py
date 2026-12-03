@@ -15,7 +15,7 @@ def main() -> int:
     args = parser.parse_args()
     output = render_preview(args.plan, args.rank, args.format, args.output, args.voice)
     print(f"Preview rendered: {output}")
-    print("This is a preview only. Editorial approval, rights review, QC and YouTube authorization remain required.")
+    print("Preview only: editorial approval, media checks, technical QC and YouTube authorization are separate release requirements.")
     return 0
 
 

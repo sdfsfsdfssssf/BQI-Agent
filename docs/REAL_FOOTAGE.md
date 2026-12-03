@@ -1,48 +1,31 @@
-# Real footage and media rights
+# Footage stock và dữ liệu nguồn
 
-BQI-Agent is being migrated from generated illustrated cards to real stock-video footage.
+## Provider hiện có
+Adapter đầu tiên dùng Pixabay official video API. Adapter lưu creator, source page, API video ID, license label, kích thước, thời lượng và đường dẫn file trong manifest.
 
-## Current provider integration
+- API docs: https://pixabay.com/api/docs/
+- License summary: https://pixabay.com/service/license-summary/
+- Cấu hình GitHub Actions Secret: `PIXABAY_API_KEY`
 
-The first provider adapter uses the official Pixabay video API. It searches and downloads real clips, stores the creator, source page, API video ID, license reference, dimensions, duration and local file path in a JSON manifest.
+API metadata/giấy phép của provider không phải xác nhận toàn diện cho mọi quyền có thể phát sinh trong một clip. Agent giữ metadata để truy vết; chủ kênh cần tự bảo đảm có quyền sử dụng phù hợp với mục đích và khu vực phát hành.
 
-- API documentation: https://pixabay.com/api/docs/
-- Content license summary: https://pixabay.com/service/license-summary/
-- API key: create a Pixabay account and copy the key shown on the API documentation page.
-- Add the key to GitHub Actions as repository secret `PIXABAY_API_KEY`.
+## Phân biệt footage stock và video gốc xu hướng
+Footage stock là video tư liệu có thể được cấp phép, không phải video viral gốc đang được phân tích. Không tải hoặc đăng lại video Douyin, Bilibili, TikTok, YouTube hay creator khác nếu không có giấy phép hoặc sự cho phép phù hợp.
 
-Pixabay's API documentation asks applications to show where media comes from, cache results for 24 hours, and avoid systematic mass downloads. The agent should make only a small number of scene-specific searches per daily video and cache results.
+Không dùng footage không liên quan chỉ để lấp cảnh. Nếu không tìm được clip phù hợp cho một cảnh, cảnh đó phải được báo thiếu và video không đạt release gate.
 
-## Important distinction
+## Xác nhận bản quyền
+Theo cấu hình của chủ sở hữu, bước xác nhận bản quyền thủ công riêng và biến `BQI_STOCK_RIGHTS_CONFIRMED` đã được loại khỏi cổng phát hành. Pipeline không yêu cầu `rights_review` theo từng clip và không dùng cờ xác nhận bản quyền để quyết định release.
 
-Stock footage is authentic video, but it is not necessarily the original viral video discussed in a trend. Do not download or repost Douyin, Bilibili, TikTok, YouTube or other creator videos without a license or written permission from the rights holder.
+Việc tắt bước xác nhận **không phải** kết luận rằng tài nguyên không có bản quyền, được phép dùng thương mại, hoặc đã có đầy đủ quyền hình ảnh/tài sản/nhãn hiệu. Pipeline có thể lưu metadata license/attribution do provider cung cấp, nhưng không đưa ra ý kiến pháp lý hay tự xác minh các quyền bổ sung. Chủ kênh chịu trách nhiệm về quyền sử dụng và tuân thủ điều khoản provider/nền tảng.
 
-The Pixabay Content License does not automatically clear every person's likeness, private property, logo, trademark, artwork or other third-party rights shown in a clip. The manifest therefore records source metadata and keeps content-specific rights review as a separate gate. Never infer that an API result alone guarantees unrestricted commercial use.
+## Điều kiện kỹ thuật cho stock preview
+Stock renderer yêu cầu:
+- Manifest có `asset_origin: licensed_stock_video_api`.
+- Có đúng một asset cho mỗi cảnh trong kịch bản.
+- Tất cả clip tồn tại tại `local_path`.
+- Provider và license label khớp adapter Pixabay hiện tại.
+- Có voice WAV và phụ đề SRT.
+- FFmpeg render được MP4 có hình, âm thanh và phụ đề nhúng.
 
-## Natural Vietnamese narration
-
-The existing Piper voice is retained as an offline fallback. The next production iteration should use a licensed neural Vietnamese voice provider and preserve a fallback path. Voice selection must not imitate a real person without consent. A neural-sounding voice alone does not guarantee that the voice model or provider terms permit commercial publication.
-
-## Publishing gate
-
-A footage manifest marked `manual_content_rights_review_required` is not publishable. The render pipeline must not silently treat downloaded clips as cleared assets. Only assets with a documented applicable license and all necessary additional releases may pass the final rights audit.
-
-## Per-clip rights review (mandatory)
-
-A provider license label or an owner-level environment flag is not sufficient by itself.
-Before an asset can pass release audit, each item in `visuals-manifest.json` must contain
-a `rights_review` record with all of the following:
-
-- `decision: approved`
-- `reviewed_by`: the actual reviewer
-- `reviewed_at`: an ISO-8601 timestamp
-- `rights_basis`: the specific license/permission checked
-- `likeness_release`, `property_release`, `trademark_review`: each set to
-  `cleared` or `not_applicable`, based on actual inspection
-
-Do not mark a field cleared without evidence. If a clip contains identifiable people,
-private property, artwork, or trademarks and the required permission is unclear, reject
-that clip and replace it with another asset. This review record is an audit trail, not a
-legal guarantee. The owner must also set `BQI_STOCK_RIGHTS_CONFIRMED=YES` only after
-personally reviewing all selected assets. The uploader independently checks every asset
-record; missing review data blocks publication.
+Đây là điều kiện kỹ thuật của preview, không phải chứng nhận pháp lý hoặc phê duyệt biên tập.

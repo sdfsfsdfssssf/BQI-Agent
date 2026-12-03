@@ -1,83 +1,77 @@
 # BQI YouTube Autonomous Agent
 
-Nền tảng tự động hóa sản xuất nội dung cho kênh **CHUYỆN SAU 0 GIỜ** (@chuyensau0gio-i5d).
+Nền tảng nghiên cứu, lập kế hoạch và hỗ trợ sản xuất nội dung cho kênh **CHUYỆN SAU 0 GIỜ** (@chuyensau0gio-i5d).
 
-## Mục tiêu
-- Mỗi ngày nghiên cứu xu hướng giải trí Việt Nam.
-- Lập kế hoạch 1 video dài và 1 YouTube Short.
-- Ưu tiên hài hước, phim ngắn, tình huống đời sống và nội dung giải trí phù hợp giới trẻ.
-- Loại trừ chính trị, tôn giáo, công nghệ và thời trang.
+## Mục tiêu nội dung
+- Mỗi ngày nghiên cứu chủ đề giải trí Trung Quốc có khả năng phù hợp với khán giả trẻ Việt Nam.
+- Lập kế hoạch mục tiêu gồm 1 video dài và 1 YouTube Short.
+- Ưu tiên hài hước, phim ngắn, tình huống đời sống; loại trừ chính trị, tôn giáo, công nghệ và thời trang.
+- Chỉ dùng nội dung nguồn đã được đối chiếu; không tự nhận metadata tìm kiếm là bằng chứng video đã viral.
 
-## Trạng thái hiện tại
-- Research & planning: thu thập metadata RSS tiếng Trung/Việt và metadata tìm kiếm công khai từ Bilibili để phát hiện ứng viên chủ đề; các metadata này không được xem là nội dung video đã xác minh hoặc bảng xếp hạng xu hướng chính thức.
-- Editorial gate: chỉ tạo bản nháp từ source inbox có `content_verified: true` và `verification_method`; bản dịch và kịch bản vẫn cần duyệt biên tập.
-- Script studio: chỉ mở khi có bằng chứng nội dung nguồn; bản dịch phải được đối chiếu ngữ nghĩa và người biên tập kiểm tra trước phát hành.
-- Production: hỗ trợ footage thật từ Pixabay API, dựng MP4 ngang/dọc bằng FFmpeg; thẻ minh họa chỉ là phương án preview khi chưa có API footage.
-- Voice-over: ưu tiên VieNeu-TTS v3 Turbo (giọng preset tiếng Việt tự nhiên, Apache-2.0); Piper chỉ là fallback.
-- Voice-over: workflow tải mô hình Piper tiếng Việt Vais1000 (MIT) và tạo WAV nếu model/CLI sẵn sàng.
-- Technical QC: FFprobe kiểm tra codec, độ phân giải, thời lượng, tỷ lệ khung hình và âm thanh.
-- YouTube: có bước upload tự động qua OAuth; chỉ chạy khi release audit, quyền sử dụng và technical QC đạt. Mặc định private; công khai cần biến BQI_ALLOW_PUBLIC_UPLOAD=YES.
-- Bộ duyệt hiện tại là quy tắc cố định, chưa đánh giá ngữ nghĩa/hài hước như biên tập viên con người; cần tiếp tục nâng cấp trước khi tin cậy hoàn toàn.
+## Trạng thái và giới hạn hiện tại
+- Research: RSS và metadata tìm kiếm công khai của Bilibili chỉ dùng để phát hiện ứng viên. Khi endpoint bị chặn, pipeline không né giới hạn.
+- Source verification: bản nháp chỉ được tạo khi gói nguồn có `content_verified: true`, `verification_method`, transcript/segments và URL nguồn phù hợp.
+- Translation: Argos Translate có thể tạo bản dịch nháp zh→vi; bản dịch máy cần được biên tập và kiểm tra ngữ nghĩa.
+- Editorial: kịch bản cần gói duyệt hash-bound trước production. CI test thành công không có nghĩa video đã được tạo.
+- Production: có adapter tạo phụ đề, giọng đọc VieNeu-TTS/Piper, ảnh minh họa gốc và preview MP4 bằng FFmpeg. Adapter Pixabay riêng hỗ trợ ghép footage stock thật; cần đủ một clip cho mỗi cảnh và manifest hợp lệ.
+- QC/release: preview không đồng nghĩa video hoàn chỉnh hoặc đủ điều kiện đăng. Release audit kiểm tra script approval, footage, giọng đọc, âm thanh, phụ đề, MP4, OAuth và cài đặt xuất bản.
+- Publishing: upload chỉ chạy khi mọi cổng release đạt. Public upload mặc định khóa; không tự bật bằng cách bỏ qua kiểm tra.
+- Copyright confirmation: bước xác nhận bản quyền thủ công riêng đã được tắt theo cấu hình chủ sở hữu. Agent vẫn lưu metadata nguồn/giấy phép khi có, nhưng **không xác nhận quyền sở hữu, quyền hình ảnh, quyền tài sản, nhãn hiệu hoặc tính hợp pháp của tài nguyên**. Chủ kênh chịu trách nhiệm có quyền sử dụng phù hợp.
 
-## Footage thật và giọng đọc tự nhiên
-
-- Cấu hình GitHub Actions Secret `PIXABAY_API_KEY` để tìm/tải footage thật qua Pixabay API.
-- Cấu hình Repository Variable `BQI_STOCK_RIGHTS_CONFIRMED=YES` chỉ sau khi đã đọc điều khoản Pixabay và xác nhận clip được chọn không vi phạm quyền hình ảnh, nhãn hiệu hoặc tài sản của bên thứ ba.
-- Release audit chặn upload nếu không có footage thật cho mọi cảnh hoặc chưa xác nhận quyền sử dụng.
-- VieNeu-TTS v3 Turbo được cài từ package `vieneu`; preset mặc định `Thái Sơn` (nam miền Nam, chất giọng kể chuyện). Có thể đổi bằng biến `BQI_TTS_VOICE`.
-- Xem [hướng dẫn footage và quyền sử dụng](docs/REAL_FOOTAGE.md).
-
-
-### Giọng đọc nhiều nhân vật (VieNeu-TTS v3.3.0)
-
-- Mỗi phân đoạn có trường `speaker` sẽ được tổng hợp bằng preset tương ứng; các phân đoạn được ghép theo đúng thứ tự kịch bản với khoảng nghỉ ngắn.
-- Cấu hình GitHub Actions Secret `BQI_TTS_SPEAKER_MAP_JSON` dưới dạng JSON object, ví dụ:
+## Giọng đọc nhiều nhân vật
+- VieNeu-TTS v3 Turbo được ưu tiên khi package/model khả dụng; Piper là fallback cấu hình riêng.
+- Mỗi phân đoạn có trường `speaker` được tổng hợp bằng preset tương ứng nếu có mapping.
+- Cấu hình GitHub Actions Secret `BQI_TTS_SPEAKER_MAP_JSON`, ví dụ:
   `{"Nhân vật A":"Mai Anh","Nhân vật B":"Hải Đăng","Người dẫn":"Thái Sơn"}`.
-- Tên giọng phải khớp chính xác voice ID do `Vieneu.list_preset_voices()` trả về. Agent kiểm tra cả giọng mặc định lẫn mọi giọng nhân vật trước khi tổng hợp; cấu hình sai sẽ dừng sớm và báo danh sách preset hợp lệ.
-- Nếu không khai báo map cho nhân vật, agent dùng giọng mặc định và ghi rõ các nhân vật chưa được ánh xạ trong manifest. Đây là chế độ một giọng, không được xem là lồng tiếng đa nhân vật hoàn chỉnh.
-- Kiểm thử CI dùng engine giả để xác nhận mapping và không tải model TTS nặng trong bước research-only.
+- Tên voice được kiểm tra với `Vieneu.list_preset_voices()`; voice không hợp lệ làm dừng tổng hợp trước khi render. Nhân vật chưa ánh xạ sẽ dùng giọng mặc định và được ghi trong báo cáo.
+- CI dùng engine giả để kiểm thử; điều này không thay thế việc xác nhận model TTS thật chạy thành công trên runner production.
 
-## Tạo thẻ hình ảnh gốc
-
-Cài dependencies:
+## Cài đặt và chạy local
+Yêu cầu Python 3.11+ và FFmpeg/ffprobe khi render.
 ```bash
 python -m pip install -r requirements.txt
+python -m bqi_agent.cli run
+python -m unittest discover -s tests -v
 ```
 
-Tạo ảnh cho từng cảnh:
+Tạo hình minh họa gốc:
 ```bash
 python -m bqi_agent.visuals_cli --plan output/plan-YYYY-MM-DD.json --rank 1 --format short
 ```
 
-Hướng dẫn: [docs/VISUALS.md](docs/VISUALS.md), [docs/RENDERING.md](docs/RENDERING.md), [docs/QUALITY_CONTROL.md](docs/QUALITY_CONTROL.md), [docs/YOUTUBE_UPLOAD.md](docs/YOUTUBE_UPLOAD.md).
-
-## Tiếp nhận transcript và bản dịch nguồn
-
-Có thể cung cấp gói nội dung nguồn qua `BQI_SOURCE_EVIDENCE_JSON` (hoặc `input/source_evidence.json` khi chạy local), dựa trên mẫu `input/source_evidence.example.json`. Pipeline ghép gói với trend theo tiêu đề hoặc URL chính xác; giữ kiểm tra nội dung nguồn và yêu cầu xác minh rõ ràng trong gói. Cổng xác nhận bản quyền riêng đã tắt. Nếu thiếu bản dịch Việt, Argos Translate cục bộ tạo bản dịch máy zh→vi; bản dịch máy vẫn cần duyệt biên tập. Xem [hướng dẫn cấu hình còn thiếu](docs/SETUP_CHECKLIST.md).
-
-## Chạy thử trên máy
-Yêu cầu Python 3.11+.
+Tạo voice-over:
 ```bash
-python -m pip install -r requirements.txt
-python -m bqi_agent.cli run
+python -m bqi_agent.voice_cli --plan output/plan-YYYY-MM-DD.json --rank 1 --format short
 ```
 
+Render preview minh họa:
+```bash
+python -m bqi_agent.render_cli --plan output/plan-YYYY-MM-DD.json --rank 1 --format short
+```
+
+Render preview bằng footage stock khi đã tải đủ footage, có manifest và WAV:
+```bash
+python -m bqi_agent.stock_media_cli --plan output/plan-YYYY-MM-DD.json --rank 1 --format short
+```
+
+Kiểm tra đúng cú pháp CLI trong `--help` trước khi chạy từng adapter. Xem [hướng dẫn render](docs/RENDERING.md), [footage](docs/REAL_FOOTAGE.md), [voice](docs/VOICE.md) và [cấu hình](docs/SETUP_CHECKLIST.md).
+
+## Nội dung nguồn và bản dịch
+Sao chép `input/source_evidence.example.json` thành `input/source_evidence.json` khi chạy local hoặc cung cấp qua GitHub Actions Secret `BQI_SOURCE_EVIDENCE_JSON`. Chỉ đặt `content_verified: true` sau khi đã đối chiếu video gốc với transcript; điền `verification_method` cụ thể và tối thiểu 6 phân đoạn có văn bản nguồn, bản dịch và mô tả hình ảnh đúng cảnh. Không đưa transcript riêng tư vào repository công khai.
+
 ## Chạy tự động
-GitHub Actions workflow `.github/workflows/daily.yml` chạy lúc 01:00 UTC mỗi ngày (08:00 giờ Việt Nam; 10:00 giờ Nhật Bản). Chạy thủ công trong tab Actions.
+Workflow `.github/workflows/daily.yml` được lên lịch lúc 01:00 UTC mỗi ngày (08:00 giờ Việt Nam; 10:00 giờ Nhật Bản). Có thể chạy thủ công trong tab Actions. Workflow tạo báo cáo và artifact; khi thiếu nguồn, duyệt biên tập, media, credentials hoặc QC, video sẽ bị chặn thay vì giả lập thành công.
 
-## Kết quả tự động
-GitHub Actions tạo báo cáo nghiên cứu và chẩn đoán thành artifact. Chỉ có video preview khi nội dung nguồn, kịch bản, giọng đọc và tư liệu vượt qua các cổng kiểm tra. Xem [Actions](https://github.com/sdfsfsdfssssf/BQI-Agent/actions).
+## Cấu hình YouTube
+Cần tạo OAuth credentials thuộc quyền kiểm soát của chủ kênh và thêm các GitHub Actions Secrets:
+- `YOUTUBE_CLIENT_ID`
+- `YOUTUBE_CLIENT_SECRET`
+- `YOUTUBE_REFRESH_TOKEN`
 
-## Bảo vệ bản quyền và tài khoản
-- RSS và kết quả Bilibili chỉ dùng để phát hiện ứng viên; không tải hoặc tái sử dụng video của bên thứ ba.
-- Chỉ sử dụng video, hình ảnh, nhạc và giọng đọc do chúng ta sở hữu hoặc có giấy phép phù hợp.
-- Không né Content ID bằng cách lật hình, đổi tốc độ, đổi cao độ hoặc cắt watermark.
-- Không bật tự động xuất bản công khai. Upload adapter chỉ hoạt động khi OAuth Secrets, trạng thái duyệt kịch bản, rights preflight và technical QC đều đạt; mặc định private.
-- Không lưu API key, OAuth token hoặc mật khẩu trong mã nguồn.
+Không gửi token, API key hoặc mật khẩu trong chat, issue, log hay commit. Mặc định public upload bị khóa; chỉ bật sau khi chủ kênh đã kiểm tra nội dung và chủ động cấu hình.
 
-Xem [ROADMAP](docs/ROADMAP.md) để biết các giai đoạn tiếp theo.
-
-
-### Bilibili search fallback and runner tools
-
-The research adapter first queries the categorized video-search endpoint. If the hosted runner receives HTTP 412, it makes one request to Bilibili's all-search endpoint and extracts only the `video` result group. It does not loop against a blocked endpoint or attempt to bypass platform access controls. Both paths return discovery metadata only; transcript/content and reuse rights remain unverified. FFmpeg and ffprobe are installed on every daily runner so a later production job does not silently proceed without required media tools.
+## An toàn nền tảng và tài nguyên
+- Không tải hoặc tái sử dụng video của creator trên Douyin, Bilibili, TikTok, YouTube nếu không có quyền phù hợp.
+- Không né giới hạn truy cập, Content ID, watermark hoặc hệ thống bảo vệ nền tảng.
+- Không tự tạo số liệu, transcript, giấy phép, quyền sử dụng hay kết quả QC.
+- Báo cáo Actions là bằng chứng cho lần chạy cụ thể; phải kiểm tra artifact và file MP4 thực tế trước khi coi một video là hoàn thành.
