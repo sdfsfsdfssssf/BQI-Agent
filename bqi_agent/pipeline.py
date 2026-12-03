@@ -13,8 +13,6 @@ from .qc import quality_report
 from .research import collect
 from .scoring import rank_items
 from .production import prepare_production_package
-from .visuals import create_visual_package
-from .render import render_preview
 from .media_qc import save_video_qc
 from .voice import synthesize_plan_item
 from .stock_media import create_stock_footage_package
@@ -23,7 +21,6 @@ from .translation import translate_source_evidence, TranslationError
 from .editorial_approval import attach_editorial_approval, attach_automated_quality_approval, scripts_sha256
 from .render_stock import render_stock_preview
 from .source_review import build_source_review_draft
-from .original_fallback import build_original_trend_scripts
 
 
 def _source_evidence_ready(item: dict[str, Any]) -> bool:
@@ -79,7 +76,7 @@ def _load_external_source_evidence() -> dict[str, Any] | None:
         if isinstance(evidence, dict):
             return evidence
         print(f"SOURCE EVIDENCE WARNING: {label} must contain a JSON object; trying fallback.")
-    print("SOURCE EVIDENCE UNAVAILABLE: use original metadata-only commentary fallback; never fabricate source transcripts or claim source-video translation.")
+    print("SOURCE EVIDENCE UNAVAILABLE: production is blocked; no synthetic script, illustration video, or substitute content will be generated.")
     return None
 
 
@@ -110,18 +107,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     ranked = rank_items(raw, config)
     accepted = [item for item in ranked if item["accepted"]]
     top = accepted[:8]
-    if not top:
-        # Retain one HTTPS discovery lead for metadata-only commentary; if all providers are down, use an original evergreen explainer.
-        top = [item for item in ranked if str(item.get('url', '')).startswith('https://')][:1]
-    if not top:
-        top = [{
-            "title": "Cách kiểm tra xu hướng video trước khi tin và chia sẻ",
-            "url": "https://www.youtube.com/@BQI.P11",
-            "source": "BQI biên tập gốc", "language": "vi", "region": "VN",
-            "discovery_type": "original_evergreen_fallback",
-            "score": 0, "reasons": ["Nguồn xu hướng tạm thời không khả dụng; dùng nội dung evergreen gốc."],
-            "accepted": False, "collected_at": datetime.now(timezone.utc).isoformat(),
-        }]
+    # Never invent a topic when discovery is empty. An empty research result stays empty.
     subtitle_checks = 0
     subtitle_provider_blocked = False
     blocked_statuses = {"endpoint_blocked_http_412", "rate_limited", "access_denied"}
@@ -160,7 +146,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         evidence_ready = _source_evidence_ready(item)
         scripts = {}
         adaptation_error = None
-        production_mode = "source_led_verified" if evidence_ready else "original_metadata_commentary"
+        production_mode = "source_led_verified" if evidence_ready else "blocked_waiting_for_real_source_media"
         if evidence_ready:
             try:
                 translated_evidence = translate_source_evidence(item["source_evidence"])
@@ -174,12 +160,6 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
                     scripts = attach_editorial_approval(scripts, None, item["title"])
             except (SourceAdaptationError, TranslationError) as exc:
                 adaptation_error = str(exc)
-        if not scripts:
-            try:
-                scripts = build_original_trend_scripts(item)
-                production_mode = str(scripts.get("production_mode") or production_mode)
-            except (TypeError, ValueError) as exc:
-                adaptation_error = str(exc)
         has_long_draft = bool(scripts.get("long_video", {}).get("sections"))
         has_short_draft = bool(scripts.get("short_video", {}).get("beats"))
         structure_ready = has_long_draft and has_short_draft
@@ -190,10 +170,10 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         qc = {
             "passed_structure": structure_ready,
             "approved_for_production": editorially_approved,
-            "approved_for_publishing": editorially_approved and not production_mode.startswith("original_"),
+            "approved_for_publishing": False,
             "status": (
-                "original_metadata_preview_only_not_publishable"
-                if editorially_approved and production_mode.startswith("original_") else
+                "blocked_waiting_for_real_source_media_and_verified_content"
+                if not evidence_ready else
                 "automated_quality_gate_passed_waiting_assets_and_technical_qc"
                 if editorially_approved else
                 "draft_needs_human_editorial_review" if structure_ready else
@@ -206,10 +186,8 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
             ],
         }
         long_angle = (
-            f"Bình luận metadata gốc: {len(scripts['long_video']['sections'])} phân đoạn; nội dung nguồn chưa xác minh"
-            if has_long_draft and production_mode.startswith("original_") else
             f"Bản nháp từ nguồn đã xác minh: {len(scripts['long_video']['sections'])} phân đoạn"
-            if has_long_draft else "Chờ gói BQI_SOURCE_EVIDENCE_JSON hợp lệ"
+            if has_long_draft else "Chờ video nguồn tải về và nội dung được xác minh"
         )
         short_angle = (
             f"Bản nháp Short từ {len(scripts['short_video']['beats'])} nhịp"
@@ -255,10 +233,9 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         "accepted_count": len(accepted),
         "source_evidence_count": sum(1 for item in ideas if item["source_evidence_supplied"]),
         "source_led_script_engine_ready": any(bool(idea.get("scripts")) and idea.get("source_content_verified") for idea in ideas),
-        "original_fallback_script_ready": any(idea.get("production_mode") == "original_metadata_commentary" for idea in ideas),
         "ideas": ideas,
         "publishing_enabled": bool(config.get("publishing", {}).get("enabled", False)),
-        "notice": "Khi thiếu source evidence, agent tạo bản bình luận metadata gốc có nhãn chưa xác minh; không dịch, tải lại hoặc mô phỏng video nguồn. Bản này không đủ điều kiện tự đăng công khai.",
+        "notice": "Chỉ sản xuất khi có video nguồn thực tế được tải về, nội dung được xác minh và footage đủ cảnh. Khi thiếu nguồn hoặc nhà cung cấp lỗi, giữ trạng thái BLOCKED; tuyệt đối không tự dựng video thay thế bằng thẻ minh họa.",
     }
 
 
@@ -327,10 +304,12 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
     if not produce:
         print("DRY RUN: chỉ nghiên cứu và lập kế hoạch; bỏ qua voice, tải media và render.")
         return json_path, md_path
-    prepare_production_package(plan, output_dir)
+    production_plan = {**plan, "ideas": [idea for idea in plan.get("ideas", []) if idea.get("source_content_verified") is True and idea.get("production_mode") == "source_led_verified"]}
+    if production_plan["ideas"]:
+        prepare_production_package(production_plan, output_dir)
     # Bind each generated production package to the exact source/script hash so
     # stale WAVs, footage and MP4s from an earlier run cannot pass release audit.
-    for planned_idea in plan.get("ideas", []):
+    for planned_idea in production_plan.get("ideas", []):
         rank = int(planned_idea.get("rank", 0))
         digest = scripts_sha256(planned_idea.get("scripts") or {})
         for fmt in ("long", "short"):
@@ -339,10 +318,10 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
                 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
                 manifest["script_sha256"] = digest
                 manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    if not plan["ideas"]:
-        print("Không có ý tưởng; bỏ qua sản xuất.")
+    if not production_plan["ideas"]:
+        print("PRODUCTION BLOCKED: chưa có video nguồn thực tế và nội dung đã xác minh; không tạo video thay thế.")
     else:
-        top_idea = plan["ideas"][0]
+        top_idea = production_plan["ideas"][0]
         scripts_approved = bool(top_idea.get("scripts")) and all(
             (top_idea.get("scripts", {}).get(key, {}).get("approval") or {}).get("passed") is True
             for key in ("long_video", "short_video")
@@ -357,6 +336,7 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
                     print(f"Voice {video_format} chưa tạo được: {exc}")
             # Either supported provider can start automatic footage retrieval; Pexels is the backup when Pixabay is unavailable.
             stock_ready = bool(os.environ.get("PIXABAY_API_KEY") or os.environ.get("PEXELS_API_KEY"))
+            stock_complete_by_format = {}
             for video_format in ("long", "short"):
                 stock_complete = False
                 if stock_ready:
@@ -373,17 +353,16 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
                         print(f"Stock footage {video_format}: {manifest['downloaded_count']}/{len(scenes)} clips")
                     except (RuntimeError, ValueError, OSError) as exc:
                         print(f"Stock footage {video_format} chưa sẵn sàng: {exc}")
+                stock_complete_by_format[video_format] = stock_complete
                 if not stock_complete:
-                    create_visual_package(json_path, 1, video_format, output_dir)
-                    print(f"Footage chưa đủ cảnh cho {video_format}; dùng đồ họa gốc có nhãn minh họa, không giả làm video nguồn.")
+                    print(f"PRODUCTION BLOCKED {video_format}: không tải đủ footage thật cho từng cảnh; không tạo video thay thế.")
             if shutil.which("ffmpeg"):
                 for video_format in ("long", "short"):
+                    if not stock_complete_by_format.get(video_format, False):
+                        continue
                     try:
-                        if stock_complete:
-                            voice = output_dir / "production" / f"idea-01-{video_format}-voice.wav"
-                            rendered = render_stock_preview(json_path, 1, video_format, voice)
-                        else:
-                            rendered = render_preview(json_path, 1, video_format)
+                        voice = output_dir / "production" / f"idea-01-{video_format}-voice.wav"
+                        rendered = render_stock_preview(json_path, 1, video_format, voice)
                         report = save_video_qc(rendered, video_format)
                         print(f"Technical QC {video_format}: {report['passed_preview_technical_qc']}")
                     except (RuntimeError, ValueError, FileNotFoundError) as exc:
