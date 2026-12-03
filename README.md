@@ -16,7 +16,6 @@ Workflow `.github/workflows/daily.yml` phải nối research → truy xuất và
 ## Required GitHub Actions secrets
 See [docs/SETUP_CHECKLIST.md](docs/SETUP_CHECKLIST.md) for setup:
 - `BQI_SOURCE_EVIDENCE_JSON`
-- `PIXABAY_API_KEY`
 - `BQI_TTS_SPEAKER_MAP_JSON`
 - `YOUTUBE_CLIENT_ID`
 - `YOUTUBE_CLIENT_SECRET`
@@ -40,7 +39,7 @@ Stock footage chung từ Pixabay/Pexels không được coi là video viral gố
 
 ## Automatic provider failover
 - Trend discovery falls back from Google News RSS to Bing News RSS and then GDELT DOC API. Bilibili remains an independent, best-effort platform signal.
-- Pixabay/Pexels chỉ là nguồn footage stock dự phòng cho cảnh minh họa khi nội dung yêu cầu rõ; không thay thế video nguồn gốc của xu hướng. Nguồn video gốc phải có connector/API/download URL được phép và metadata nguồn.
+- Adapter tải video nguồn gốc từ nền tảng chưa hoàn thiện. Khi chưa có video nguồn được tải hợp lệ, pipeline dừng trước tạo voice/MP4; tuyệt đối không thay bằng stock, slideshow hoặc đồ họa.
 - Provider failures are recorded in research/footage diagnostics. Unknown scenes remain unmatched; unrelated clips are never inserted.
 - Missing/malformed source evidence hoặc thiếu footage thật: dừng sản xuất, chỉ lưu research diagnostics/source review; không sinh kịch bản giả, không tạo MP4 thay thế.
 - Push events no longer publish publicly. Daily schedule is the unattended publishing trigger; manual dispatch defaults to no public upload and requires the `publish` input.
