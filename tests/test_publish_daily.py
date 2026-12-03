@@ -12,5 +12,26 @@ class PublishDailyTests(unittest.TestCase):
             result = publish_daily(root, {})
             self.assertEqual(result["status"], "skipped")
 
+    def test_passes_explicit_environment_to_uploader(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "release-readiness.json").write_text(json.dumps({
+                "publish_private_ready": True, "publish_public_ready": False,
+            }), encoding="utf-8")
+            (root / "plan-2026-12-03.json").write_text(json.dumps({"ideas": []}), encoding="utf-8")
+            env = {
+                "YOUTUBE_CLIENT_ID": "client",
+                "YOUTUBE_CLIENT_SECRET": "secret",
+                "YOUTUBE_REFRESH_TOKEN": "refresh",
+            }
+            with patch("scripts.publish_daily.upload_approved_plan_item", return_value={"upload_status": "uploaded"}) as upload:
+                result = publish_daily(root, env)
+            self.assertEqual(result["status"], "uploaded")
+            self.assertEqual(upload.call_count, 2)
+            self.assertIs(upload.call_args.kwargs["environ"], env)
+
+
+
 if __name__ == "__main__":
     unittest.main()
