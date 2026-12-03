@@ -31,7 +31,7 @@ def _verified_source_evidence(item: dict[str, Any]) -> bool:
     platform = str(evidence.get("platform", "")).strip()
     content = str(evidence.get("transcript") or evidence.get("summary") or "").strip()
     return (
-        source_url.startswith(("https://", "http://"))
+        source_url.startswith("https://")
         and bool(platform)
         and len(content) >= 120
         and evidence.get("content_verified") is True
@@ -129,19 +129,38 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
                 scripts = attach_editorial_approval(scripts, _load_editorial_approval(), item["title"])
             except SourceAdaptationError as exc:
                 adaptation_error = str(exc)
+        has_long_draft = bool(scripts.get("long_video", {}).get("sections"))
+        has_short_draft = bool(scripts.get("short_video", {}).get("beats"))
+        structure_ready = has_long_draft and has_short_draft
+        editorially_approved = structure_ready and all(
+            (scripts.get(key, {}).get("approval") or {}).get("passed") is True
+            for key in ("long_video", "short_video")
+        )
         qc = {
-            "passed_structure": False,
+            "passed_structure": structure_ready,
             "approved_for_production": False,
             "approved_for_publishing": False,
-            "status": "blocked_waiting_for_source_led_script_engine",
+            "status": (
+                "editorially_approved_waiting_asset_and_technical_gates"
+                if editorially_approved else
+                "draft_needs_human_editorial_review" if structure_ready else
+                "blocked_waiting_for_source_led_script_engine"
+            ),
             "global_checks": [
-                "RSS headline is discovery metadata only, not proof of original video content.",
-                "Retrieve and verify the original source transcript/summary before writing a source-led script.",
-                "Verify translation meaning, speaker attribution, footage rights and factual context.",
+                "Nguồn và phân đoạn song ngữ phải khớp chính xác chủ đề được chọn.",
+                "Đối chiếu bản dịch, sắc thái, tên riêng và người nói với nội dung gốc.",
+                "Xác minh giấy phép và quyền sử dụng riêng cho từng tư liệu hình ảnh/âm thanh.",
+                "Dựng thử, đồng bộ giọng đọc-phụ đề và chạy technical QC trước khi xuất bản.",
             ],
         }
-        long_angle = "Chờ nội dung nguồn được xác minh"
-        short_angle = "Chờ nội dung nguồn được xác minh"
+        long_angle = (
+            f"Bản nháp từ nguồn đã xác minh: {len(scripts['long_video']['sections'])} phân đoạn; cần duyệt biên tập"
+            if has_long_draft else "Chờ nội dung nguồn được xác minh"
+        )
+        short_angle = (
+            f"Bản nháp Short từ {len(scripts['short_video']['beats'])} nhịp; cần duyệt biên tập"
+            if has_short_draft else "Chờ nội dung nguồn được xác minh"
+        )
         # Only supplied bilingual segments can become a source-led draft.
         # Human semantic/editorial approval remains mandatory; no auto-publishing.
         ideas.append({
@@ -176,7 +195,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         "research_diagnostics": research_diagnostics,
         "accepted_count": len(accepted),
         "verified_source_count": sum(1 for item in ideas if item["source_content_verified"]),
-        "source_led_script_engine_ready": False,
+        "source_led_script_engine_ready": any(bool(idea.get("scripts")) for idea in ideas),
         "ideas": ideas,
         "publishing_enabled": bool(config.get("publishing", {}).get("enabled", False)),
         "notice": "RSS chỉ phát hiện chủ đề. Không tạo kịch bản/video từ headline nếu chưa có transcript hoặc tóm tắt nguồn đã xác minh.",
