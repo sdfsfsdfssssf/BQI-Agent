@@ -6,6 +6,9 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+import soundfile as sf
+
 from .production import rights_preflight
 
 
@@ -81,6 +84,80 @@ def synthesize_natural_text(
     return output
 
 
+def _speaker_voice_map(raw: str | None) -> dict[str, str]:
+    if not raw:
+        return {}
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError("BQI_TTS_SPEAKER_MAP_JSON phải là JSON object hợp lệ.") from exc
+    if not isinstance(data, dict) or any(
+        not str(k).strip() or not isinstance(v, str) or not v.strip()
+        for k, v in data.items()
+    ):
+        raise ValueError("BQI_TTS_SPEAKER_MAP_JSON phải ánh xạ tên nhân vật sang tên giọng VieNeu.")
+    return {str(k).strip(): str(v).strip() for k, v in data.items()}
+
+
+def synthesize_natural_script(
+    script: dict[str, Any],
+    output_path: str | Path,
+    default_voice: str = "Thái Sơn",
+    speaker_voices: dict[str, str] | None = None,
+    pause_ms: int = 180,
+) -> tuple[Path, dict[str, Any]]:
+    """Render each script segment with its mapped VieNeu voice, preserving speaker turns."""
+    try:
+        from vieneu import Vieneu
+    except ImportError as exc:
+        raise RuntimeError("VieNeu-TTS chưa được cài. Cài package 'vieneu>=3.3.0'.") from exc
+    entries = script.get("sections") or script.get("beats") or []
+    field = "narration" if script.get("sections") else "dialogue"
+    if not entries:
+        raise ValueError("Kịch bản không có phân đoạn lời thoại.")
+    mapping = speaker_voices or {}
+    engine = Vieneu()
+    clips: list[np.ndarray] = []
+    sample_rate = int(getattr(engine, "sample_rate", 48000))
+    used_voices: dict[str, str] = {}
+    unmapped_speakers: list[str] = []
+    rendered_segments = 0
+    for entry in entries:
+        spoken = " ".join(str(entry.get(field) or "").split())
+        if not spoken:
+            continue
+        speaker = str(entry.get("speaker") or "Người dẫn").strip()
+        voice = mapping.get(speaker, default_voice)
+        if speaker not in mapping and speaker not in unmapped_speakers:
+            unmapped_speakers.append(speaker)
+        audio = np.asarray(engine.infer(spoken, voice=voice), dtype=np.float32).reshape(-1)
+        if audio.size == 0:
+            raise RuntimeError(f"VieNeu tạo đoạn âm thanh rỗng cho nhân vật '{speaker}'.")
+        if clips and pause_ms:
+            clips.append(np.zeros(int(sample_rate * pause_ms / 1000), dtype=np.float32))
+        clips.append(audio)
+        used_voices[speaker] = voice
+        rendered_segments += 1
+    if not clips:
+        raise ValueError("Không có lời thoại hợp lệ để tổng hợp.")
+    output = Path(output_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(str(output), np.concatenate(clips), sample_rate, subtype="PCM_16")
+    if not output.is_file() or output.stat().st_size == 0:
+        raise RuntimeError("VieNeu-TTS kết thúc nhưng không tạo được WAV.")
+    report = {
+        "mode": "speaker_mapped" if mapping else "single_default_voice",
+        "sample_rate": sample_rate,
+        "speaker_voice_map": used_voices,
+        "unmapped_speakers_using_default_voice": unmapped_speakers,
+        "pause_between_segments_ms": pause_ms,
+        "segments_rendered": rendered_segments,
+    }
+    return output, report
+
+
+
+
 def synthesize_plan_item(
     plan_path: str | Path,
     rank: int,
@@ -103,8 +180,11 @@ def synthesize_plan_item(
     provider = os.environ.get("BQI_TTS_PROVIDER", "vieneu").casefold()
     if provider == "vieneu":
         voice_name = os.environ.get("BQI_TTS_VOICE", "Thái Sơn")
-        result = synthesize_natural_text(text, output_path, voice=voice_name)
-        provider_label = f"VieNeu-TTS v3 Turbo ({voice_name})"
+        speaker_map = _speaker_voice_map(os.environ.get("BQI_TTS_SPEAKER_MAP_JSON"))
+        result, voice_report = synthesize_natural_script(
+            script, output_path, default_voice=voice_name, speaker_voices=speaker_map
+        )
+        provider_label = f"VieNeu-TTS v3 Turbo ({voice_name}; speaker-aware)"
     elif provider == "piper":
         selected_model = model_path or os.environ.get("PIPER_MODEL_PATH")
         if not selected_model:
@@ -119,6 +199,7 @@ def synthesize_plan_item(
         manifest["voice_status"] = "generated"
         manifest["voice_provider"] = provider_label
         manifest["voice_file"] = result.name
+        manifest["voice_render"] = voice_report
         assets = list(manifest.get("asset_register") or [])
         attributions = list(manifest.get("attributions") or [])
         if provider == "vieneu":

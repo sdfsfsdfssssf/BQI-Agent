@@ -5,7 +5,7 @@ from unittest.mock import patch
 from types import SimpleNamespace
 import sys
 
-from bqi_agent.voice import script_text, synthesize_text, synthesize_natural_text
+from bqi_agent.voice import script_text, synthesize_text, synthesize_natural_text, synthesize_natural_script, _speaker_voice_map
 
 
 class VoiceTests(unittest.TestCase):
@@ -32,6 +32,43 @@ class VoiceTests(unittest.TestCase):
                 output = synthesize_natural_text("Xin chào các bạn", Path(tmp) / "natural.wav", "Thái Sơn")
                 self.assertTrue(output.is_file())
                 self.assertGreater(output.stat().st_size, 0)
+
+    def test_speaker_aware_vieneu_render_uses_character_voice_mapping(self):
+        import numpy as np
+        import soundfile as sf
+        class FakeEngine:
+            sample_rate = 48000
+            def __init__(self):
+                self.calls = []
+            def infer(self, text, voice):
+                self.calls.append((text, voice))
+                return np.ones(480, dtype=np.float32) * (0.1 if voice == "Mai Anh" else 0.2)
+        engine = FakeEngine()
+        fake_module = SimpleNamespace(Vieneu=lambda: engine)
+        script = {"sections": [
+            {"speaker": "Nhân vật A", "narration": "Xin chào."},
+            {"speaker": "Nhân vật B", "narration": "Tôi đây."},
+        ]}
+        with patch.dict(sys.modules, {"vieneu": fake_module}):
+            with tempfile.TemporaryDirectory() as tmp:
+                output, report = synthesize_natural_script(
+                    script, Path(tmp) / "dialogue.wav", default_voice="Thái Sơn",
+                    speaker_voices={"Nhân vật A": "Mai Anh", "Nhân vật B": "Hải Đăng"},
+                )
+                audio, sr = sf.read(output)
+                self.assertEqual(sr, 48000)
+                self.assertGreater(len(audio), 960)
+                self.assertEqual(engine.calls, [("Xin chào.", "Mai Anh"), ("Tôi đây.", "Hải Đăng")])
+                self.assertEqual(report["mode"], "speaker_mapped")
+                self.assertEqual(report["speaker_voice_map"]["Nhân vật B"], "Hải Đăng")
+
+    def test_speaker_voice_map_rejects_invalid_json(self):
+        with self.assertRaises(ValueError):
+            _speaker_voice_map("{invalid")
+
+    def test_speaker_voice_map_requires_nonempty_voice_names(self):
+        with self.assertRaises(ValueError):
+            _speaker_voice_map('{"Nhân vật A": ""}')
 
     @patch("bqi_agent.voice.subprocess.run")
     def test_writes_and_verifies_wav(self, run):
