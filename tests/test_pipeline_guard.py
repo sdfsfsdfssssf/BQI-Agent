@@ -141,6 +141,21 @@ class PipelineSourceGuardTests(unittest.TestCase):
         self.assertFalse(plan["ideas"][0]["source_content_verified"])
         self.assertEqual(plan["ideas"][0]["scripts"], {})
 
+    def test_source_evidence_can_be_loaded_from_encrypted_environment_secret(self):
+        import json
+        import os
+        from unittest.mock import patch
+        payload = {"matched_trend_title": "A verified title", "content_verified": True}
+        with patch.dict(os.environ, {"BQI_SOURCE_EVIDENCE_JSON": json.dumps(payload)}):
+            self.assertEqual(pipeline._load_external_source_evidence(), payload)
+
+    def test_invalid_source_evidence_secret_fails_closed(self):
+        import os
+        from unittest.mock import patch
+        with patch.dict(os.environ, {"BQI_SOURCE_EVIDENCE_JSON": "{not-json"}):
+            with self.assertRaisesRegex(ValueError, "không phải JSON hợp lệ"):
+                pipeline._load_external_source_evidence()
+
 
 if __name__ == "__main__":
     unittest.main()
