@@ -156,13 +156,14 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         if result.get("status") in blocked_statuses:
             subtitle_provider_blocked = True
     ideas = []
+    evidence_packages = [external_evidence] if isinstance(external_evidence, dict) else (external_evidence or [])
     for index, original_item in enumerate(top, start=1):
         item = dict(original_item)
-        if external_evidence:
+        if evidence_packages:
             discovered_title = str(item.get("title", "")).strip().casefold()
             discovered_url = str(item.get("url", "")).strip()
             matched_evidence = next((
-                package for package in external_evidence
+                package for package in evidence_packages
                 if (
                     str(package.get("matched_trend_title", "")).strip().casefold()
                     and str(package.get("matched_trend_title", "")).strip().casefold() == discovered_title
