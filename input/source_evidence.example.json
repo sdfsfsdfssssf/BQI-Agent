@@ -44,6 +44,6 @@
       "speaker": "Người dẫn"
     }
   ],
-  "content_verified": true,
-  "verification_method": "Đối chiếu video gốc, transcript và từng phân đoạn"
+  "content_verified": false,
+  "verification_method": ""
 }

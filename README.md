@@ -10,7 +10,7 @@ Nền tảng tự động hóa sản xuất nội dung cho kênh **CHUYỆN SAU 
 
 ## Trạng thái hiện tại
 - Research & planning: thu thập metadata RSS tiếng Trung/Việt và metadata tìm kiếm công khai từ Bilibili để phát hiện ứng viên chủ đề; các metadata này không được xem là nội dung video đã xác minh hoặc bảng xếp hạng xu hướng chính thức.
-- Editorial gate: tạo bản nháp từ source inbox do chủ kênh cung cấp; không cần lượt xác minh nguồn tự động riêng. Bản nháp không tự chứng minh độ chính xác hoặc quyền sử dụng.
+- Editorial gate: chỉ tạo bản nháp từ source inbox có `content_verified: true` và `verification_method`; bản dịch và kịch bản vẫn cần duyệt biên tập.
 - Script studio: chỉ mở khi có bằng chứng nội dung nguồn; bản dịch phải được đối chiếu ngữ nghĩa và người biên tập kiểm tra trước phát hành.
 - Production: hỗ trợ footage thật từ Pixabay API, dựng MP4 ngang/dọc bằng FFmpeg; thẻ minh họa chỉ là phương án preview khi chưa có API footage.
 - Voice-over: ưu tiên VieNeu-TTS v3 Turbo (giọng preset tiếng Việt tự nhiên, Apache-2.0); Piper chỉ là fallback.
@@ -53,7 +53,7 @@ Hướng dẫn: [docs/VISUALS.md](docs/VISUALS.md), [docs/RENDERING.md](docs/REN
 
 ## Tiếp nhận transcript và bản dịch nguồn
 
-Có thể cung cấp gói nội dung nguồn qua `BQI_SOURCE_EVIDENCE_JSON` (hoặc `input/source_evidence.json` khi chạy local), dựa trên mẫu `input/source_evidence.example.json`. Pipeline ghép gói với trend theo tiêu đề hoặc URL chính xác; không chạy lượt xác minh nguồn/phụ đề riêng. Gói đầu vào chỉ tạo bản nháp, không phải chứng nhận độ chính xác hay quyền sử dụng. Nếu thiếu bản dịch Việt, Argos Translate cục bộ tạo bản dịch máy zh→vi; bản dịch máy vẫn cần duyệt biên tập. Xem [hướng dẫn cấu hình còn thiếu](docs/SETUP_CHECKLIST.md).
+Có thể cung cấp gói nội dung nguồn qua `BQI_SOURCE_EVIDENCE_JSON` (hoặc `input/source_evidence.json` khi chạy local), dựa trên mẫu `input/source_evidence.example.json`. Pipeline ghép gói với trend theo tiêu đề hoặc URL chính xác; giữ kiểm tra nội dung nguồn và yêu cầu xác minh rõ ràng trong gói. Cổng xác nhận bản quyền riêng đã tắt. Nếu thiếu bản dịch Việt, Argos Translate cục bộ tạo bản dịch máy zh→vi; bản dịch máy vẫn cần duyệt biên tập. Xem [hướng dẫn cấu hình còn thiếu](docs/SETUP_CHECKLIST.md).
 
 ## Chạy thử trên máy
 Yêu cầu Python 3.11+.

@@ -122,7 +122,6 @@ jobs:
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           BQI_ALLOW_PUBLIC_UPLOAD: ${{ vars.BQI_ALLOW_PUBLIC_UPLOAD }}
-          BQI_STOCK_RIGHTS_CONFIRMED: ${{ vars.BQI_STOCK_RIGHTS_CONFIRMED }}
         run: python -m scripts.publish_daily
 
       - name: Check production tool availability

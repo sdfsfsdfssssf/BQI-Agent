@@ -30,7 +30,7 @@ Mã nguồn có thể chuẩn bị tự động, nhưng các thông tin xác th�
 
 ## 4. Nội dung nguồn và bản dịch
 
-RSS/Bilibili chỉ phát hiện ứng viên; chúng không tự lấy transcript video. Source inbox nhận transcript, bản dịch và mô tả cảnh do chủ kênh cung cấp. Pipeline không chạy lượt xác minh nguồn/phụ đề tự động riêng:
+RSS/Bilibili chỉ phát hiện ứng viên; chúng không tự lấy transcript video. Với tối đa 3 ứng viên Bilibili, pipeline thử lấy phụ đề công khai (không đăng nhập/né giới hạn). Source inbox nhận transcript, bản dịch và mô tả cảnh; gói nguồn phải có `content_verified: true` cùng `verification_method` sau khi đối chiếu video gốc:
 
 1. Sao chép `input/source_evidence.example.json` thành `input/source_evidence.json` khi chạy local; hoặc dùng JSON làm giá trị của Repository Secret `BQI_SOURCE_EVIDENCE_JSON` trên GitHub Actions.
 2. Điền `matched_trend_title` đúng nguyên văn tiêu đề trend; hoặc `matched_trend_url` đúng URL của mục trend. Một trong hai phải khớp chính xác để gắn gói vào trend.
