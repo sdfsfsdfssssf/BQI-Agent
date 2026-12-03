@@ -77,6 +77,70 @@ class PipelineSourceGuardTests(unittest.TestCase):
         self.assertEqual(plan["ideas"][0]["scripts"], {})
         self.assertFalse(plan["source_led_script_engine_ready"])
 
+    @patch("bqi_agent.pipeline._load_external_source_evidence")
+    @patch("bqi_agent.pipeline.collect")
+    @patch("bqi_agent.pipeline.rank_items")
+    def test_owner_source_package_builds_only_review_required_source_led_drafts(self, rank_items, collect, load_evidence):
+        title = "中国搞笑短剧：意外反转"
+        collect.return_value = [{"title": title, "url": "https://news.example/item"}]
+        rank_items.return_value = [{
+            **collect.return_value[0], "score": 5, "reasons": ["test"], "accepted": True,
+        }]
+        load_evidence.return_value = {
+            "matched_trend_title": title,
+            "source_url": "https://authorized.example/video/123",
+            "platform": "Douyin",
+            "verification_method": "Owner reviewed original video and transcript",
+            "rights_status": "licensed",
+            "content_verified": True,
+            "summary": "Verified source summary. " * 8,
+            "working_title_vi": "Cú đảo chiều không ai ngờ tới",
+            "segments": [{
+                "source_text": f"Chinese source line {i}",
+                "vietnamese_translation": f"Bản dịch tiếng Việt câu {i}",
+                "visual_description": f"Mô tả hình ảnh cảnh {i}",
+                "speaker": "Nhân vật A",
+            } for i in range(1, 7)],
+        }
+        config = {
+            "channel_name": "BQI", "channel_handle": "@bqi",
+            "daily_targets": {"long_video": 1, "short_video": 1},
+        }
+        plan = pipeline.build_plan(config)
+        scripts = plan["ideas"][0]["scripts"]
+        self.assertTrue(plan["ideas"][0]["source_content_verified"])
+        self.assertEqual(len(scripts["long_video"]["sections"]), 6)
+        self.assertEqual(len(scripts["short_video"]["beats"]), 5)
+        self.assertFalse(scripts["approval"]["passed"])
+        self.assertIn("human_review_required", scripts["approval"]["approval_method"])
+
+    @patch("bqi_agent.pipeline._load_external_source_evidence")
+    @patch("bqi_agent.pipeline.collect")
+    @patch("bqi_agent.pipeline.rank_items")
+    def test_source_package_for_different_trend_is_not_attached(self, rank_items, collect, load_evidence):
+        collect.return_value = [{"title": "Actual discovered title", "url": "https://news.example/item"}]
+        rank_items.return_value = [{
+            **collect.return_value[0], "score": 5, "reasons": [], "accepted": True,
+        }]
+        load_evidence.return_value = {
+            "matched_trend_title": "A different title",
+            "source_url": "https://authorized.example/video/123",
+            "platform": "Douyin",
+            "verification_method": "reviewed",
+            "rights_status": "licensed",
+            "content_verified": True,
+            "summary": "Verified summary " * 20,
+            "working_title_vi": "Tiêu đề video đã được kiểm tra",
+            "segments": [],
+        }
+        config = {
+            "channel_name": "BQI", "channel_handle": "@bqi",
+            "daily_targets": {"long_video": 1, "short_video": 1},
+        }
+        plan = pipeline.build_plan(config)
+        self.assertFalse(plan["ideas"][0]["source_content_verified"])
+        self.assertEqual(plan["ideas"][0]["scripts"], {})
+
 
 if __name__ == "__main__":
     unittest.main()
