@@ -3,6 +3,13 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
+
+SUPPORTED_SOURCE_HOSTS = {
+    "bilibili.com", "www.bilibili.com", "m.bilibili.com",
+    "youtube.com", "www.youtube.com", "youtu.be",
+    "douyin.com", "www.douyin.com", "v.douyin.com",
+}
 from typing import Any
 
 
@@ -12,8 +19,10 @@ def validate_source_evidence(value: Any) -> list[str]:
         return ["Gói source evidence phải là JSON object."]
     if not (str(value.get("matched_trend_title", "")).strip() or str(value.get("matched_trend_url", "")).strip()):
         errors.append("Cần matched_trend_title hoặc matched_trend_url để ghép đúng trend.")
-    if not str(value.get("source_url", "")).strip().startswith("https://"):
-        errors.append("source_url phải là URL HTTPS.")
+    source_url = str(value.get("source_url", "")).strip()
+    parsed_source_url = urlsplit(source_url)
+    if parsed_source_url.scheme != "https" or (parsed_source_url.hostname or "").lower() not in SUPPORTED_SOURCE_HOSTS:
+        errors.append("source_url phải là HTTPS từ Bilibili, YouTube hoặc Douyin (đúng host được downloader hỗ trợ).")
     if not str(value.get("platform", "")).strip():
         errors.append("Thiếu platform.")
     title = str(value.get("working_title_vi", "")).strip()
