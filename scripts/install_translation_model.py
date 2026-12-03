@@ -12,13 +12,16 @@ def main() -> int:
         return 2
 
     def route_exists(source: str, target: str) -> bool:
-        languages = translate.get_installed_languages()
-        source_language = next((lang for lang in languages if lang.code == source), None)
-        target_language = next((lang for lang in languages if lang.code == target), None)
-        return bool(source_language and target_language and source_language.get_translation(target_language))
+        # get_translation_from_codes understands Argos composite routes (e.g.
+        # zh→en→vi). Checking Language.get_translation() only detects a direct
+        # edge and incorrectly rejects a successfully installed pivot route.
+        try:
+            return translate.get_translation_from_codes(source, target) is not None
+        except Exception:
+            return False
 
     if route_exists("zh", "vi"):
-        print("Argos zh→vi route is already installed.")
+        print("Argos zh→vi route (direct or composite) is already installed.")
         return 0
 
     print("Updating the official Argos package index...")
@@ -46,7 +49,8 @@ def main() -> int:
 
     if not route_exists("zh", "vi"):
         print(
-            "Argos packages were installed but no zh→vi route could be created.",
+            "Argos packages were installed but no zh→vi direct or composite route "
+            "could be resolved. Check the installed model codes and package index.",
             file=sys.stderr,
         )
         return 4

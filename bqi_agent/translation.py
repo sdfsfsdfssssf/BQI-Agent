@@ -45,12 +45,13 @@ def translate_source_evidence(evidence: dict[str, Any]) -> dict[str, Any]:
         translator = translate.get_translation_from_codes("zh", "vi")
     except Exception as exc:
         raise TranslationError(
-            "Không khởi tạo được mô hình Argos zh→vi. Hãy cài requirements-translation.txt "
-            "và chạy scripts/install_translation_model.py."
+            "Không khởi tạo được mô hình Argos zh→vi (trực tiếp hoặc qua ngôn ngữ trung gian). "
+            "Hãy cài requirements-translation.txt và chạy scripts/install_translation_model.py."
         ) from exc
     if translator is None:
         raise TranslationError(
-            "Không tìm thấy mô hình Argos zh→vi đã cài. Hãy chạy scripts/install_translation_model.py."
+            "Không tìm thấy mô hình Argos zh→vi đã cài (trực tiếp hoặc qua ngôn ngữ trung gian). "
+            "Hãy chạy scripts/install_translation_model.py."
         )
     for index in missing:
         source_text = str(segments[index]["source_text"]).strip()
