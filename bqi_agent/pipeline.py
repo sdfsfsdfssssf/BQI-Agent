@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -13,13 +12,9 @@ from .qc import quality_report
 from .research import collect
 from .scoring import rank_items
 from .production import prepare_production_package
-from .media_qc import save_video_qc
-from .voice import synthesize_plan_item
-from .stock_media import create_stock_footage_package
 from .source_adaptation import build_source_led_scripts, SourceAdaptationError
 from .translation import translate_source_evidence, TranslationError
 from .editorial_approval import attach_editorial_approval, attach_automated_quality_approval, scripts_sha256
-from .render_stock import render_stock_preview
 from .source_review import build_source_review_draft
 
 
@@ -329,46 +324,11 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
         if not scripts_approved:
             print("PRODUCTION BLOCKED: thiếu source evidence hoặc bản dịch do người cung cấp; không tạo lời thoại giả hay MP4.")
         else:
-            for video_format in ("long", "short"):
-                try:
-                    synthesize_plan_item(json_path, 1, video_format)
-                except (RuntimeError, ValueError, FileNotFoundError) as exc:
-                    print(f"Voice {video_format} chưa tạo được: {exc}")
-            # Either supported provider can start automatic footage retrieval; Pexels is the backup when Pixabay is unavailable.
-            stock_ready = bool(os.environ.get("PIXABAY_API_KEY") or os.environ.get("PEXELS_API_KEY"))
-            stock_complete_by_format = {}
-            for video_format in ("long", "short"):
-                stock_complete = False
-                if stock_ready:
-                    key = "long_video" if video_format == "long" else "short_video"
-                    script = top_idea["scripts"][key]
-                    scenes = script.get("sections") if video_format == "long" else script.get("beats")
-                    stock_folder = output_dir / "production" / f"idea-01-{video_format}"
-                    try:
-                        manifest = create_stock_footage_package(scenes, stock_folder / "visuals", top_idea["trend_title"])
-                        (stock_folder / "visuals-manifest.json").write_text(
-                            json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
-                        )
-                        stock_complete = len(scenes) > 0 and manifest.get("downloaded_count") == len(scenes)
-                        print(f"Stock footage {video_format}: {manifest['downloaded_count']}/{len(scenes)} clips")
-                    except (RuntimeError, ValueError, OSError) as exc:
-                        print(f"Stock footage {video_format} chưa sẵn sàng: {exc}")
-                stock_complete_by_format[video_format] = stock_complete
-                if not stock_complete:
-                    print(f"PRODUCTION BLOCKED {video_format}: không tải đủ footage thật cho từng cảnh; không tạo video thay thế.")
-            if shutil.which("ffmpeg"):
-                for video_format in ("long", "short"):
-                    if not stock_complete_by_format.get(video_format, False):
-                        continue
-                    try:
-                        voice = output_dir / "production" / f"idea-01-{video_format}-voice.wav"
-                        rendered = render_stock_preview(json_path, 1, video_format, voice)
-                        report = save_video_qc(rendered, video_format)
-                        print(f"Technical QC {video_format}: {report['passed_preview_technical_qc']}")
-                    except (RuntimeError, ValueError, FileNotFoundError) as exc:
-                        print(f"Preview {video_format} chưa kết xuất: {exc}")
-            else:
-                print("FFmpeg chưa cài; chưa kết xuất MP4.")
+            print(
+                "PRODUCTION BLOCKED: source transcript is present, but no authorized original-video "
+                "download manifest is attached. Pixabay/Pexels stock footage is not a substitute "
+                "for the requested source clip. No voice track or MP4 will be generated."
+            )
     return json_path, md_path
 
 
