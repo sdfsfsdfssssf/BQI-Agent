@@ -8,6 +8,7 @@ def build_source_review_draft(
     trend_title: str,
     source_url: str,
     subtitle_check: dict[str, Any],
+    platform: str = "Bilibili",
 ) -> dict[str, Any] | None:
     """Create an explicitly unverified human-review worksheet from public captions.
 
@@ -63,7 +64,7 @@ def build_source_review_draft(
         "matched_trend_title": str(trend_title).strip(),
         "matched_trend_url": source_url,
         "source_url": source_url,
-        "platform": "Bilibili",
+        "platform": str(platform or "Public video platform"),
         "source_language": str(track.get("language") or "zh-CN"),
         "working_title_vi": "",
         "content_verified": False,
