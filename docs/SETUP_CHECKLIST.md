@@ -12,6 +12,7 @@ Mở repository `BQI-Agent` → Settings → Secrets and variables → Actions �
 |---|---|
 | `BQI_SOURCE_EVIDENCE_JSON` | Gói transcript tiếng Trung, bản dịch tiếng Việt do người cung cấp, mô tả hình ảnh từng cảnh, URL và phương pháp xác minh nội dung |
 | `BQI_TTS_SPEAKER_MAP_JSON` | Ánh xạ mỗi nhãn nhân vật sang preset VieNeu riêng |
+| `BQI_EDITORIAL_APPROVAL_JSON` | Gói duyệt theo đúng hash kịch bản và trend; phải tạo lại cho từng kịch bản mới |
 | `YOUTUBE_CLIENT_ID` | OAuth YouTube |
 | `YOUTUBE_CLIENT_SECRET` | OAuth YouTube |
 | `YOUTUBE_REFRESH_TOKEN` | OAuth YouTube |
