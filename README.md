@@ -42,5 +42,5 @@ Pixabay stock footage is not the original viral clip from Chinese social platfor
 - Trend discovery falls back from Google News RSS to Bing News RSS and then GDELT DOC API. Bilibili remains an independent, best-effort platform signal.
 - Real stock footage search tries Pixabay first and Pexels second. Configure optional `PEXELS_API_KEY` to activate the backup provider.
 - Provider failures are recorded in research/footage diagnostics. Unknown scenes remain unmatched; unrelated clips are never inserted.
-- Missing or malformed source evidence degrades safely to research-only mode. It never fabricates transcripts or publishes a placeholder video.
+- Missing or malformed source evidence now triggers an original metadata-only commentary fallback: Vietnamese narration, original illustrated cards, embedded subtitles and MP4 technical QC. It is explicitly labeled as unverified commentary, never as a translation or reconstruction of the Chinese source video, and release audit blocks public upload.
 - Push events no longer publish publicly. Daily schedule is the unattended publishing trigger; manual dispatch defaults to no public upload and requires the `publish` input.
