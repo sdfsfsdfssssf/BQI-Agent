@@ -113,6 +113,14 @@ class PipelineSourceGuardTests(unittest.TestCase):
         self.assertEqual(len(scripts["short_video"]["beats"]), 5)
         self.assertFalse(scripts["approval"]["passed"])
         self.assertIn("human_review_required", scripts["approval"]["approval_method"])
+        self.assertTrue(plan["source_led_script_engine_ready"])
+        self.assertTrue(plan["ideas"][0]["quality_control"]["passed_structure"])
+        self.assertEqual(
+            plan["ideas"][0]["quality_control"]["status"],
+            "draft_needs_human_editorial_review",
+        )
+        self.assertFalse(plan["ideas"][0]["quality_control"]["approved_for_production"])
+        self.assertFalse(plan["ideas"][0]["quality_control"]["approved_for_publishing"])
 
     @patch("bqi_agent.pipeline._load_external_source_evidence")
     @patch("bqi_agent.pipeline.collect")
