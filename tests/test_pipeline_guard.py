@@ -59,5 +59,30 @@ class PipelineSourceGuardTests(unittest.TestCase):
         make_scripts.assert_not_called()
 
 
+    @patch("bqi_agent.pipeline.collect")
+    @patch("bqi_agent.pipeline.rank_items")
+    @patch("bqi_agent.pipeline.make_scripts")
+    def test_verified_transcript_still_cannot_trigger_unrelated_fiction(self, make_scripts, rank_items, collect):
+        collect.return_value = [{"title": "Chinese short drama plot", "url": "https://news.example/item"}]
+        rank_items.return_value = [{
+            **collect.return_value[0], "score": 5, "reasons": ["test"], "accepted": True,
+            "source_evidence": {
+                "source_url": "https://video.example/source",
+                "platform": "authorized source",
+                "transcript": "A verified transcript with enough words to pass the minimum content length. " * 3,
+                "content_verified": True,
+            },
+        }]
+        config = {
+            "channel_name": "BQI", "channel_handle": "@bqi",
+            "daily_targets": {"long_video": 1, "short_video": 1},
+        }
+        plan = pipeline.build_plan(config)
+        self.assertTrue(plan["ideas"][0]["source_content_verified"])
+        self.assertEqual(plan["ideas"][0]["scripts"], {})
+        self.assertFalse(plan["source_led_script_engine_ready"])
+        make_scripts.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
