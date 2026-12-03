@@ -1,7 +1,11 @@
 import unittest
 import json
 
-from scripts.validate_production_inputs import validate_production_inputs
+import os
+import tempfile
+from unittest.mock import patch
+
+from scripts.validate_production_inputs import _load_input, validate_production_inputs
 
 
 class ProductionInputValidationTests(unittest.TestCase):
@@ -22,6 +26,30 @@ class ProductionInputValidationTests(unittest.TestCase):
         }
         voices = {"Host": "Thái Sơn", "Character A": "Mai Anh"}
         return json.dumps(evidence), json.dumps(approval), json.dumps(voices)
+
+    def test_load_input_uses_file_when_secret_is_malformed_json(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "input.json")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write('{"valid": true}')
+            with patch.dict(os.environ, {"BROKEN_SECRET": "{not-json"}):
+                loaded = _load_input(
+                    "BROKEN_SECRET", "FALLBACK_PATH", path,
+                    fallback_on_invalid_json_object=True,
+                )
+            self.assertEqual(json.loads(loaded), {"valid": True})
+
+    def test_load_input_prefers_valid_secret_over_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "input.json")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write('{"source": "file"}')
+            with patch.dict(os.environ, {"VALID_SECRET": '{"source": "secret"}'}):
+                loaded = _load_input(
+                    "VALID_SECRET", "FALLBACK_PATH", path,
+                    fallback_on_invalid_json_object=True,
+                )
+            self.assertEqual(json.loads(loaded), {"source": "secret"})
 
     def test_accepts_complete_production_inputs(self):
         evidence, approval, voices = self.package()
