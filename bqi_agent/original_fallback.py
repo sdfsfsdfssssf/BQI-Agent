@@ -9,14 +9,19 @@ def build_original_trend_scripts(item: dict[str, Any]) -> dict[str, Any]:
     This does not translate or reconstruct the source video and makes no claims
     beyond the fact that a headline/link was discovered by the research feed.
     """
+    evergreen = item.get("discovery_type") == "original_evergreen_fallback"
     title = " ".join(str(item.get("title") or "Chủ đề đang được quan tâm").split())[:180]
     source = " ".join(str(item.get("source") or "nguồn tin công khai").split())[:100]
     url = str(item.get("url") or "")
+    if evergreen:
+        title = "Cách kiểm tra xu hướng video trước khi tin và chia sẻ"
+        source = "BQI biên tập gốc"
+        url = "https://www.youtube.com/@BQI.P11"
     if not url.startswith("https://"):
         raise ValueError("Fallback trend item must include an HTTPS source URL.")
 
     long_lines = [
-        ("Mở đầu", f"Hôm nay, hệ thống BQI ghi nhận một tiêu đề đáng chú ý trong luồng thông tin: {title}. Đây là bản tin phân tích độc lập dựa trên dữ liệu tiêu đề và đường dẫn công khai, không phải bản dịch video gốc."),
+        ("Mở đầu", ("Hôm nay BQI chia sẻ cách kiểm tra một xu hướng video trước khi tin hoặc chia sẻ. Nội dung là hướng dẫn biên tập gốc, không dựa trên một sự kiện đang diễn ra." if evergreen else f"Hôm nay, hệ thống BQI ghi nhận một tiêu đề đáng chú ý trong luồng thông tin: {title}. Đây là bản tin phân tích độc lập dựa trên dữ liệu tiêu đề và đường dẫn công khai, không phải bản dịch video gốc.")),
         ("Điều đã biết", f"Nguồn được ghi nhận là {source}. Dữ liệu hiện có chỉ xác nhận tiêu đề và liên kết đã được thu thập; chúng ta chưa xác minh toàn bộ nội dung bài viết hay video liên quan."),
         ("Đọc tiêu đề thận trọng", "Một tiêu đề có thể gợi sự tò mò, nhưng không đủ để kết luận toàn bộ sự việc. Vì vậy, video này tách bạch điều hệ thống quan sát được với những điều chưa có bằng chứng."),
         ("Điều cần kiểm tra", "Khi đọc thêm nguồn, cần đối chiếu thời điểm đăng, bối cảnh, nhân vật được nhắc tới và các chi tiết quan trọng với ít nhất một nguồn độc lập."),
@@ -35,7 +40,7 @@ def build_original_trend_scripts(item: dict[str, Any]) -> dict[str, Any]:
         })
 
     short_lines = [
-        ("Hook", f"Một tiêu đề mới vừa được BQI ghi nhận: {title}."),
+        ("Hook", ("Trước khi chia sẻ một video đang viral, bạn đã kiểm tra nguồn chưa?" if evergreen else f"Một tiêu đề mới vừa được BQI ghi nhận: {title}.")),
         ("Dữ liệu", f"Nguồn hiển thị: {source}. Hiện chúng ta mới xác nhận metadata, chưa xác minh toàn bộ nội dung."),
         ("Góc nhìn", "Đừng biến tiêu đề thành kết luận. Hãy kiểm tra bối cảnh và đối chiếu nguồn độc lập."),
         ("Lưu ý", "Video này là phân tích độc lập từ metadata công khai, không phải bản dịch hay trích lại video gốc."),
@@ -67,7 +72,7 @@ def build_original_trend_scripts(item: dict[str, Any]) -> dict[str, Any]:
         "notice": "Chỉ cho phép dựng bản tổng hợp metadata; không cho phép coi là bản tin đã xác minh hoặc tự động đăng công khai.",
     }
     return {
-        "production_mode": "original_metadata_commentary",
+        "production_mode": "original_evergreen_commentary" if evergreen else "original_metadata_commentary",
         "source_metadata": {
             "source_url": url,
             "source": source,
