@@ -79,7 +79,7 @@ def _load_external_source_evidence() -> dict[str, Any] | None:
         if isinstance(evidence, dict):
             return evidence
         print(f"SOURCE EVIDENCE WARNING: {label} must contain a JSON object; trying fallback.")
-    print("SOURCE EVIDENCE UNAVAILABLE: continue in research-only mode; no scripts, voice, footage, MP4 or upload will be fabricated.")
+    print("SOURCE EVIDENCE UNAVAILABLE: use original metadata-only commentary fallback; never fabricate source transcripts or claim source-video translation.")
     return None
 
 
@@ -206,6 +206,8 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
             ],
         }
         long_angle = (
+            f"Bình luận metadata gốc: {len(scripts['long_video']['sections'])} phân đoạn; nội dung nguồn chưa xác minh"
+            if has_long_draft and production_mode.startswith("original_") else
             f"Bản nháp từ nguồn đã xác minh: {len(scripts['long_video']['sections'])} phân đoạn"
             if has_long_draft else "Chờ gói BQI_SOURCE_EVIDENCE_JSON hợp lệ"
         )
