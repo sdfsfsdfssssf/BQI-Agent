@@ -122,10 +122,6 @@ class PipelineSourceGuardTests(unittest.TestCase):
         self.assertFalse(plan["ideas"][0]["quality_control"]["approved_for_production"])
         self.assertFalse(plan["ideas"][0]["quality_control"]["approved_for_publishing"])
 
-    @patch("bqi_agent.pipeline._load_external_source_evidence")
-    @patch("bqi_agent.pipeline.collect")
-    @patch("bqi_agent.pipeline.rank_items")
-
     @patch("bqi_agent.pipeline.translate_source_evidence")
     @patch("bqi_agent.pipeline._load_external_source_evidence")
     @patch("bqi_agent.pipeline.collect")
@@ -175,6 +171,9 @@ class PipelineSourceGuardTests(unittest.TestCase):
         )
         self.assertFalse(scripts["approval"]["passed"])
 
+    @patch("bqi_agent.pipeline._load_external_source_evidence")
+    @patch("bqi_agent.pipeline.collect")
+    @patch("bqi_agent.pipeline.rank_items")
     def test_source_package_for_different_trend_is_not_attached(self, rank_items, collect, load_evidence):
         collect.return_value = [{"title": "Actual discovered title", "url": "https://news.example/item"}]
         rank_items.return_value = [{
