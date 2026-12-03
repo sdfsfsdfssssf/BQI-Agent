@@ -59,18 +59,17 @@ jobs:
               valid = False
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write("valid=" + ("true" if valid else "false") + "\n")
-          print("Source evidence input:", "valid" if valid else "missing/invalid; research-only mode")
+          print("Source evidence input:", "valid" if valid else "missing/invalid; production blocked")
           for error in errors:
               print(" -", error)
           PY
 
-      - name: Install FFmpeg and fallback audio tools
+      - name: Install FFmpeg
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng
+          sudo apt-get install -y --no-install-recommends ffmpeg
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
-          espeak-ng --version
 
       - name: Install base dependencies
         run: |
@@ -88,7 +87,7 @@ jobs:
           path: ~/.local/share/argos-translate
           key: argos-zh-vi-${{ runner.os }}-v1
 
-      - name: Install TTS dependencies for daily original video fallback
+      - name: Install voice synthesis dependencies
         run: |
           python -m pip install -r requirements-production.txt
 
@@ -107,7 +106,7 @@ jobs:
           BQI_TTS_SPEAKER_MAP_JSON: ${{ secrets.BQI_TTS_SPEAKER_MAP_JSON }}
           BQI_SOURCE_EVIDENCE_VALID: ${{ steps.source_evidence.outputs.valid }}
         run: |
-          echo "Source evidence valid: ${BQI_SOURCE_EVIDENCE_VALID:-false}. If unavailable, produce an original metadata-only commentary video; never claim source-video translation."
+          echo "Source evidence valid: ${BQI_SOURCE_EVIDENCE_VALID:-false}. Without verified source media, the pipeline must stop without rendering a substitute video."
           for attempt in 1 2; do
             python -m bqi_agent.cli run && break
             echo "Production pipeline attempt $attempt failed."
