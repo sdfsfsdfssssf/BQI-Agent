@@ -11,7 +11,18 @@ from scripts.verify_daily import verify_plan
 class VerifyDailyTests(unittest.TestCase):
     def _make_package(self, root: Path, *, audio: bool = True, subtitles: bool = True):
         plan = root / "plan-2026-12-02.json"
-        plan.write_text(json.dumps({"ideas": [{"rank": 1}]}), encoding="utf-8")
+        approved = {
+            "status": "approved",
+            "approval": {
+                "approval_method": "automated_quality_gate",
+                "passed": True,
+                "checks": {"source_evidence_verified": True, "script_uses_source_terms": True},
+            },
+        }
+        plan.write_text(json.dumps({"ideas": [{
+            "rank": 1,
+            "scripts": {"long_video": approved, "short_video": approved},
+        }]}), encoding="utf-8")
         production = root / "production"
         for fmt in ("long", "short"):
             folder = production / f"idea-01-{fmt}"
