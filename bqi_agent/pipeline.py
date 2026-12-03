@@ -88,12 +88,27 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     # Inspect only public subtitle availability for the first three Bilibili leads.
     # This never authenticates, downloads audiovisual streams, or grants reuse rights.
     subtitle_checks = 0
+    subtitle_provider_blocked = False
+    blocked_statuses = {"endpoint_blocked_http_412", "rate_limited", "access_denied"}
     for candidate in top:
+        is_bilibili = candidate.get("platform") == "Bilibili" or "bilibili.com/video/" in str(candidate.get("url", ""))
+        if not is_bilibili:
+            continue
+        if subtitle_provider_blocked:
+            candidate["public_subtitle_check"] = {
+                "status": "skipped_after_provider_block",
+                "content_verified": False,
+                "rights_verified": False,
+                "notice": "Đã dừng kiểm tra tiếp sau khi API từ chối hoặc giới hạn truy cập.",
+            }
+            continue
         if subtitle_checks >= 3:
             break
-        if candidate.get("platform") == "Bilibili" or "bilibili.com/video/" in str(candidate.get("url", "")):
-            candidate["public_subtitle_check"] = fetch_bilibili_public_subtitles(str(candidate.get("url", "")))
-            subtitle_checks += 1
+        result = fetch_bilibili_public_subtitles(str(candidate.get("url", "")))
+        candidate["public_subtitle_check"] = result
+        subtitle_checks += 1
+        if result.get("status") in blocked_statuses:
+            subtitle_provider_blocked = True
     ideas = []
     for index, original_item in enumerate(top, start=1):
         item = dict(original_item)

@@ -224,5 +224,45 @@ class PipelineSourceGuardTests(unittest.TestCase):
         self.assertEqual(plan["verified_source_count"], 0)
 
 
+    @patch("bqi_agent.pipeline.fetch_bilibili_public_subtitles")
+    @patch("bqi_agent.pipeline._load_external_source_evidence", return_value=None)
+    @patch("bqi_agent.pipeline.collect")
+    @patch("bqi_agent.pipeline.rank_items")
+    def test_bilibili_provider_block_stops_followup_subtitle_requests(
+        self, rank_items, collect, _evidence, fetch_subtitles
+    ):
+        items = [{
+            "title": f"Bilibili candidate {i}",
+            "url": f"https://www.bilibili.com/video/BV1rJQoB4Ev{i}",
+            "platform": "Bilibili",
+            "source": "Bilibili",
+            "language": "zh-CN",
+            "region": "CN",
+            "discovery_type": "platform_search_metadata",
+            "score": 10 - i,
+            "reasons": ["test"],
+            "accepted": True,
+        } for i in range(1, 5)]
+        collect.return_value = items
+        rank_items.return_value = items
+        fetch_subtitles.return_value = {
+            "status": "endpoint_blocked_http_412",
+            "content_verified": False,
+            "rights_verified": False,
+        }
+        config = {
+            "channel_name": "BQI",
+            "channel_handle": "@bqi",
+            "daily_targets": {"long_video": 1, "short_video": 1},
+        }
+        plan = pipeline.build_plan(config)
+        self.assertEqual(fetch_subtitles.call_count, 1)
+        statuses = [idea["public_subtitle_check"]["status"] for idea in plan["ideas"]]
+        self.assertEqual(
+            statuses,
+            ["endpoint_blocked_http_412"] + ["skipped_after_provider_block"] * 3,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

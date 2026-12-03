@@ -18,6 +18,19 @@ class BilibiliSubtitleTests(unittest.TestCase):
                 self.assertEqual(result["status"], "invalid_video_url")
 
     @patch("bqi_agent.bilibili_subtitles.urllib.request.urlopen")
+    def test_http_412_is_reported_as_provider_block_without_retry(self, urlopen):
+        from urllib.error import HTTPError
+        urlopen.side_effect = HTTPError(
+            "https://api.bilibili.com/x/web-interface/view", 412,
+            "Precondition Failed", {}, None
+        )
+        result = fetch_bilibili_public_subtitles("https://www.bilibili.com/video/BV1rJQoB4Evx")
+        self.assertEqual(result["status"], "endpoint_blocked_http_412")
+        self.assertEqual(urlopen.call_count, 1)
+        self.assertFalse(result["content_verified"])
+        self.assertFalse(result["rights_verified"])
+
+    @patch("bqi_agent.bilibili_subtitles.urllib.request.urlopen")
     def test_fetches_public_subtitles_without_marking_content_or_rights_verified(self, urlopen):
         class Response:
             def __init__(self, payload): self.payload = payload

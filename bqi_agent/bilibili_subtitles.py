@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Any
@@ -28,6 +29,17 @@ def _is_bilibili_video_url(value: str) -> bool:
         )
     except ValueError:
         return False
+
+
+def _http_error_status(exc: Exception, fallback: str) -> str:
+    if isinstance(exc, urllib.error.HTTPError):
+        if exc.code == 412:
+            return "endpoint_blocked_http_412"
+        if exc.code == 429:
+            return "rate_limited"
+        if exc.code in {401, 403}:
+            return "access_denied"
+    return fallback
 
 
 def _get_json(url: str, timeout: int = 15) -> dict[str, Any]:
@@ -69,7 +81,7 @@ def fetch_bilibili_public_subtitles(video_url: str, *, timeout: int = 15) -> dic
     try:
         view = _get_json(view_url, timeout)
     except Exception as exc:
-        return {"status": "metadata_unavailable", "bvid": bvid, "error": f"{type(exc).__name__}: {exc}", "content_verified": False, "rights_verified": False}
+        return {"status": _http_error_status(exc, "metadata_unavailable"), "bvid": bvid, "error": f"{type(exc).__name__}: {exc}", "content_verified": False, "rights_verified": False}
     if view.get("code") != 0:
         return {"status": "metadata_unavailable", "bvid": bvid, "api_code": view.get("code"), "content_verified": False, "rights_verified": False}
     data = view.get("data") or {}
@@ -82,7 +94,7 @@ def fetch_bilibili_public_subtitles(video_url: str, *, timeout: int = 15) -> dic
     try:
         player = _get_json(player_url, timeout)
     except Exception as exc:
-        return {"status": "subtitle_metadata_unavailable", "bvid": bvid, "error": f"{type(exc).__name__}: {exc}", "content_verified": False, "rights_verified": False}
+        return {"status": _http_error_status(exc, "subtitle_metadata_unavailable"), "bvid": bvid, "error": f"{type(exc).__name__}: {exc}", "content_verified": False, "rights_verified": False}
     if player.get("code") != 0:
         return {"status": "subtitle_metadata_unavailable", "bvid": bvid, "api_code": player.get("code"), "content_verified": False, "rights_verified": False}
     player_data = player.get("data") or {}
