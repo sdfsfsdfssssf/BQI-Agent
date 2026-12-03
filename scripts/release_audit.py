@@ -12,6 +12,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from bqi_agent.rights import all_asset_rights_reviews_passed
+from bqi_agent.editorial_approval import scripts_sha256
 
 
 SECRET_NAMES = ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN")
@@ -78,10 +79,12 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         per_asset_rights_passed = all_asset_rights_reviews_passed(stock_assets)
         stock_rights_gate = real_footage_present and stock_rights_confirmed and per_asset_rights_passed
         approval = script.get("approval") or {}
+        script_bundle = idea.get("scripts") or {}
+        expected_script_hash = scripts_sha256(script_bundle)
         script_approved = (
             script.get("status") == "approved"
             and approval.get("approval_method") in {"automated_quality_gate", "hash_bound_human_editorial_review"}
-            and bool(approval.get("script_sha256"))
+            and approval.get("script_sha256") == expected_script_hash
             and bool(approval.get("reviewer"))
             and bool(approval.get("approved_at"))
             and approval.get("passed") is True
