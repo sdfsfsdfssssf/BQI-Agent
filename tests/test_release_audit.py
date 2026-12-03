@@ -42,8 +42,25 @@ class ReleaseAuditTests(unittest.TestCase):
             folder = prod / f"idea-01-{fmt}"
             folder.mkdir(parents=True)
             (folder / f"preview-{fmt}.mp4").write_bytes(b"video")
+            source_clip = folder / "authorized-source.mp4"
+            source_clip.write_bytes(b"source")
             (prod / f"idea-01-{fmt}-manifest.json").write_text(
-                json.dumps({"copyright_confirmation": "disabled_by_owner_configuration", "voice_provider": "VieNeu-TTS v3 Turbo (Thái Sơn)", "voice_render": {"mode": "speaker_mapped", "speaker_voice_map": {"Nhân vật A": "Mai Anh"}, "unmapped_speakers_using_default_voice": []}, "script_sha256": digest}), encoding="utf-8"
+                json.dumps({
+                    "copyright_confirmation": "disabled_by_owner_configuration",
+                    "source_video_metadata": {
+                        "status": "downloaded",
+                        "source_url": "https://www.bilibili.com/video/BV123",
+                        "local_path": str(source_clip),
+                        "authorization_basis": "Creator written permission",
+                    },
+                    "voice_provider": "VieNeu-TTS v3 Turbo (Thái Sơn)",
+                    "voice_render": {
+                        "mode": "speaker_mapped",
+                        "speaker_voice_map": {"Nhân vật A": "Mai Anh"},
+                        "unmapped_speakers_using_default_voice": [],
+                    },
+                    "script_sha256": digest,
+                }), encoding="utf-8"
             )
             (folder / f"preview-{fmt}.qc.json").write_text(json.dumps({
                 "passed_preview_technical_qc": True,
@@ -91,7 +108,7 @@ class ReleaseAuditTests(unittest.TestCase):
             self.assertTrue(report["formats"]["long"]["speaker_mapping_passed"])
             self.assertFalse(report["publish_public_ready"])
 
-    def test_missing_footage_blocks_private_release(self):
+    def test_missing_original_source_blocks_private_release(self):
         with tempfile.TemporaryDirectory() as tmp:
             plan, config = self._package(Path(tmp), approved=True, include_footage=False)
             env = {name: "configured" for name in (
@@ -101,6 +118,23 @@ class ReleaseAuditTests(unittest.TestCase):
             self.assertFalse(report["publish_private_ready"])
             self.assertFalse(report["formats"]["short"]["real_footage_present"])
             self.assertTrue(any("thiếu footage thật" in reason for reason in report["reasons"]))
+
+
+    def test_missing_source_authorization_basis_blocks_release(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan, config = self._package(Path(tmp), approved=True)
+            production = Path(tmp) / "production"
+            for fmt in ("long", "short"):
+                path = production / f"idea-01-{fmt}-manifest.json"
+                manifest = json.loads(path.read_text(encoding="utf-8"))
+                manifest["source_video_metadata"]["authorization_basis"] = ""
+                path.write_text(json.dumps(manifest), encoding="utf-8")
+            env = {name: "configured" for name in (
+                "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"
+            )}
+            report = build_release_audit(plan, config, env)
+            self.assertFalse(report["publish_private_ready"])
+            self.assertFalse(report["formats"]["long"]["real_footage_present"])
 
     def test_report_files_are_created(self):
         with tempfile.TemporaryDirectory() as tmp:
