@@ -1,8 +1,6 @@
 name: BQI Daily Video Production and YouTube Publishing
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       publish:
