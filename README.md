@@ -1,9 +1,9 @@
 # BQI YouTube Autonomous Agent
 
-Tự động nghiên cứu và chuẩn bị nội dung cho kênh **CHUYỆN SAU 0 GIỜ** (@chuyensau0gio-i5d), mục tiêu 1 video dài + 1 Short mỗi ngày.
+Tự động nghiên cứu và chuẩn bị nội dung cho kênh **BQI.P11** (@BQI.P11), mục tiêu 1 video dài + 1 Short mỗi ngày.
 
 ## Production workflow
-Workflow `.github/workflows/daily.yml` phải nối research → truy xuất và tải video nguồn được phép → xác minh nội dung từng cảnh → viết/dịch lời thuyết minh → VieNeu speaker-aware dubbing → dựng từ footage nguồn đã tải → phụ đề → technical QC → release audit → YouTube upload. Metadata RSS chỉ giúp tìm chủ đề, không phải video nguồn.
+Workflow `.github/workflows/daily.yml` nối research → xác minh nguồn → tải video nguồn được phép → tạo lời thuyết minh → VieNeu speaker-aware dubbing → dựng trực tiếp từ footage nguồn → phụ đề → technical QC → release audit → YouTube upload. Metadata RSS chỉ giúp tìm chủ đề, không phải video nguồn.
 
 - Video dài: 16:9, H.264, AAC, phụ đề nhúng.
 - Short: 9:16, H.264, AAC, phụ đề nhúng.
@@ -34,7 +34,7 @@ python -m unittest discover -s tests -v
 ```
 
 ## Rights and footage note
-Stock footage chung từ Pixabay/Pexels không được coi là video viral gốc. Chỉ tải video nguồn từ URL/API chính thức và khi có quyền truy cập/sử dụng phù hợp; lưu attribution/license metadata. Không vượt DRM, anti-bot hoặc hạn chế nền tảng. Nếu không có đường tải hợp lệ, báo BLOCK.
+Stock footage chung từ Pixabay/Pexels không được coi là video viral gốc. Chỉ tải video nguồn từ URL công khai được hỗ trợ và khi có căn cứ quyền tải/sử dụng phù hợp; lưu metadata nguồn. Không vượt DRM, anti-bot hoặc hạn chế nền tảng. Nếu không có đường tải hợp lệ, báo BLOCK.
 
 
 ## Automatic provider failover
