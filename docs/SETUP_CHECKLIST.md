@@ -20,7 +20,7 @@ Mở repository `BQI-Agent` → Settings → Secrets and variables → Actions �
 
 ## 2. Source evidence
 
-Sao chép `input/source_evidence.example.json` thành `input/source_evidence.json` và điền gói nội dung cho trend tương ứng. Trước khi lưu vào GitHub Secrets, chạy `python scripts/validate_source_evidence.py input/source_evidence.json`; chỉ đưa lên khi hiện `VALID SOURCE EVIDENCE`. Bắt buộc:
+Sao chép `input/source_evidence.example.json` thành `input/source_evidence.json` và điền gói nội dung cho trend tương ứng. Trước khi lưu vào GitHub Secrets, chạy `python scripts/validate_source_evidence.py input/source_evidence.json`; chỉ đưa lên khi hiện `VALID SOURCE EVIDENCE`. Khi tạo secret, dán nguyên nội dung JSON object bắt đầu bằng `{` và kết thúc bằng `}`; không thêm dấu nháy bao ngoài, không dán dấu ``` và không dán đường dẫn file. Bắt buộc:
 - `matched_trend_title` hoặc `matched_trend_url` khớp chính xác mục trend được thu thập.
 - `source_url` HTTPS, `platform`, `working_title_vi`.
 - `content_verified: true` chỉ sau khi đã đối chiếu video gốc và transcript; ghi `verification_method`.
@@ -66,4 +66,4 @@ Không có cách hợp lệ để tự tạo thay chủ sở hữu OAuth token, 
 
 ## Chế độ chạy an toàn
 - Nếu `BQI_SOURCE_EVIDENCE_JSON` thiếu hoặc không phải JSON object hợp lệ, workflow chỉ chạy nghiên cứu và báo cáo; không cài mô hình sản xuất không cần thiết, không dựng hoặc đăng.
-- Push commit lên `main` không tự đăng công khai. Lịch hằng ngày được phép đăng khi tất cả cổng kiểm tra đạt; chạy thủ công mặc định không đăng, chỉ đăng khi bật input `publish`.
+- Push commit lên `main` chỉ chạy unit-test CI, không kích hoạt sản xuất video. Workflow sản xuất chỉ chạy theo lịch hằng ngày hoặc khi chạy thủ công; chạy thủ công mặc định không đăng, chỉ đăng khi bật input `publish`. Lịch hằng ngày chỉ đăng khi tất cả cổng kiểm tra đạt.
