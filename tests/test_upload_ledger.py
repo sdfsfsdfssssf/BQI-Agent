@@ -30,6 +30,37 @@ class UploadLedgerTests(unittest.TestCase):
             self.assertEqual(find_entry(restored, "douyin:123", "long")["video_id"], "vid1")
             self.assertEqual(find_entry(restored, "douyin:123", "short")["status"], "uploading")
 
+    def test_uploaded_entry_requires_video_id(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "ledger.json"
+            path.write_text(json.dumps({"version": 1, "entries": [{
+                "source_key": "douyin:123", "format": "long", "status": "uploaded"
+            }]}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_ledger(path)
+
+    def test_duplicate_source_format_is_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "ledger.json"
+            entry = {"source_key": "douyin:123", "format": "long", "status": "uploading"}
+            path.write_text(json.dumps({"version": 1, "entries": [entry, entry]}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_ledger(path)
+
+    def test_save_rejects_invalid_state_without_corrupting_previous_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "ledger.json"
+            valid = load_ledger(path)
+            record_entry(valid, "douyin:123", "long", "uploaded", "vid123")
+            save_ledger(valid, path)
+            before = path.read_text(encoding="utf-8")
+            invalid = {"version": 1, "entries": [{
+                "source_key": "douyin:456", "format": "short", "status": "uploaded"
+            }]}
+            with self.assertRaises(ValueError):
+                save_ledger(invalid, path)
+            self.assertEqual(path.read_text(encoding="utf-8"), before)
+
     def test_invalid_ledger_schema_is_rejected(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "ledger.json"
