@@ -138,7 +138,7 @@ def main() -> int:
     output_path = os.environ.get("GITHUB_OUTPUT")
     if output_path:
         with open(output_path, "a", encoding="utf-8") as output:
-            output.write(f"ready={'true' if ready else 'false'}\\n")
+            output.write(f"ready={'true' if ready else 'false'}\n")
     print("Production inputs:", "ready" if ready else "not ready; research-only mode")
     for reason in reasons:
         print(" -", reason)
