@@ -16,7 +16,7 @@ Mở repository `BQI-Agent` → Settings → Secrets and variables → Actions �
 | `YOUTUBE_CLIENT_SECRET` | OAuth YouTube |
 | `YOUTUBE_REFRESH_TOKEN` | OAuth YouTube |
 
-`BQI_EDITORIAL_APPROVAL_JSON` là gói duyệt biên tập bắt buộc cho cả video dài và Short. Gói duyệt phải gắn với hash chính xác của kịch bản, có người duyệt, thời điểm duyệt ISO-8601 và xác nhận cả hai định dạng. Pipeline không tự duyệt bằng biến môi trường. Bản dịch máy chưa được người rà soát sẽ bị chặn.
+`BQI_EDITORIAL_APPROVAL_JSON` là gói duyệt biên tập bắt buộc cho cả video dài và Short. Gói duyệt phải gắn với SHA-256 chính xác của bộ kịch bản được tạo, đúng `matched_trend_title`, có người duyệt, thời điểm duyệt ISO-8601 và xác nhận cả hai định dạng. Pipeline kiểm tra hash lại sau khi tạo kịch bản; preflight cũng chặn nếu tiêu đề trend trong gói duyệt khác source evidence. Vì kịch bản thay đổi theo từng ngày, một giá trị Secret cố định không thể tự phê duyệt kịch bản mới. Không dùng lại hash hoặc danh tính người duyệt cũ. Muốn sản xuất từng ngày cần một quy trình phê duyệt theo từng run sau khi kịch bản được tạo; hiện workflow chưa tự động hóa vòng đời hai giai đoạn này. Pipeline không tự duyệt bằng biến môi trường. Bản dịch máy chưa được người rà soát sẽ bị chặn.
 
 ## 2. Source evidence
 
