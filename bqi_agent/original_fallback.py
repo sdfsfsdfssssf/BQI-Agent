@@ -22,11 +22,11 @@ def build_original_trend_scripts(item: dict[str, Any]) -> dict[str, Any]:
 
     long_lines = [
         ("Mở đầu", ("Hôm nay BQI chia sẻ cách kiểm tra một xu hướng video trước khi tin hoặc chia sẻ. Nội dung là hướng dẫn biên tập gốc, không dựa trên một sự kiện đang diễn ra." if evergreen else f"Hôm nay, hệ thống BQI ghi nhận một tiêu đề đáng chú ý trong luồng thông tin: {title}. Đây là bản tin phân tích độc lập dựa trên dữ liệu tiêu đề và đường dẫn công khai, không phải bản dịch video gốc.")),
-        ("Điều đã biết", f"Nguồn được ghi nhận là {source}. Dữ liệu hiện có chỉ xác nhận tiêu đề và liên kết đã được thu thập; chúng ta chưa xác minh toàn bộ nội dung bài viết hay video liên quan."),
+        ("Điều đã biết", ("Đây là hướng dẫn do BQI tự biên soạn, không phải tường thuật một sự kiện hoặc xu hướng đang diễn ra." if evergreen else f"Nguồn được ghi nhận là {source}. Dữ liệu hiện có chỉ xác nhận tiêu đề và liên kết đã được thu thập; chúng ta chưa xác minh toàn bộ nội dung bài viết hay video liên quan.")),
         ("Đọc tiêu đề thận trọng", "Một tiêu đề có thể gợi sự tò mò, nhưng không đủ để kết luận toàn bộ sự việc. Vì vậy, video này tách bạch điều hệ thống quan sát được với những điều chưa có bằng chứng."),
         ("Điều cần kiểm tra", "Khi đọc thêm nguồn, cần đối chiếu thời điểm đăng, bối cảnh, nhân vật được nhắc tới và các chi tiết quan trọng với ít nhất một nguồn độc lập."),
         ("Góc nhìn", "Điểm đáng chú ý hôm nay không phải là suy đoán phần còn thiếu, mà là cách một chủ đề được đặt tiêu đề và thu hút sự chú ý. Hãy giữ tư duy phản biện trước khi chia sẻ."),
-        ("Kết", f"Bạn có thể mở nguồn tham khảo trong phần mô tả để tự kiểm tra: {url}. BQI sẽ tiếp tục cập nhật khi có dữ liệu đáng tin cậy hơn. Đây là bản tổng hợp metadata, không phải xác minh nội dung nguồn."),
+        ("Kết", ("Hãy áp dụng các bước kiểm tra này trước khi chia sẻ nội dung trên mạng xã hội. Theo dõi BQI để xem các hướng dẫn và phân tích tiếp theo." if evergreen else f"Bạn có thể mở nguồn tham khảo trong phần mô tả để tự kiểm tra: {url}. BQI sẽ tiếp tục cập nhật khi có dữ liệu đáng tin cậy hơn. Đây là bản tổng hợp metadata, không phải xác minh nội dung nguồn.")),
     ]
     long_sections = []
     for index, (name, narration) in enumerate(long_lines):
@@ -41,10 +41,10 @@ def build_original_trend_scripts(item: dict[str, Any]) -> dict[str, Any]:
 
     short_lines = [
         ("Hook", ("Trước khi chia sẻ một video đang viral, bạn đã kiểm tra nguồn chưa?" if evergreen else f"Một tiêu đề mới vừa được BQI ghi nhận: {title}.")),
-        ("Dữ liệu", f"Nguồn hiển thị: {source}. Hiện chúng ta mới xác nhận metadata, chưa xác minh toàn bộ nội dung."),
+        ("Dữ liệu", ("Đây là hướng dẫn gốc của BQI, không phải tin tức về một sự kiện cụ thể." if evergreen else f"Nguồn hiển thị: {source}. Hiện chúng ta mới xác nhận metadata, chưa xác minh toàn bộ nội dung.")),
         ("Góc nhìn", "Đừng biến tiêu đề thành kết luận. Hãy kiểm tra bối cảnh và đối chiếu nguồn độc lập."),
         ("Lưu ý", "Video này là phân tích độc lập từ metadata công khai, không phải bản dịch hay trích lại video gốc."),
-        ("CTA", "Mở liên kết nguồn trong mô tả và theo dõi BQI để cập nhật khi có thông tin đã kiểm chứng."),
+        ("CTA", ("Kiểm tra nguồn trước khi chia sẻ. Theo dõi BQI để xem nội dung tiếp theo." if evergreen else "Mở liên kết nguồn trong mô tả và theo dõi BQI để cập nhật khi có thông tin đã kiểm chứng.")),
     ]
     short_beats = []
     for index, (name, dialogue) in enumerate(short_lines):
