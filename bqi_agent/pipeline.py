@@ -36,13 +36,36 @@ def _verified_source_evidence(item: dict[str, Any]) -> bool:
     )
 
 
+def _load_external_source_evidence() -> dict[str, Any] | None:
+    source_path = Path(os.environ.get("BQI_SOURCE_EVIDENCE_PATH", ROOT / "input/source_evidence.json"))
+    if not source_path.is_file():
+        return None
+    try:
+        evidence = json.loads(source_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Không đọc được source evidence package: {source_path}: {exc}") from exc
+    if not isinstance(evidence, dict):
+        raise ValueError("Source evidence package phải là một JSON object.")
+    return evidence
+
+
 def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     raw = collect(config)
+    external_evidence = _load_external_source_evidence()
     ranked = rank_items(raw, config)
     accepted = [item for item in ranked if item["accepted"]]
     top = accepted[:8]
     ideas = []
-    for index, item in enumerate(top, start=1):
+    for index, original_item in enumerate(top, start=1):
+        item = dict(original_item)
+        if external_evidence:
+            expected_title = str(external_evidence.get("matched_trend_title", "")).strip().casefold()
+            discovered_title = str(item.get("title", "")).strip().casefold()
+            if expected_title and expected_title == discovered_title:
+                item["source_evidence"] = {
+                    key: value for key, value in external_evidence.items()
+                    if key != "matched_trend_title"
+                }
         evidence_ready = _verified_source_evidence(item)
         scripts = {}
         adaptation_error = None
