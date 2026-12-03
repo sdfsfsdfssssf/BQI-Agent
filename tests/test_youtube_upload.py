@@ -81,7 +81,7 @@ class YouTubeUploadGateTests(unittest.TestCase):
             data = json.loads(manifest.read_text(encoding="utf-8"))
             data["voice_render"]["mode"] = "single_default_voice"
             manifest.write_text(json.dumps(data), encoding="utf-8")
-            with self.assertRaisesRegex(RuntimeError, "giọng riêng"):
+            with self.assertRaisesRegex(RuntimeError, "voice preset riêng"):
                 upload_approved_plan_item(plan, 1, "short", video, environ={})
 
     def test_upload_does_not_require_copyright_confirmation_or_rights_preflight(self):
