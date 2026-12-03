@@ -31,8 +31,9 @@ Hiện tại RSS chỉ phát hiện tiêu đề/chủ đề; nó không lấy tr
 4. Chỉ dùng `rights_status` là `owned`, `licensed` hoặc `public_domain` khi có căn cứ thực tế.
 5. Điền tối thiểu 6 cặp `source_text` / `vietnamese_translation` và mô tả hình ảnh tương ứng.
 6. Chỉ đặt `content_verified: true` sau khi đã kiểm tra nguồn và transcript.
+7. Để chạy trên GitHub Actions mà không commit transcript, thêm toàn bộ nội dung JSON vào Repository Secret tên `BQI_SOURCE_EVIDENCE_JSON`. Workflow đã truyền secret này vào pipeline mà không in giá trị ra log. Có thể dùng `input/source_evidence.json` khi chạy local; file này đã nằm trong `.gitignore`.
 
-File `input/source_evidence.json` đã được thêm vào `.gitignore`; không commit transcript hoặc tài liệu có bản quyền lên repository. Để chạy source inbox trên GitHub-hosted Actions cần một cơ chế đưa tệp riêng vào runner (ví dụ private object storage hoặc secret được mã hóa); hiện chưa cấu hình dịch vụ đó.
+Lưu ý: GitHub secret có giới hạn kích thước. Nếu gói nội dung vượt giới hạn, cần dùng kho lưu trữ riêng tư có quyền truy cập giới hạn. Chỉ đưa vào secret nội dung mà chủ kênh có quyền xử lý.
 
 ## 4. Duyệt biên tập và quyền footage
 
