@@ -107,6 +107,13 @@ def synthesize_natural_text(
 
 def _speaker_voice_map(raw: str | None) -> dict[str, str]:
     if not raw:
+        map_path = Path(os.environ.get("BQI_TTS_SPEAKER_MAP_PATH", "input/speaker_voice_map.json"))
+        if map_path.is_file():
+            try:
+                raw = map_path.read_text(encoding="utf-8")
+            except OSError as exc:
+                raise ValueError(f"Không đọc được speaker voice map {map_path}: {exc}") from exc
+    if not raw:
         return {}
     try:
         data = json.loads(raw)
