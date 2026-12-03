@@ -30,6 +30,23 @@ class SourceDownloaderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             _validate_evidence(self.evidence(source_url="http://www.bilibili.com/video/BV1xx411c7mD"))
 
+
+    def test_failed_extractor_does_not_reuse_stale_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stale = Path(tmp, "source.mp4")
+            stale.write_bytes(b"yesterday")
+            class BrokenYDL:
+                def __init__(self, options): pass
+                def __enter__(self): return self
+                def __exit__(self, *args): return False
+                def extract_info(self, url, download=True):
+                    raise RuntimeError("extractor unavailable")
+            fake_module = types.SimpleNamespace(YoutubeDL=BrokenYDL)
+            with patch.dict(sys.modules, {"yt_dlp": fake_module}):
+                with self.assertRaisesRegex(RuntimeError, "extractor unavailable"):
+                    download_source_video(self.evidence(), tmp)
+            self.assertFalse(stale.exists())
+
     def test_downloads_and_writes_metadata_using_extractor(self):
         with tempfile.TemporaryDirectory() as tmp:
             class FakeYDL:
