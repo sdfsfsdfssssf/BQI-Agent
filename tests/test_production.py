@@ -25,7 +25,7 @@ class ProductionTests(unittest.TestCase):
         }])["passed"])
 
     def test_manifest_does_not_claim_render(self):
-        plan={"ideas":[{"rank":1,"trend_title":"Test","scripts":{
+        plan={"ideas":[{"rank":1,"trend_title":"Test","source_content_verified":True,"scripts":{
             "long_video":{"working_title":"Long","status":"draft","sections":[{"time":"00:00–00:25","narration":"Test"}]},
             "short_video":{"working_title":"Short","status":"draft","beats":[{"time":"00:00–00:03","dialogue":"Test"}]}}}]}
         with tempfile.TemporaryDirectory() as tmp:
