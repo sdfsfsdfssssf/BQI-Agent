@@ -36,9 +36,11 @@ Hiện tại RSS/Bilibili chỉ phát hiện ứng viên; chúng không tự l�
 2. Điền đúng tiêu đề RSS hoặc Bilibili cần khớp vào `matched_trend_title`.
 3. Điền URL video gốc, nền tảng, cách xác minh, tóm tắt nguồn tối thiểu 120 ký tự.
 4. Chỉ dùng `rights_status` là `owned`, `licensed` hoặc `public_domain` khi có căn cứ thực tế.
-5. Điền tối thiểu 6 cặp `source_text` / `vietnamese_translation` và mô tả hình ảnh tương ứng.
-6. Chỉ đặt `content_verified: true` sau khi đã kiểm tra nguồn và transcript.
-7. Để chạy trên GitHub Actions mà không commit transcript, thêm toàn bộ nội dung JSON vào Repository Secret `BQI_SOURCE_EVIDENCE_JSON`. Workflow đã truyền secret này vào pipeline mà không in giá trị ra log. Có thể dùng `input/source_evidence.json` khi chạy local; file này đã nằm trong `.gitignore`.
+5. Điền tối thiểu 6 đoạn `source_text` tiếng Trung và `visual_description` khớp chính xác cảnh. Có thể bỏ `vietnamese_translation`; workflow sẽ dùng Argos Translate chạy cục bộ (mô hình zh→vi) để tạo bản dịch máy nháp.
+6. Nếu đã có bản dịch do người dịch cung cấp, điền `vietnamese_translation`; agent giữ nguyên và chỉ dịch các đoạn còn thiếu.
+7. Chỉ đặt `content_verified: true` sau khi người có trách nhiệm đã kiểm tra video gốc/transcript. Dịch máy không xác minh nguồn, không xác minh bản quyền và không tự duyệt nội dung.
+8. Để chạy trên GitHub Actions mà không commit transcript, thêm toàn bộ nội dung JSON vào Repository Secret `BQI_SOURCE_EVIDENCE_JSON`. Workflow đọc secret mà không in giá trị ra log. Có thể dùng `input/source_evidence.json` khi chạy local; file này đã nằm trong `.gitignore`.
+9. Mỗi bản dịch máy vẫn phải được đối chiếu thủ công về ý nghĩa, sắc thái, tên riêng, xưng hô và người nói trước khi tạo gói duyệt biên tập.
 
 Lưu ý: GitHub secret có giới hạn kích thước. Nếu gói nội dung vượt giới hạn, cần dùng kho lưu trữ riêng tư có quyền truy cập giới hạn. Chỉ đưa vào secret nội dung mà chủ kênh có quyền xử lý.
 
@@ -66,6 +68,7 @@ Các phần có thể tự chuẩn bị trong repository đã được thêm. Kh
 
 ## 7. Cài phụ thuộc production
 
-- Research/CI cơ bản chỉ cài `requirements.txt`, không tải mô hình/phụ thuộc TTS nặng.
+- Research/CI cơ bản chỉ cài `requirements.txt`.
+- Khi có `BQI_SOURCE_EVIDENCE_JSON`, workflow cài `requirements-translation.txt` và tải mô hình Argos zh→vi; thư mục mô hình được cache giữa các lượt chạy.
 - Khi cả `BQI_SOURCE_EVIDENCE_JSON` và `BQI_EDITORIAL_APPROVAL_JSON` đã có, workflow mới cài thêm `requirements-production.txt` (VieNeu-TTS).
-- Khi chạy production local, cài thêm bằng `python -m pip install -r requirements-production.txt`.
+- Khi chạy local, cài `python -m pip install -r requirements-translation.txt`, sau đó chạy `python scripts/install_translation_model.py`; TTS production cài riêng bằng `python -m pip install -r requirements-production.txt`.

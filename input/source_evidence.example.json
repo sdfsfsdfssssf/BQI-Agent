@@ -10,37 +10,31 @@
   "segments": [
     {
       "source_text": "Chinese source transcript segment 1",
-      "vietnamese_translation": "Bản dịch tiếng Việt tương ứng đoạn 1",
       "visual_description": "Mô tả chính xác hình ảnh ở đoạn 1",
       "speaker": "Tên hoặc mô tả người nói"
     },
     {
       "source_text": "Chinese source transcript segment 2",
-      "vietnamese_translation": "Bản dịch tiếng Việt tương ứng đoạn 2",
       "visual_description": "Mô tả chính xác hình ảnh ở đoạn 2",
       "speaker": "Tên hoặc mô tả người nói"
     },
     {
       "source_text": "Chinese source transcript segment 3",
-      "vietnamese_translation": "Bản dịch tiếng Việt tương ứng đoạn 3",
       "visual_description": "Mô tả chính xác hình ảnh ở đoạn 3",
       "speaker": "Tên hoặc mô tả người nói"
     },
     {
       "source_text": "Chinese source transcript segment 4",
-      "vietnamese_translation": "Bản dịch tiếng Việt tương ứng đoạn 4",
       "visual_description": "Mô tả chính xác hình ảnh ở đoạn 4",
       "speaker": "Tên hoặc mô tả người nói"
     },
     {
       "source_text": "Chinese source transcript segment 5",
-      "vietnamese_translation": "Bản dịch tiếng Việt tương ứng đoạn 5",
       "visual_description": "Mô tả chính xác hình ảnh ở đoạn 5",
       "speaker": "Tên hoặc mô tả người nói"
     },
     {
       "source_text": "Chinese source transcript segment 6",
-      "vietnamese_translation": "Bản dịch tiếng Việt tương ứng đoạn 6",
       "visual_description": "Mô tả chính xác hình ảnh ở đoạn 6",
       "speaker": "Tên hoặc mô tả người nói"
     }
