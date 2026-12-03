@@ -52,14 +52,6 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         qc_path = video_path.with_suffix(".qc.json")
         manifest = _load(manifest_path) if manifest_path.is_file() else {}
         qc = _load(qc_path) if qc_path.is_file() else {}
-        visuals_folder = production / f"idea-{rank:02d}-{fmt}"
-        visuals_path = visuals_folder / "stock-footage-manifest.json"
-        if not visuals_path.is_file():
-            visuals_path = visuals_folder / "visuals-manifest.json"
-        visuals = _load(visuals_path) if visuals_path.is_file() else {}
-        scenes = script.get("sections") if fmt == "long" else script.get("beats")
-        stock_files = visuals.get("files") or []
-        stock_assets = visuals.get("assets") or []
         source_media = manifest.get("source_video_metadata") or {}
         original_source_present = (
             source_media.get("status") == "downloaded"
