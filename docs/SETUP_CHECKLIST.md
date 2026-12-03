@@ -1,6 +1,6 @@
 # BQI-Agent – cấu hình để tự động tạo video dài, Short và đăng YouTube
 
-Workflow đã được nối thành một luồng có dự phòng nghiên cứu (Google News → Bing News → GDELT) và footage (Pixabay → Pexels): nghiên cứu → đối chiếu source evidence → tạo kịch bản long/short → tạo giọng VieNeu theo nhân vật → tìm footage Pixabay theo từng cảnh → dựng MP4 ngang/dọc → nhúng phụ đề → technical QC → release audit → upload YouTube.
+Workflow đã được nối thành một luồng có dự phòng nghiên cứu (Google News → Bing News → GDELT) và footage (Pixabay → Pexels): nghiên cứu → lấy video nguồn bằng phương thức chính thức/được phép → tải video nguồn → xác minh transcript và từng cảnh → viết/dịch lời thuyết minh → lồng tiếng → dựng từ video nguồn → phụ đề → technical QC → release audit → upload YouTube. Hiện adapter tải video nguồn gốc chưa được hoàn thiện; pipeline sẽ BLOCK và không dựng video thay thế.
 
 Các thông tin xác thực thuộc chủ tài khoản không thể tự sinh hoặc tự cấp quyền thay chủ sở hữu. Không gửi khóa trong ChatGPT, issue, commit hoặc log.
 
@@ -11,8 +11,6 @@ Mở repository `BQI-Agent` → Settings → Secrets and variables → Actions �
 | Secret | Dùng để |
 |---|---|
 | `BQI_SOURCE_EVIDENCE_JSON` | Gói transcript tiếng Trung, bản dịch tiếng Việt do người cung cấp, mô tả hình ảnh từng cảnh, URL và phương pháp xác minh nội dung |
-| `PIXABAY_API_KEY` | Nhà cung cấp footage chính; tùy chọn nhưng khuyến nghị |
-| `PEXELS_API_KEY` | Nhà cung cấp footage dự phòng nếu Pixabay lỗi/không có kết quả; tùy chọn |
 | `BQI_TTS_SPEAKER_MAP_JSON` | Ánh xạ mỗi nhãn nhân vật sang preset VieNeu riêng |
 | `YOUTUBE_CLIENT_ID` | OAuth YouTube |
 | `YOUTUBE_CLIENT_SECRET` | OAuth YouTube |
@@ -50,15 +48,15 @@ Tên voice phải trùng preset ID thực tế của VieNeu. Release gate chặn
 
 Workflow đã được cấu hình đăng public sau khi release audit đạt và ba OAuth secrets hợp lệ, theo yêu cầu tự động đăng của chủ kênh. YouTube vẫn có thể từ chối upload do quota, quyền OAuth, giới hạn API hoặc chính sách kênh.
 
-## 5. Footage và xác nhận bản quyền
+## 5. Video nguồn gốc
 
-Footage Pixabay là stock video, **không phải video gốc trên Douyin/Bilibili**. Mỗi cảnh phải có clip stock phù hợp; cảnh không tìm được footage sẽ bị chặn, không thay bằng ảnh minh họa chung chung. Cổng xác nhận bản quyền thủ công riêng đã tắt theo cấu hình chủ kênh; metadata giấy phép được lưu để truy vết nhưng pipeline không xác nhận quyền sở hữu, quyền hình ảnh, nhãn hiệu hoặc sự cho phép cho mọi mục đích.
+Mục tiêu của BQI là tải video nguồn thực tế từ nền tảng/nhà cung cấp có phương thức truy cập hợp lệ, sau đó cắt dựng chính video đó và lồng tiếng Việt. RSS headline, metadata, Pixabay/Pexels stock clip và thẻ minh họa không được coi là video nguồn. Không vượt DRM, anti-bot, paywall hoặc hạn chế nền tảng. Hiện pipeline chưa có adapter tải video gốc hoàn chỉnh; vì vậy nó phải dừng trước bước tạo voice/MP4 thay vì tự dựng nội dung khác.
 
 ## 6. Lịch và kiểm tra
 
 - Workflow chạy hằng ngày lúc 01:00 UTC (08:00 Việt Nam, 10:00 Nhật Bản) và có thể chạy thủ công trong Actions.
 - Mục tiêu: 1 video dài ngang + 1 Short dọc mỗi ngày.
-- Nếu thiếu source evidence, bản dịch do người cung cấp, footage đủ cảnh, speaker map, MP4/QC hoặc OAuth, hệ thống sẽ báo BLOCKED và không đăng.
+- Nếu thiếu video nguồn đã tải hợp lệ, source evidence khớp video, bản dịch được rà soát, footage, speaker map, MP4/QC hoặc OAuth, hệ thống sẽ báo BLOCKED và không đăng.
 - Xem MP4 và báo cáo tại Actions → run mới nhất → Artifacts.
 - Upload có lưu trạng thái trước khi gọi API; nếu kết quả không rõ, hệ thống yêu cầu đối chiếu YouTube Studio thay vì tự upload lại và gây trùng.
 
