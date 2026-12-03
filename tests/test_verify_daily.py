@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts.verify_daily import verify_plan, _is_expected_block, _set_github_output
+from scripts.verify_daily import verify_plan, main, _is_expected_block, _set_github_output
 
 
 class VerifyDailyTests(unittest.TestCase):
@@ -84,6 +84,21 @@ class VerifyDailyTests(unittest.TestCase):
             with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
                 _set_github_output(False)
             self.assertEqual(output.read_text(encoding="utf-8"), "ready=false\n")
+
+
+    def test_main_returns_nonzero_when_no_plan_exists(self):
+        with patch("scripts.verify_daily.Path.glob", return_value=[]):
+            self.assertEqual(main(), 1)
+
+    def test_main_returns_nonzero_for_expected_production_block(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan = Path(tmp) / "plan-blocked.json"
+            plan.write_text(json.dumps({"ideas": [{
+                "rank": 1,
+                "scripts": {},
+            }]}), encoding="utf-8")
+            with patch("scripts.verify_daily.Path.glob", return_value=[plan]):
+                self.assertEqual(main(), 1)
 
 
 if __name__ == "__main__":
