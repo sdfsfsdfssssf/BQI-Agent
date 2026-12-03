@@ -23,6 +23,10 @@ def validate_source_evidence(value: Any) -> list[str]:
         errors.append("content_verified phải là true sau khi đối chiếu nội dung nguồn.")
     if not str(value.get("verification_method", "")).strip():
         errors.append("Thiếu verification_method.")
+    if value.get("download_authorized") is not True:
+        errors.append("download_authorized phải là true cho video nguồn được phép tải và biên tập.")
+    if len(str(value.get("download_authorization_basis", "")).strip()) < 8:
+        errors.append("Cần download_authorization_basis (ví dụ: video do BQI sở hữu, giấy phép phù hợp hoặc văn bản cho phép từ chủ sở hữu).")
     segments = value.get("segments")
     if not isinstance(segments, list) or len(segments) < 6:
         errors.append("Cần tối thiểu 6 segments.")
