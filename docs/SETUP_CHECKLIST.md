@@ -1,6 +1,6 @@
 # BQI-Agent – cấu hình để tự động tạo video dài, Short và đăng YouTube
 
-Workflow đã được nối thành một luồng có dự phòng nghiên cứu (Google News → Bing News → GDELT) và footage (Pixabay → Pexels): nghiên cứu → lấy video nguồn bằng phương thức chính thức/được phép → tải video nguồn → xác minh transcript và từng cảnh → viết/dịch lời thuyết minh → lồng tiếng → dựng từ video nguồn → phụ đề → technical QC → release audit → upload YouTube. Module tải nguồn dùng yt-dlp đã được nối vào pipeline. Chỉ tải URL công khai và khi gói evidence có `download_authorized: true` cùng `download_authorization_basis`; không dùng cookie/proxy hoặc vượt chặn nền tảng. Sau khi tải, pipeline tạo lời đọc, phụ đề và dựng từ video nguồn.
+Workflow đã được nối thành một luồng có dự phòng nghiên cứu (Google News → Bing News → GDELT) và nguồn video gốc: nghiên cứu → lấy video nguồn bằng phương thức chính thức/được phép → tải video nguồn → xác minh transcript và từng cảnh → viết/dịch lời thuyết minh → lồng tiếng → dựng từ video nguồn → phụ đề → technical QC → release audit → upload YouTube. Module tải nguồn dùng yt-dlp đã được nối vào pipeline. Chỉ tải URL công khai và khi gói evidence có `download_authorized: true` cùng `download_authorization_basis`; không dùng cookie/proxy hoặc vượt chặn nền tảng. Sau khi tải, pipeline tạo lời đọc, phụ đề và dựng từ video nguồn.
 
 Các thông tin xác thực thuộc chủ tài khoản không thể tự sinh hoặc tự cấp quyền thay chủ sở hữu. Không gửi khóa trong ChatGPT, issue, commit hoặc log.
 
