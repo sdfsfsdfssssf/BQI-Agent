@@ -7,7 +7,10 @@ from typing import Any
 
 
 def scripts_sha256(scripts: dict[str, Any]) -> str:
-    payload = {}
+    payload = {
+        "source_evidence": scripts.get("source_evidence"),
+        "source_metadata": scripts.get("source_metadata"),
+    }
     for key in ("long_video", "short_video"):
         video = dict(scripts.get(key) or {})
         video.pop("approval", None)
