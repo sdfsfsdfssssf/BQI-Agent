@@ -341,6 +341,7 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
             # Either supported provider can start automatic footage retrieval; Pexels is the backup when Pixabay is unavailable.
             stock_ready = bool(os.environ.get("PIXABAY_API_KEY") or os.environ.get("PEXELS_API_KEY"))
             for video_format in ("long", "short"):
+                stock_complete = False
                 if stock_ready:
                     key = "long_video" if video_format == "long" else "short_video"
                     script = top_idea["scripts"][key]
@@ -351,16 +352,17 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
                         (stock_folder / "visuals-manifest.json").write_text(
                             json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
                         )
+                        stock_complete = len(scenes) > 0 and manifest.get("downloaded_count") == len(scenes)
                         print(f"Stock footage {video_format}: {manifest['downloaded_count']}/{len(scenes)} clips")
                     except (RuntimeError, ValueError, OSError) as exc:
                         print(f"Stock footage {video_format} chưa sẵn sàng: {exc}")
-                else:
+                if not stock_complete:
                     create_visual_package(json_path, 1, video_format, output_dir)
-                    print("Không có PIXABAY_API_KEY; chỉ tạo minh họa gốc, không phải footage nguồn.")
+                    print(f"Footage chưa đủ cảnh cho {video_format}; dùng đồ họa gốc có nhãn minh họa, không giả làm video nguồn.")
             if shutil.which("ffmpeg"):
                 for video_format in ("long", "short"):
                     try:
-                        if stock_ready:
+                        if stock_complete:
                             voice = output_dir / "production" / f"idea-01-{video_format}-voice.wav"
                             rendered = render_stock_preview(json_path, 1, video_format, voice)
                         else:
