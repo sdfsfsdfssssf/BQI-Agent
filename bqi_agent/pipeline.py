@@ -228,6 +228,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
                 trend_title=item["title"],
                 source_url=item["url"],
                 subtitle_check=item.get("public_subtitle_check") or {},
+                platform=str(item.get("platform") or ("Bilibili" if "bilibili.com" in str(item.get("url", "")) else "Public video platform")),
             ),
             "production_mode": production_mode if scripts else "research_only",
             "source_evidence_supplied": evidence_ready,
