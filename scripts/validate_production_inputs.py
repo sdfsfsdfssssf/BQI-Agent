@@ -71,8 +71,15 @@ def validate_production_inputs(
             raise ValueError("script_sha256 must be a 64-character SHA-256 hex digest")
         if not {"long", "short"}.issubset(set(approval.get("approved_formats") or [])):
             raise ValueError("both long and short must be approved")
-        if not str(approval.get("matched_trend_title", "")).strip():
+        approval_title = str(approval.get("matched_trend_title", "")).strip()
+        if not approval_title:
             raise ValueError("matched_trend_title is missing")
+        evidence_title = str(evidence.get("matched_trend_title", "")).strip()
+        if evidence_title and approval_title.casefold() != evidence_title.casefold():
+            raise ValueError("editorial approval trend does not match the supplied source evidence")
+        approved_formats = approval.get("approved_formats")
+        if not isinstance(approved_formats, list) or not {"long", "short"}.issubset(set(approved_formats)):
+            raise ValueError("both long and short must be explicitly approved")
         try:
             timestamp = datetime.fromisoformat(str(approval.get("approved_at", "")).replace("Z", "+00:00"))
         except ValueError as exc:
