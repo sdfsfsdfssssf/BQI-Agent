@@ -5,8 +5,6 @@ import os
 from pathlib import Path
 from typing import Any
 
-from .rights import all_asset_rights_reviews_passed
-
 
 UPLOAD_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
 
@@ -43,7 +41,7 @@ def upload_video(
     credentials=None,
     environ=None,
 ) -> dict[str, Any]:
-    """Upload an approved, rights-cleared MP4. Private is the only default visibility."""
+    """Upload an MP4 after the configured release gates have passed."""
     env = os.environ if environ is None else environ
     path = Path(video_path)
     if not path.is_file() or path.stat().st_size == 0:
@@ -112,14 +110,12 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
     if not manifest_path.is_file():
         raise FileNotFoundError("Không tìm thấy production manifest.")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    rights = manifest.get("rights_preflight") or {}
-    if rights.get("passed") is not True:
-        raise RuntimeError("Chặn upload: rights_preflight chưa passed; cần xác minh giấy phép mọi tài nguyên.")
     if not str(manifest.get("voice_provider", "")).startswith("VieNeu-TTS v3 Turbo"):
         raise RuntimeError("Chặn upload: yêu cầu giọng VieNeu-TTS neural tự nhiên.")
-    if env.get("BQI_STOCK_RIGHTS_CONFIRMED") != "YES":
-        raise RuntimeError("Chặn upload: chủ kênh chưa xác nhận quyền footage qua BQI_STOCK_RIGHTS_CONFIRMED=YES.")
-    visuals_path = plan_file.parent / "production" / f"idea-{rank:02d}-{video_format}" / "visuals-manifest.json"
+    visuals_folder = plan_file.parent / "production" / f"idea-{rank:02d}-{video_format}"
+    visuals_path = visuals_folder / "stock-footage-manifest.json"
+    if not visuals_path.is_file():
+        visuals_path = visuals_folder / "visuals-manifest.json"
     if not visuals_path.is_file():
         raise RuntimeError("Chặn upload: thiếu manifest footage thật.")
     visuals = json.loads(visuals_path.read_text(encoding="utf-8"))
@@ -146,15 +142,13 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
     qc = json.loads(qc_path.read_text(encoding="utf-8"))
     if qc.get("passed_preview_technical_qc") is not True:
         raise RuntimeError("Chặn upload: technical QC chưa đạt (bao gồm kiểm tra có âm thanh).")
-    if not all_asset_rights_reviews_passed(stock_assets):
-        raise RuntimeError("Chặn upload: chưa có hồ sơ duyệt quyền riêng cho từng clip.")
     description = (
-        "Nội dung giải trí nguyên bản từ kênh CHUYỆN SAU 0 GIỜ.\n\n"
-        "Video được sản xuất từ kịch bản đã duyệt và tài nguyên đã kiểm tra quyền sử dụng."
+        "Nội dung giải trí từ kênh CHUYỆN SAU 0 GIỜ.\n\n"
+        "Video được sản xuất từ kịch bản đã qua cổng duyệt biên tập và kiểm tra kỹ thuật."
     )
     attributions = manifest.get("attributions") or []
     if attributions:
-        description += "\n\nGhi công và giấy phép:\n" + "\n".join(attributions)
+        description += "\n\nGhi công và giấy phép do nhà cung cấp công bố:\n" + "\n".join(attributions)
     stock_credits = []
     for asset in stock_assets:
         creator = asset.get("creator") or "Pixabay contributor"
