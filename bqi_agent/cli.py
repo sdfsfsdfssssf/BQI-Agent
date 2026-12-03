@@ -13,7 +13,7 @@ def main() -> int:
     args = parser.parse_args()
 
     config = load_config()
-    plan, json_path, md_path = run_pipeline(config)
+    plan, json_path, md_path = run_pipeline(config, dry_run=args.dry_run)
     print(f"Research items: {plan['collected_count']}")
     print(f"Accepted ideas: {plan['accepted_count']}")
     print(f"JSON report: {json_path}")
