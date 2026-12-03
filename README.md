@@ -27,6 +27,16 @@ Nền tảng tự động hóa sản xuất nội dung cho kênh **CHUYỆN SAU 
 - VieNeu-TTS v3 Turbo được cài từ package `vieneu`; preset mặc định `Thái Sơn` (nam miền Nam, chất giọng kể chuyện). Có thể đổi bằng biến `BQI_TTS_VOICE`.
 - Xem [hướng dẫn footage và quyền sử dụng](docs/REAL_FOOTAGE.md).
 
+
+### Giọng đọc nhiều nhân vật (VieNeu-TTS v3.3.0)
+
+- Mỗi phân đoạn có trường `speaker` sẽ được tổng hợp bằng preset tương ứng; các phân đoạn được ghép theo đúng thứ tự kịch bản với khoảng nghỉ ngắn.
+- Cấu hình GitHub Actions Secret `BQI_TTS_SPEAKER_MAP_JSON` dưới dạng JSON object, ví dụ:
+  `{"Nhân vật A":"Mai Anh","Nhân vật B":"Hải Đăng","Người dẫn":"Thái Sơn"}`.
+- Tên giọng phải khớp chính xác voice ID do `Vieneu.list_preset_voices()` trả về. Agent kiểm tra cả giọng mặc định lẫn mọi giọng nhân vật trước khi tổng hợp; cấu hình sai sẽ dừng sớm và báo danh sách preset hợp lệ.
+- Nếu không khai báo map cho nhân vật, agent dùng giọng mặc định và ghi rõ các nhân vật chưa được ánh xạ trong manifest. Đây là chế độ một giọng, không được xem là lồng tiếng đa nhân vật hoàn chỉnh.
+- Kiểm thử CI dùng engine giả để xác nhận mapping và không tải model TTS nặng trong bước research-only.
+
 ## Tạo thẻ hình ảnh gốc
 
 Cài dependencies:

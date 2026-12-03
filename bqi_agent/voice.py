@@ -62,6 +62,27 @@ def synthesize_text(
     return output
 
 
+def _validate_vieneu_voices(engine: Any, default_voice: str, mapping: dict[str, str]) -> None:
+    """Fail before rendering when a configured speaker voice is not a real VieNeu preset ID."""
+    try:
+        presets = engine.list_preset_voices()
+    except Exception as exc:
+        raise RuntimeError(f"Không thể lấy danh sách preset giọng VieNeu: {exc}") from exc
+    available = {
+        str(item[1]).strip() if isinstance(item, (tuple, list)) and len(item) == 2 else str(item).strip()
+        for item in presets
+    }
+    if not available:
+        raise RuntimeError("VieNeu không trả về preset voice nào; không thể tạo giọng đọc an toàn.")
+    requested = {"giọng mặc định": default_voice, **{f"nhân vật '{speaker}'": voice for speaker, voice in mapping.items()}}
+    invalid = {label: name for label, name in requested.items() if name not in available}
+    if invalid:
+        details = "; ".join(f"{label}: '{name}'" for label, name in invalid.items())
+        raise ValueError(
+            f"Preset VieNeu không hợp lệ ({details}). Các voice ID hiện có: {', '.join(sorted(available))}"
+        )
+
+
 def synthesize_natural_text(
     text: str,
     output_path: str | Path,
@@ -77,6 +98,7 @@ def synthesize_natural_text(
     output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
     engine = Vieneu()
+    _validate_vieneu_voices(engine, voice, {})
     audio = engine.infer(text.strip(), voice=voice)
     engine.save(audio, str(output))
     if not output.is_file() or output.stat().st_size == 0:
@@ -117,6 +139,7 @@ def synthesize_natural_script(
         raise ValueError("Kịch bản không có phân đoạn lời thoại.")
     mapping = speaker_voices or {}
     engine = Vieneu()
+    _validate_vieneu_voices(engine, default_voice, mapping)
     clips: list[np.ndarray] = []
     sample_rate = int(getattr(engine, "sample_rate", 48000))
     used_voices: dict[str, str] = {}

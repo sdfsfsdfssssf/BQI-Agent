@@ -20,6 +20,8 @@ class VoiceTests(unittest.TestCase):
 
     def test_vieneu_natural_voice_adapter_saves_audio(self):
         class FakeEngine:
+            def list_preset_voices(self):
+                return [("Thái Sơn", "Thái Sơn")]
             def infer(self, text, voice):
                 self.text = text
                 self.voice = voice
@@ -40,6 +42,8 @@ class VoiceTests(unittest.TestCase):
             sample_rate = 48000
             def __init__(self):
                 self.calls = []
+            def list_preset_voices(self):
+                return [("Mai Anh", "Mai Anh"), ("Hải Đăng", "Hải Đăng"), ("Thái Sơn", "Thái Sơn")]
             def infer(self, text, voice):
                 self.calls.append((text, voice))
                 return np.ones(480, dtype=np.float32) * (0.1 if voice == "Mai Anh" else 0.2)
@@ -61,6 +65,25 @@ class VoiceTests(unittest.TestCase):
                 self.assertEqual(engine.calls, [("Xin chào.", "Mai Anh"), ("Tôi đây.", "Hải Đăng")])
                 self.assertEqual(report["mode"], "speaker_mapped")
                 self.assertEqual(report["speaker_voice_map"]["Nhân vật B"], "Hải Đăng")
+
+
+    def test_speaker_aware_render_rejects_unknown_voice_before_inference(self):
+        import numpy as np
+        class FakeEngine:
+            sample_rate = 48000
+            def list_preset_voices(self):
+                return [("Thái Sơn", "Thái Sơn")]
+            def infer(self, text, voice):
+                raise AssertionError("infer must not run for an invalid preset")
+        fake_module = SimpleNamespace(Vieneu=FakeEngine)
+        script = {"sections": [{"speaker": "Nhân vật A", "narration": "Xin chào."}]}
+        with patch.dict(sys.modules, {"vieneu": fake_module}):
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaisesRegex(ValueError, "Mai Anh"):
+                    synthesize_natural_script(
+                        script, Path(tmp) / "dialogue.wav",
+                        default_voice="Thái Sơn", speaker_voices={"Nhân vật A": "Mai Anh"},
+                    )
 
     def test_speaker_voice_map_rejects_invalid_json(self):
         with self.assertRaises(ValueError):
