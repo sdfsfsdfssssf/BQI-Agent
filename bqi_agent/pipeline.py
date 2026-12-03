@@ -180,8 +180,10 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         qc = {
             "passed_structure": structure_ready,
             "approved_for_production": editorially_approved,
-            "approved_for_publishing": editorially_approved,
+            "approved_for_publishing": editorially_approved and production_mode != "original_metadata_commentary",
             "status": (
+                "original_metadata_preview_only_not_publishable"
+                if editorially_approved and production_mode == "original_metadata_commentary" else
                 "automated_quality_gate_passed_waiting_assets_and_technical_qc"
                 if editorially_approved else
                 "draft_needs_human_editorial_review" if structure_ready else
