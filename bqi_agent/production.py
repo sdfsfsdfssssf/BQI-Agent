@@ -79,7 +79,11 @@ def prepare_production_package(plan: dict[str, Any], output_dir: Path) -> list[P
                 "asset_register": [visual_asset],
                 "copyright_confirmation": "disabled_by_owner_configuration",
                 "attributions": [],
-                "render_status": "original_preview_pending_technical_qc",
+                "render_status": (
+                    "original_preview_pending_technical_qc"
+                    if idea.get("production_mode") == "original_metadata_commentary"
+                    else "blocked_pending_editorial_approval_and_licensed_assets"
+                ),
                 "production_mode": idea.get("production_mode", "source_led_verified"),
                 "voice_status": "not_generated", "publishing_status": "disabled",
                 "limitations": [
