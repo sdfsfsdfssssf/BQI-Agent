@@ -64,19 +64,13 @@ jobs:
               print(" -", error)
           PY
 
-      - name: Install FFmpeg for source-evidence production runs
-        if: steps.source_evidence.outputs.valid == 'true'
-        env:
-          BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
+      - name: Install FFmpeg and fallback audio tools
         run: |
-          if [ -z "${BQI_SOURCE_EVIDENCE_JSON:-}" ]; then
-            echo "Research-only: source evidence is not configured; no MP4 production will run."
-            exit 0
-          fi
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ffmpeg
+          sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
+          espeak-ng --version
 
       - name: Install base dependencies
         run: |
@@ -94,18 +88,9 @@ jobs:
           path: ~/.local/share/argos-translate
           key: argos-zh-vi-${{ runner.os }}-v1
 
-      - name: Install translation and TTS dependencies when evidence exists
-        if: steps.source_evidence.outputs.valid == 'true'
-        env:
-          BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
+      - name: Install TTS dependencies for daily original video fallback
         run: |
-          if [ -n "${BQI_SOURCE_EVIDENCE_JSON:-}" ]; then
-            python -m pip install -r requirements-translation.txt
-            python scripts/install_translation_model.py
-            python -m pip install -r requirements-production.txt
-          else
-            echo "No verified source evidence package; skipping production model downloads."
-          fi
+          python -m pip install -r requirements-production.txt
 
       - name: Run full unit test suite
         run: python -m unittest discover -s tests -v
@@ -122,11 +107,7 @@ jobs:
           BQI_TTS_SPEAKER_MAP_JSON: ${{ secrets.BQI_TTS_SPEAKER_MAP_JSON }}
           BQI_SOURCE_EVIDENCE_VALID: ${{ steps.source_evidence.outputs.valid }}
         run: |
-          if [ "${BQI_SOURCE_EVIDENCE_VALID:-false}" != "true" ]; then
-            echo "Source evidence is missing or invalid; run research-only once without production retries."
-            python -m bqi_agent.cli run --dry-run
-            exit 0
-          fi
+          echo "Source evidence valid: ${BQI_SOURCE_EVIDENCE_VALID:-false}. If unavailable, produce an original metadata-only commentary video; never claim source-video translation."
           for attempt in 1 2; do
             python -m bqi_agent.cli run && break
             echo "Production pipeline attempt $attempt failed."
