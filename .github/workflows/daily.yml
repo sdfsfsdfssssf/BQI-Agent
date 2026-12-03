@@ -69,61 +69,7 @@ jobs:
           BQI_EDITORIAL_APPROVAL_JSON: ${{ secrets.BQI_EDITORIAL_APPROVAL_JSON }}
           BQI_TTS_SPEAKER_MAP_JSON: ${{ secrets.BQI_TTS_SPEAKER_MAP_JSON }}
           SOURCE_EVIDENCE_VALID: ${{ steps.source_evidence.outputs.valid }}
-        run: |
-          python - <<'PY'
-          import json, os
-          reasons = []
-          ready = os.environ.get("SOURCE_EVIDENCE_VALID") == "true"
-          try:
-              evidence = json.loads(os.environ.get("BQI_SOURCE_EVIDENCE_JSON", ""))
-              if isinstance(evidence, str):
-                  evidence = json.loads(evidence)
-              if not isinstance(evidence, dict):
-                  raise ValueError("source evidence is not an object")
-          except (json.JSONDecodeError, TypeError, ValueError) as exc:
-              evidence = {}
-              ready = False
-              reasons.append(f"source evidence: {exc}")
-          speakers = {
-              str(segment.get("speaker", "")).strip()
-              for segment in evidence.get("segments", [])
-              if isinstance(segment, dict) and str(segment.get("speaker", "")).strip()
-          }
-          try:
-              mapping = json.loads(os.environ.get("BQI_TTS_SPEAKER_MAP_JSON", ""))
-              if not isinstance(mapping, dict) or not mapping:
-                  raise ValueError("speaker map must be a non-empty JSON object")
-              missing = sorted(speakers - {str(key).strip() for key in mapping})
-              invalid = [key for key, value in mapping.items()
-                         if not str(key).strip() or not isinstance(value, str) or not value.strip()]
-              if missing:
-                  raise ValueError("missing character voice mappings: " + ", ".join(missing))
-              if invalid:
-                  raise ValueError("speaker map contains blank keys or voice names")
-          except (json.JSONDecodeError, TypeError, ValueError) as exc:
-              ready = False
-              reasons.append(f"speaker map: {exc}")
-          try:
-              approval = json.loads(os.environ.get("BQI_EDITORIAL_APPROVAL_JSON", ""))
-              if not isinstance(approval, dict) or approval.get("decision") != "approved":
-                  raise ValueError("explicit editorial approval decision is missing")
-              if not str(approval.get("reviewer", "")).strip():
-                  raise ValueError("reviewer is missing")
-              if not str(approval.get("script_sha256", "")).strip():
-                  raise ValueError("script hash is missing")
-              if not {"long", "short"}.issubset(set(approval.get("approved_formats") or [])):
-                  raise ValueError("both long and short must be approved")
-              if not str(approval.get("approved_at", "")).strip():
-                  raise ValueError("approval timestamp is missing")
-          except (json.JSONDecodeError, TypeError, ValueError) as exc:
-              ready = False
-              reasons.append(f"editorial approval: {exc}")
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("ready=" + ("true" if ready else "false") + "\n")
-          print("Production inputs:", "ready" if ready else "not ready; research-only mode")
-          for reason in reasons:
-              print(" -", reason)
-          PY
+        run: python scripts/validate_production_inputs.py
 
       - name: Install FFmpeg
         if: steps.production_inputs.outputs.ready == 'true'
