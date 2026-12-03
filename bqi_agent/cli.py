@@ -14,6 +14,7 @@ def main() -> int:
 
     config = load_config()
     plan, json_path, md_path = run_pipeline(config, dry_run=args.dry_run)
+    print("Mode:", "DRY RUN (research only)" if args.dry_run else "PRODUCTION")
     print(f"Research items: {plan['collected_count']}")
     print(f"Accepted ideas: {plan['accepted_count']}")
     print(f"JSON report: {json_path}")
