@@ -70,8 +70,7 @@ jobs:
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
 
-      - name: Install base dependencies
-        if: steps.source_evidence.outputs.valid == 'true'
+      - name: Install base research dependencies
         run: |
           for attempt in 1 2 3; do
             python -m pip install --upgrade pip &&
@@ -96,8 +95,7 @@ jobs:
       - name: Run full unit test suite
         run: python -m unittest discover -s tests -v
 
-      - name: Research, download original source video, dub and edit source footage
-        if: steps.source_evidence.outputs.valid == 'true'
+      - name: Research daily trends and prepare review drafts or produce authorized videos
         env:
           BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
           BQI_EDITORIAL_APPROVAL_JSON: ${{ secrets.BQI_EDITORIAL_APPROVAL_JSON }}
@@ -106,7 +104,12 @@ jobs:
           BQI_TTS_SPEAKER_MAP_JSON: ${{ secrets.BQI_TTS_SPEAKER_MAP_JSON }}
           BQI_SOURCE_EVIDENCE_VALID: ${{ steps.source_evidence.outputs.valid }}
         run: |
-          echo "Source evidence valid: ${BQI_SOURCE_EVIDENCE_VALID:-false}. Download only authorized public source URLs; do not substitute stock footage or synthetic cards."
+          if [ "${BQI_SOURCE_EVIDENCE_VALID:-false}" != "true" ]; then
+            echo "No valid source evidence. Run daily research only and export unverified source-review drafts."
+            python -m bqi_agent.cli run --dry-run
+            exit 0
+          fi
+          echo "Source evidence valid. Download only authorized public source URLs; do not substitute stock footage or synthetic cards."
           for attempt in 1 2; do
             python -m bqi_agent.cli run && break
             echo "Production pipeline attempt $attempt failed."
@@ -115,7 +118,6 @@ jobs:
           done
 
       - name: Verify both MP4 deliverables
-        if: steps.source_evidence.outputs.valid == 'true'
         id: deliverables
         run: python scripts/verify_daily.py
 
