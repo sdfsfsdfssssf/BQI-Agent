@@ -127,9 +127,10 @@ def bilibili_search(query: str, limit: int = 15) -> list[dict[str, Any]]:
     return items
 
 
-def collect(config: dict[str, Any]) -> list[dict[str, Any]]:
+def collect_with_diagnostics(config: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     collected: list[dict[str, Any]] = []
     seen: set[str] = set()
+    diagnostics: dict[str, Any] = {"providers": {"google_news_rss": {"queries": 0, "items": 0}, "bilibili": {"queries": 0, "items": 0}}, "errors": [], "empty_queries": []}
     feeds = config.get("rss_feeds")
     if not feeds:
         feeds = [{
@@ -142,13 +143,20 @@ def collect(config: dict[str, Any]) -> list[dict[str, Any]]:
         query = str(feed.get("query", "")).strip()
         if not query:
             continue
-        for item in google_news_rss(
+        diagnostics["providers"]["google_news_rss"]["queries"] += 1
+        feed_items = google_news_rss(
             query,
             int(config.get("max_items_per_feed", 15)),
             hl=str(feed.get("hl", "vi")),
             gl=str(feed.get("gl", "VN")),
             ceid=str(feed.get("ceid", "VN:vi")),
-        ):
+        )
+        valid_feed_items = [item for item in feed_items if not item.get("error")]
+        diagnostics["providers"]["google_news_rss"]["items"] += len(valid_feed_items)
+        for item in feed_items:
+            if item.get("error"):
+                diagnostics["errors"].append({"provider": "google_news_rss", "query": query, "message": item["error"]})
+                continue
             url = item.get("url", "")
             if url and url not in seen:
                 seen.add(url)
@@ -157,9 +165,27 @@ def collect(config: dict[str, Any]) -> list[dict[str, Any]]:
     # Bilibili is an additional platform-level discovery source. Its public search
     # endpoint is best-effort and may rate-limit; RSS research remains available.
     for query in config.get("bilibili_queries", []):
-        for item in bilibili_search(str(query), int(config.get("max_items_per_platform_query", 10))):
+        query = str(query).strip()
+        if not query:
+            continue
+        diagnostics["providers"]["bilibili"]["queries"] += 1
+        platform_items = bilibili_search(query, int(config.get("max_items_per_platform_query", 10)))
+        valid_platform_items = [item for item in platform_items if not item.get("error")]
+        diagnostics["providers"]["bilibili"]["items"] += len(valid_platform_items)
+        if not valid_platform_items and not any(item.get("error") for item in platform_items):
+            diagnostics["empty_queries"].append({"provider": "bilibili", "query": query, "message": "API trả về 0 kết quả; cần kiểm tra chặn truy cập, truy vấn hoặc thay đổi API."})
+        for item in platform_items:
+            if item.get("error"):
+                diagnostics["errors"].append({"provider": "bilibili", "query": query, "message": item["error"]})
+                continue
             url = item.get("url", "")
             if url and url not in seen:
                 seen.add(url)
                 collected.append(item)
-    return collected
+    return collected, diagnostics
+
+
+def collect(config: dict[str, Any]) -> list[dict[str, Any]]:
+    """Compatibility wrapper for callers that only need collected records."""
+    items, _diagnostics = collect_with_diagnostics(config)
+    return items

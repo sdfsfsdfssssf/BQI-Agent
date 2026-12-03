@@ -84,6 +84,33 @@ class ResearchTests(unittest.TestCase):
         self.assertEqual([item["title"] for item in items], ["News result", "New Bilibili"])
         bili.assert_called_once_with("搞笑短剧", 10)
 
+    @patch("bqi_agent.research.bilibili_search")
+    @patch("bqi_agent.research.google_news_rss")
+    def test_collect_with_diagnostics_reports_empty_bilibili_queries(self, rss, bili):
+        rss.return_value = [{"title": "News", "url": "https://example.com/news"}]
+        bili.return_value = []
+        items, diagnostics = research.collect_with_diagnostics({
+            "rss_feeds": [{"query": "搞笑", "hl": "zh-CN", "gl": "CN", "ceid": "CN:zh-Hans"}],
+            "bilibili_queries": ["搞笑短剧", "反转剧情"],
+        })
+        self.assertEqual(len(items), 1)
+        self.assertEqual(diagnostics["providers"]["google_news_rss"]["items"], 1)
+        self.assertEqual(diagnostics["providers"]["bilibili"]["queries"], 2)
+        self.assertEqual(diagnostics["providers"]["bilibili"]["items"], 0)
+        self.assertEqual(len(diagnostics["empty_queries"]), 2)
+
+    @patch("bqi_agent.research.bilibili_search")
+    @patch("bqi_agent.research.google_news_rss")
+    def test_collect_with_diagnostics_surfaces_provider_errors(self, rss, bili):
+        rss.return_value = []
+        bili.return_value = [{"error": "Bilibili search failed: HTTPError"}]
+        _items, diagnostics = research.collect_with_diagnostics({
+            "rss_feeds": [],
+            "bilibili_queries": ["搞笑短剧"],
+        })
+        self.assertEqual(len(diagnostics["errors"]), 1)
+        self.assertEqual(diagnostics["errors"][0]["provider"], "bilibili")
+
 
 if __name__ == "__main__":
     unittest.main()

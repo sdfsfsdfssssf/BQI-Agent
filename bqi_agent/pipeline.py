@@ -7,7 +7,7 @@ from typing import Any
 
 from .config import ROOT
 from .qc import quality_report
-from .research import collect
+from .research import collect_with_diagnostics
 from .scoring import rank_items
 from .production import prepare_production_package
 from .visuals import create_visual_package
@@ -78,7 +78,7 @@ def _load_editorial_approval() -> dict[str, Any] | None:
     return approval
 
 def build_plan(config: dict[str, Any]) -> dict[str, Any]:
-    raw = collect(config)
+    raw, research_diagnostics = collect_with_diagnostics(config)
     external_evidence = _load_external_source_evidence()
     ranked = rank_items(raw, config)
     accepted = [item for item in ranked if item["accepted"]]
@@ -143,6 +143,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         "handle": config["channel_handle"],
         "daily_targets": config["daily_targets"],
         "collected_count": len(raw),
+        "research_diagnostics": research_diagnostics,
         "accepted_count": len(accepted),
         "verified_source_count": sum(1 for item in ideas if item["source_content_verified"]),
         "source_led_script_engine_ready": False,
@@ -166,6 +167,11 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
         f"- Kênh: {plan['channel']} ({plan['handle']})",
         f"- Thu thập: {plan['collected_count']} mục | Đạt tiêu chí chủ đề: {plan['accepted_count']}",
         f"- Có nội dung nguồn đã xác minh: {plan.get('verified_source_count', 0)}",
+        "",
+        "## Chẩn đoán nguồn thu thập",
+        *[f"- {name}: {stats.get('items', 0)} mục từ {stats.get('queries', 0)} truy vấn" for name, stats in plan.get("research_diagnostics", {}).get("providers", {}).items()],
+        *[f"- Lỗi {err.get('provider')} ({err.get('query')}): {err.get('message')}" for err in plan.get("research_diagnostics", {}).get("errors", [])],
+        *[f"- Không có kết quả {entry.get('provider')} ({entry.get('query')}): {entry.get('message')}" for entry in plan.get("research_diagnostics", {}).get("empty_queries", [])],
         f"- Mục tiêu: {plan['daily_targets']['long_video']} video dài + {plan['daily_targets']['short_video']} Short",
         "",
         "> RSS chỉ dùng để phát hiện xu hướng. Không được coi tiêu đề RSS là transcript, bản dịch hoặc bằng chứng video gốc.",
