@@ -100,6 +100,10 @@ def download_stock_video(asset: dict[str, Any], output_path: str | Path, max_byt
 def scene_search_query(scene: dict[str, Any], topic: str = "") -> str:
     """Convert Vietnamese scene descriptions into conservative stock-footage search hints."""
     source = f"{topic} {scene.get('visual', '')} {scene.get('narration', '')} {scene.get('dialogue', '')}".casefold()
+    group_cooking = any(re.search(rf"(?<!\\w){re.escape(word)}(?!\\w)", source, flags=re.UNICODE) for word in ("bạn bè", "nhóm bạn", "hội bạn"))
+    cooking = any(re.search(rf"(?<!\\w){re.escape(word)}(?!\\w)", source, flags=re.UNICODE) for word in ("nấu ăn", "bếp", "đồ ăn", "món ăn"))
+    if group_cooking and cooking:
+        return "friends cooking together funny"
     mappings = [
         (("nấu ăn", "bếp", "đồ ăn", "bánh", "nhà hàng", "món ăn"), "people cooking food kitchen"),
         (("hát", "karaoke", "ca sĩ", "âm nhạc", "biểu diễn"), "people singing music performance"),
