@@ -20,7 +20,7 @@ from .voice import synthesize_plan_item
 from .stock_media import create_stock_footage_package
 from .source_adaptation import build_source_led_scripts, SourceAdaptationError
 from .translation import translate_source_evidence, TranslationError
-from .editorial_approval import attach_editorial_approval, attach_automated_quality_approval
+from .editorial_approval import attach_editorial_approval, attach_automated_quality_approval, scripts_sha256
 from .render_stock import render_stock_preview
 
 
@@ -271,6 +271,17 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
         print("DRY RUN: chỉ nghiên cứu và lập kế hoạch; bỏ qua voice, tải media và render.")
         return json_path, md_path
     prepare_production_package(plan, output_dir)
+    # Bind each generated production package to the exact source/script hash so
+    # stale WAVs, footage and MP4s from an earlier run cannot pass release audit.
+    for planned_idea in plan.get("ideas", []):
+        rank = int(planned_idea.get("rank", 0))
+        digest = scripts_sha256(planned_idea.get("scripts") or {})
+        for fmt in ("long", "short"):
+            manifest_path = output_dir / "production" / f"idea-{rank:02d}-{fmt}-manifest.json"
+            if manifest_path.is_file():
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                manifest["script_sha256"] = digest
+                manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     if not plan["ideas"]:
         print("Không có ý tưởng; bỏ qua sản xuất.")
     else:

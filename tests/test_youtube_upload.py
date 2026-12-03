@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from bqi_agent.youtube_upload import upload_approved_plan_item
+from bqi_agent.editorial_approval import scripts_sha256
 
 
 class YouTubeUploadGateTests(unittest.TestCase):
@@ -24,15 +25,15 @@ class YouTubeUploadGateTests(unittest.TestCase):
             },
         }
         plan = root / "plan.json"
-        plan.write_text(json.dumps({"ideas": [{
-            "rank": 1, "scripts": {"short_video": script}
-        }]}), encoding="utf-8")
+        plan_data = {"ideas": [{"rank": 1, "scripts": {"short_video": script}}]}
+        plan.write_text(json.dumps(plan_data), encoding="utf-8")
         manifest = production / "idea-01-short-manifest.json"
         # Deliberately no rights_preflight, rights_review, or owner confirmation flag.
         manifest.write_text(json.dumps({
             "voice_provider": "VieNeu-TTS v3 Turbo (Thái Sơn)",
             "attributions": [],
             "voice_render": {"mode": "speaker_mapped", "speaker_voice_map": {"Nhân vật A": "Mai Anh"}, "unmapped_speakers_using_default_voice": []},
+            "script_sha256": scripts_sha256(plan_data["ideas"][0]["scripts"]),
             "publishing_status": "disabled",
         }), encoding="utf-8")
         video = production / "idea-01-short" / "preview-short.mp4"

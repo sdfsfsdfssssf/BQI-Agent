@@ -6,6 +6,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from .editorial_approval import scripts_sha256
+
 
 UPLOAD_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
 
@@ -96,6 +98,8 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
     if not manifest_path.is_file():
         raise FileNotFoundError("Không tìm thấy production manifest.")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("script_sha256") != scripts_sha256(idea.get("scripts") or {}):
+        raise RuntimeError("Chặn upload: production manifest không khớp hash kịch bản hiện tại.")
     if not str(manifest.get("voice_provider", "")).startswith("VieNeu-TTS v3 Turbo"):
         raise RuntimeError("Chặn upload: yêu cầu giọng VieNeu-TTS neural tự nhiên.")
     voice_report = manifest.get("voice_render") or {}
@@ -162,6 +166,11 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
         manifest["upload_error_notice"] = "API call failed after upload intent was persisted; verify YouTube Studio before retry."
         manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
         raise
+    if result.get("upload_status") != "uploaded" or not result.get("video_id"):
+        manifest["publishing_status"] = "reconciliation_required"
+        manifest["upload_error_notice"] = "YouTube API returned no confirmed video ID; verify YouTube Studio before retry."
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        raise RuntimeError("YouTube API chưa trả về video ID xác nhận; không tự thử lại để tránh đăng trùng.")
     manifest["publishing_status"] = result["upload_status"]
     manifest["youtube_video_id"] = result.get("video_id")
     manifest["youtube_url"] = result.get("url")

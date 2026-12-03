@@ -33,7 +33,7 @@ def publish_daily(output_dir="output", environ=None):
                 results.append({"format": fmt, "upload_status": "already_uploaded", "video_id": existing_id,
                                 "url": manifest.get("youtube_url")})
                 continue
-            if status in {"uploading", "reconciliation_required"}:
+            if status in {"uploading", "reconciliation_required", "unknown"}:
                 results.append({"format": fmt, "upload_status": "reconciliation_required",
                                 "reason": "Không tự thử lại để tránh đăng trùng; hãy đối chiếu YouTube Studio."})
                 return {"status": "blocked", "privacy_status": privacy, "videos": results}

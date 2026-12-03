@@ -79,6 +79,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
             script.get("status") == "approved"
             and approval.get("approval_method") == "automated_quality_gate"
             and approval.get("script_sha256") == expected_script_hash
+            and manifest.get("script_sha256") == expected_script_hash
             and bool(approval.get("reviewer"))
             and bool(approval.get("approved_at"))
             and approval.get("passed") is True

@@ -43,7 +43,7 @@ class ReleaseAuditTests(unittest.TestCase):
             folder.mkdir(parents=True)
             (folder / f"preview-{fmt}.mp4").write_bytes(b"video")
             (prod / f"idea-01-{fmt}-manifest.json").write_text(
-                json.dumps({"copyright_confirmation": "disabled_by_owner_configuration", "voice_provider": "VieNeu-TTS v3 Turbo (Thái Sơn)", "voice_render": {"mode": "speaker_mapped", "speaker_voice_map": {"Nhân vật A": "Mai Anh"}, "unmapped_speakers_using_default_voice": []}}), encoding="utf-8"
+                json.dumps({"copyright_confirmation": "disabled_by_owner_configuration", "voice_provider": "VieNeu-TTS v3 Turbo (Thái Sơn)", "voice_render": {"mode": "speaker_mapped", "speaker_voice_map": {"Nhân vật A": "Mai Anh"}, "unmapped_speakers_using_default_voice": []}, "script_sha256": digest}), encoding="utf-8"
             )
             (folder / f"preview-{fmt}.qc.json").write_text(json.dumps({
                 "passed_preview_technical_qc": True,

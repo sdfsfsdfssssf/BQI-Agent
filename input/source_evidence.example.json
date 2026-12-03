@@ -2,47 +2,18 @@
   "schema_version": 1,
   "matched_trend_title": "PASTE THE EXACT DISCOVERED RSS OR BILIBILI TITLE",
   "matched_trend_url": "",
-  "source_url": "https://example.com/your-owned-or-licensed-original-video",
+  "source_url": "https://example.com/your-owned-or-authorized-original-video",
   "platform": "Douyin",
   "source_language": "zh-CN",
   "working_title_vi": "Tiêu đề tiếng Việt từ nội dung nguồn",
+  "translation_metadata": {"status": "human_supplied", "engine": "human"},
   "segments": [
-    {
-      "source_text": "DÁN NGUYÊN VĂN TIẾNG TRUNG PHÂN ĐOẠN 1",
-      "vietnamese_translation": "",
-      "visual_description": "MÔ TẢ CỤ THỂ CẢNH 1 TRONG VIDEO",
-      "speaker": "Người dẫn"
-    },
-    {
-      "source_text": "DÁN NGUYÊN VĂN TIẾNG TRUNG PHÂN ĐOẠN 2",
-      "vietnamese_translation": "",
-      "visual_description": "MÔ TẢ CỤ THỂ CẢNH 2 TRONG VIDEO",
-      "speaker": "Người dẫn"
-    },
-    {
-      "source_text": "DÁN NGUYÊN VĂN TIẾNG TRUNG PHÂN ĐOẠN 3",
-      "vietnamese_translation": "",
-      "visual_description": "MÔ TẢ CỤ THỂ CẢNH 3 TRONG VIDEO",
-      "speaker": "Người dẫn"
-    },
-    {
-      "source_text": "DÁN NGUYÊN VĂN TIẾNG TRUNG PHÂN ĐOẠN 4",
-      "vietnamese_translation": "",
-      "visual_description": "MÔ TẢ CỤ THỂ CẢNH 4 TRONG VIDEO",
-      "speaker": "Người dẫn"
-    },
-    {
-      "source_text": "DÁN NGUYÊN VĂN TIẾNG TRUNG PHÂN ĐOẠN 5",
-      "vietnamese_translation": "",
-      "visual_description": "MÔ TẢ CỤ THỂ CẢNH 5 TRONG VIDEO",
-      "speaker": "Người dẫn"
-    },
-    {
-      "source_text": "DÁN NGUYÊN VĂN TIẾNG TRUNG PHÂN ĐOẠN 6",
-      "vietnamese_translation": "",
-      "visual_description": "MÔ TẢ CỤ THỂ CẢNH 6 TRONG VIDEO",
-      "speaker": "Người dẫn"
-    }
+    {"source_text": "NGUYÊN VĂN TIẾNG TRUNG 1", "vietnamese_translation": "BẢN DỊCH TIẾNG VIỆT ĐÃ ĐƯỢC NGƯỜI CUNG CẤP", "visual_description": "MÔ TẢ CỤ THỂ CẢNH 1", "speaker": "Nhân vật A"},
+    {"source_text": "NGUYÊN VĂN TIẾNG TRUNG 2", "vietnamese_translation": "BẢN DỊCH TIẾNG VIỆT ĐÃ ĐƯỢC NGƯỜI CUNG CẤP", "visual_description": "MÔ TẢ CỤ THỂ CẢNH 2", "speaker": "Nhân vật B"},
+    {"source_text": "NGUYÊN VĂN TIẾNG TRUNG 3", "vietnamese_translation": "BẢN DỊCH TIẾNG VIỆT ĐÃ ĐƯỢC NGƯỜI CUNG CẤP", "visual_description": "MÔ TẢ CỤ THỂ CẢNH 3", "speaker": "Nhân vật A"},
+    {"source_text": "NGUYÊN VĂN TIẾNG TRUNG 4", "vietnamese_translation": "BẢN DỊCH TIẾNG VIỆT ĐÃ ĐƯỢC NGƯỜI CUNG CẤP", "visual_description": "MÔ TẢ CỤ THỂ CẢNH 4", "speaker": "Nhân vật B"},
+    {"source_text": "NGUYÊN VĂN TIẾNG TRUNG 5", "vietnamese_translation": "BẢN DỊCH TIẾNG VIỆT ĐÃ ĐƯỢC NGƯỜI CUNG CẤP", "visual_description": "MÔ TẢ CỤ THỂ CẢNH 5", "speaker": "Người dẫn"},
+    {"source_text": "NGUYÊN VĂN TIẾNG TRUNG 6", "vietnamese_translation": "BẢN DỊCH TIẾNG VIỆT ĐÃ ĐƯỢC NGƯỜI CUNG CẤP", "visual_description": "MÔ TẢ CỤ THỂ CẢNH 6", "speaker": "Người dẫn"}
   ],
   "content_verified": false,
   "verification_method": ""
