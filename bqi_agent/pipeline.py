@@ -84,6 +84,15 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     ranked = rank_items(raw, config)
     accepted = [item for item in ranked if item["accepted"]]
     top = accepted[:8]
+    # Inspect only public subtitle availability for the first three Bilibili leads.
+    # This never authenticates, downloads audiovisual streams, or grants reuse rights.
+    subtitle_checks = 0
+    for candidate in top:
+        if subtitle_checks >= 3:
+            break
+        if candidate.get("platform") == "Bilibili" or "bilibili.com/video/" in str(candidate.get("url", "")):
+            candidate["public_subtitle_check"] = fetch_bilibili_public_subtitles(str(candidate.get("url", "")))
+            subtitle_checks += 1
     ideas = []
     for index, original_item in enumerate(top, start=1):
         item = dict(original_item)
@@ -127,6 +136,10 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
             "source_language": item.get("language", "unknown"),
             "source_region": item.get("region", "unknown"),
             "discovery_type": item.get("discovery_type", "unknown"),
+            "public_subtitle_check": {
+                key: value for key, value in (item.get("public_subtitle_check") or {}).items()
+                if key != "tracks"
+            },
             "source_content_verified": evidence_ready,
             "source_adaptation_error": adaptation_error,
             "score": item["score"],
@@ -187,6 +200,7 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
             f"- Ngôn ngữ/khu vực: {idea['source_language']} / {idea['source_region']}",
             f"- Loại dữ liệu: {idea['discovery_type']}",
             f"- Nội dung nguồn xác minh: {'Có' if idea['source_content_verified'] else 'Chưa'}",
+            f"- Phụ đề Bilibili công khai: {(idea.get('public_subtitle_check') or {}).get('status', 'không áp dụng')}",
             f"- Điểm: {idea['score']}",
             f"- Góc video dài: {idea['long_video_angle']}",
             f"- Góc Short: {idea['short_video_angle']}",
