@@ -10,7 +10,7 @@ Mở repository `BQI-Agent` → Settings → Secrets and variables → Actions �
 
 | Secret | Dùng để |
 |---|---|
-| `BQI_SOURCE_EVIDENCE_JSON` | Gói transcript tiếng Trung, bản dịch tiếng Việt do người cung cấp, mô tả hình ảnh từng cảnh, URL và phương pháp xác minh nội dung |
+| `BQI_SOURCE_EVIDENCE_JSON` | Một JSON object hoặc mảng JSON gồm nhiều gói nguồn độc lập; mỗi gói có transcript, bản dịch tiếng Việt do người cung cấp, mô tả cảnh, URL và phương pháp xác minh |
 | `BQI_TTS_SPEAKER_MAP_JSON` | Ánh xạ mỗi nhãn nhân vật sang preset VieNeu riêng |
 | `YOUTUBE_CLIENT_ID` | OAuth YouTube |
 | `YOUTUBE_CLIENT_SECRET` | OAuth YouTube |
@@ -20,7 +20,7 @@ Mở repository `BQI-Agent` → Settings → Secrets and variables → Actions �
 
 ## 2. Source evidence
 
-Sao chép `input/source_evidence.example.json` thành `input/source_evidence.json` và điền gói nội dung cho trend tương ứng. Trước khi lưu vào GitHub Secrets, chạy `python scripts/validate_source_evidence.py input/source_evidence.json`; chỉ đưa lên khi hiện `VALID SOURCE EVIDENCE`. Khi tạo secret, dán nguyên nội dung JSON object bắt đầu bằng `{` và kết thúc bằng `}`; không thêm dấu nháy bao ngoài, không dán dấu ``` và không dán đường dẫn file. Bắt buộc:
+Sao chép `input/source_evidence.example.json` thành `input/source_evidence.json` và điền gói nội dung cho trend tương ứng. Nếu có nhiều nguồn, tạo một JSON array gồm các object theo cùng schema; mỗi object là một nguồn độc lập. Chạy validator trên cả file array để kiểm tra từng gói. Trước khi lưu vào GitHub Secrets, chạy `python scripts/validate_source_evidence.py input/source_evidence.json`; chỉ đưa lên khi hiện `VALID SOURCE EVIDENCE`. Khi tạo secret, dán nguyên JSON: một gói là object `{...}`; nhiều gói là array `[{...}, {...}]`. Mỗi gói phải có `matched_trend_title` hoặc `matched_trend_url` trùng với một trend được khám phá. Không thêm dấu nháy bao ngoài, không dán dấu ``` và không dán đường dẫn file. Pipeline chỉ gắn gói khớp tiêu đề/URL; không trộn các phân đoạn của các nguồn khác nhau. Bắt buộc:
 - `matched_trend_title` hoặc `matched_trend_url` khớp chính xác mục trend được thu thập.
 - `source_url` HTTPS, `platform`, `working_title_vi`.
 - `content_verified: true` chỉ sau khi đã đối chiếu video gốc và transcript; ghi `verification_method`.
