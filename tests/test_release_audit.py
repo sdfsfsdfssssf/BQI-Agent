@@ -22,9 +22,9 @@ class ReleaseAuditTests(unittest.TestCase):
         digest = scripts_sha256(scripts)
         for key in ("long_video", "short_video"):
             scripts[key]["approval"] = {
-                "approval_method": "hash_bound_human_editorial_review" if approved else "human_review_required",
+                "approval_method": "automated_quality_gate" if approved else "human_review_required",
                 "passed": approved,
-                "reviewer": "test editor" if approved else "",
+                "reviewer": "BQI automated quality gate v1" if approved else "",
                 "approved_at": "2026-12-03T10:00:00+09:00" if approved else "",
                 "script_sha256": digest,
                 "checks": {
@@ -32,6 +32,7 @@ class ReleaseAuditTests(unittest.TestCase):
                     "script_uses_source_terms": approved,
                     "reviewer_and_timestamp_present": approved,
                     "both_formats_reviewed": approved,
+                    "all_checks_passed": approved,
                 },
             }
         plan.write_text(json.dumps({"ideas": [{"rank": 1, "scripts": scripts}]}), encoding="utf-8")
@@ -42,7 +43,7 @@ class ReleaseAuditTests(unittest.TestCase):
             folder.mkdir(parents=True)
             (folder / f"preview-{fmt}.mp4").write_bytes(b"video")
             (prod / f"idea-01-{fmt}-manifest.json").write_text(
-                json.dumps({"copyright_confirmation": "disabled_by_owner_configuration", "voice_provider": "VieNeu-TTS v3 Turbo (Thái Sơn)"}), encoding="utf-8"
+                json.dumps({"copyright_confirmation": "disabled_by_owner_configuration", "voice_provider": "VieNeu-TTS v3 Turbo (Thái Sơn)", "voice_render": {"mode": "speaker_mapped", "speaker_voice_map": {"Nhân vật A": "Mai Anh"}, "unmapped_speakers_using_default_voice": []}}), encoding="utf-8"
             )
             (folder / f"preview-{fmt}.qc.json").write_text(json.dumps({
                 "passed_preview_technical_qc": True,
@@ -87,6 +88,7 @@ class ReleaseAuditTests(unittest.TestCase):
             self.assertTrue(report["publish_private_ready"])
             self.assertFalse(report["formats"]["long"]["copyright_confirmation_required"])
             self.assertTrue(report["formats"]["long"]["real_footage_present"])
+            self.assertTrue(report["formats"]["long"]["speaker_mapping_passed"])
             self.assertFalse(report["publish_public_ready"])
 
     def test_missing_footage_blocks_private_release(self):

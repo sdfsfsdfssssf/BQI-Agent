@@ -312,5 +312,42 @@ class PipelineSourceGuardTests(unittest.TestCase):
         self.assertEqual(statuses, ["endpoint_blocked_http_412"] + ["skipped_after_provider_block"] * 3)
 
 
+    @patch("bqi_agent.pipeline._load_editorial_approval", return_value=None)
+    @patch("bqi_agent.pipeline._load_external_source_evidence")
+    @patch("bqi_agent.pipeline.collect")
+    @patch("bqi_agent.pipeline.rank_items")
+    def test_owner_enabled_auto_gate_approves_human_supplied_source_package(
+        self, rank_items, collect, load_evidence, _approval
+    ):
+        import os
+        from unittest.mock import patch
+        title = "中国搞笑短剧：人工翻译内容"
+        collect.return_value = [{"title": title, "url": "https://news.example/item"}]
+        rank_items.return_value = [{**collect.return_value[0], "score": 5, "reasons": [], "accepted": True}]
+        load_evidence.return_value = {
+            "matched_trend_title": title,
+            "source_url": "https://authorized.example/video/123",
+            "platform": "Douyin",
+            "content_verified": True,
+            "verification_method": "Đối chiếu clip gốc và transcript",
+            "working_title_vi": "Cú đảo chiều không ai ngờ tới",
+            "segments": [{
+                "source_text": f"原文第{i}句",
+                "vietnamese_translation": f"Bản dịch đã được người cung cấp câu {i}",
+                "visual_description": f"Mô tả hình ảnh cảnh {i}",
+                "speaker": "Nhân vật A",
+            } for i in range(1, 7)],
+            "translation_metadata": {"status": "human_supplied", "engine": "human"},
+        }
+        config = {"channel_name": "BQI", "channel_handle": "@bqi",
+                  "daily_targets": {"long_video": 1, "short_video": 1}}
+        with patch.dict(os.environ, {"BQI_AUTO_APPROVE_EDITORIAL": "YES"}):
+            plan = pipeline.build_plan(config)
+        scripts = plan["ideas"][0]["scripts"]
+        self.assertTrue(scripts["long_video"]["approval"]["passed"])
+        self.assertTrue(scripts["short_video"]["approval"]["passed"])
+        self.assertEqual(scripts["long_video"]["approval"]["approval_method"], "automated_quality_gate")
+
+
 if __name__ == "__main__":
     unittest.main()

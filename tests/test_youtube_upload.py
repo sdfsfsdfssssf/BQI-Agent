@@ -32,6 +32,7 @@ class YouTubeUploadGateTests(unittest.TestCase):
         manifest.write_text(json.dumps({
             "voice_provider": "VieNeu-TTS v3 Turbo (Thái Sơn)",
             "attributions": [],
+            "voice_render": {"mode": "speaker_mapped", "speaker_voice_map": {"Nhân vật A": "Mai Anh"}, "unmapped_speakers_using_default_voice": []},
             "publishing_status": "disabled",
         }), encoding="utf-8")
         video = production / "idea-01-short" / "preview-short.mp4"
@@ -71,6 +72,15 @@ class YouTubeUploadGateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             plan, video, _ = self._approved_package(Path(tmp), include_footage=False)
             with self.assertRaisesRegex(RuntimeError, "footage thật"):
+                upload_approved_plan_item(plan, 1, "short", video, environ={})
+
+    def test_blocks_upload_without_character_specific_voice_map(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan, video, manifest = self._approved_package(Path(tmp))
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            data["voice_render"]["mode"] = "single_default_voice"
+            manifest.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "giọng riêng"):
                 upload_approved_plan_item(plan, 1, "short", video, environ={})
 
     def test_upload_does_not_require_copyright_confirmation_or_rights_preflight(self):
