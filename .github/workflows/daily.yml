@@ -120,7 +120,13 @@ jobs:
           BQI_TTS_PROVIDER: vieneu
           BQI_TTS_VOICE: Thái Sơn
           BQI_TTS_SPEAKER_MAP_JSON: ${{ secrets.BQI_TTS_SPEAKER_MAP_JSON }}
+          BQI_SOURCE_EVIDENCE_VALID: ${{ steps.source_evidence.outputs.valid }}
         run: |
+          if [ "${BQI_SOURCE_EVIDENCE_VALID:-false}" != "true" ]; then
+            echo "Source evidence is missing or invalid; run research-only once without production retries."
+            python -m bqi_agent.cli run --dry-run
+            exit 0
+          fi
           for attempt in 1 2; do
             python -m bqi_agent.cli run && break
             echo "Production pipeline attempt $attempt failed."
