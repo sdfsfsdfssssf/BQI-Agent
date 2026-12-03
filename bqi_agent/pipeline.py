@@ -15,6 +15,7 @@ from .render import render_preview
 from .media_qc import save_video_qc
 from .voice import synthesize_plan_item
 from .stock_media import create_stock_footage_package
+from .source_adaptation import build_source_led_scripts, SourceAdaptationError
 from .render_stock import render_stock_preview
 import os
 import shutil
@@ -44,6 +45,12 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     for index, item in enumerate(top, start=1):
         evidence_ready = _verified_source_evidence(item)
         scripts = {}
+        adaptation_error = None
+        if evidence_ready:
+            try:
+                scripts = build_source_led_scripts(item["source_evidence"])
+            except SourceAdaptationError as exc:
+                adaptation_error = str(exc)
         qc = {
             "passed_structure": False,
             "approved_for_production": False,
@@ -57,10 +64,8 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         }
         long_angle = "Chờ nội dung nguồn được xác minh"
         short_angle = "Chờ nội dung nguồn được xác minh"
-        # Do not call the legacy fictional-comedy generator here.
-        # It does not translate/adapt verified source material and produced
-        # unrelated Nam/Vy/Bao stories. Keep production blocked until a genuine
-        # source-led translation/adaptation engine is implemented and tested.
+        # Only supplied bilingual segments can become a source-led draft.
+        # Human semantic/editorial approval remains mandatory; no auto-publishing.
         ideas.append({
             "rank": index,
             "trend_title": item["title"],
@@ -70,6 +75,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
             "source_region": item.get("region", "unknown"),
             "discovery_type": item.get("discovery_type", "unknown"),
             "source_content_verified": evidence_ready,
+            "source_adaptation_error": adaptation_error,
             "score": item["score"],
             "reasons": item["reasons"],
             "long_video_angle": long_angle,
