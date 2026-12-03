@@ -80,7 +80,10 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         approval = script.get("approval") or {}
         script_approved = (
             script.get("status") == "approved"
-            and approval.get("approval_method") == "automated_quality_gate"
+            and approval.get("approval_method") in {"automated_quality_gate", "hash_bound_human_editorial_review"}
+            and bool(approval.get("script_sha256"))
+            and bool(approval.get("reviewer"))
+            and bool(approval.get("approved_at"))
             and approval.get("passed") is True
             and bool(approval.get("checks"))
             and all((approval.get("checks") or {}).values())
