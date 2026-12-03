@@ -112,8 +112,14 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     subtitle_provider_blocked = False
     blocked_statuses = {"endpoint_blocked_http_412", "rate_limited", "access_denied"}
     for candidate in top:
-        is_bilibili = candidate.get("platform") == "Bilibili" or "bilibili.com/video/" in str(candidate.get("url", ""))
-        if not is_bilibili:
+        source_host = (urllib.parse.urlsplit(str(candidate.get("url", ""))).hostname or "").lower()
+        is_bilibili = candidate.get("platform") == "Bilibili" or source_host.endswith("bilibili.com")
+        supported_video_hosts = {
+            "bilibili.com", "www.bilibili.com", "m.bilibili.com",
+            "youtube.com", "www.youtube.com", "youtu.be",
+            "douyin.com", "www.douyin.com", "v.douyin.com",
+        }
+        if source_host not in supported_video_hosts:
             continue
         if subtitle_provider_blocked:
             candidate["public_subtitle_check"] = {
