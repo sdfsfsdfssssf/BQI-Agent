@@ -15,7 +15,7 @@ def render_source_video(source_path: str | Path, voice_path: str | Path, subtitl
     output.parent.mkdir(parents=True,exist_ok=True)
     width,height=(1920,1080) if video_format=="long" else (1080,1920)
     duration=_probe_duration(voice)
-    stamps = re.findall(r"(\\d{2}):(\\d{2}):(\\d{2}),(\\d{3})", subtitles.read_text(encoding="utf-8"))
+    stamps = re.findall(r"(\d{2}):(\d{2}):(\d{2}),(\d{3})", subtitles.read_text(encoding="utf-8"))
     if not stamps:
         raise ValueError("Tệp phụ đề không có timestamp hợp lệ.")
     end_ms = max((((int(h)*60+int(m))*60+int(s))*1000+int(ms)) for h,m,s,ms in stamps)
