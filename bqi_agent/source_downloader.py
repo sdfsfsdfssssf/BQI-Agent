@@ -26,6 +26,11 @@ def download_source_video(evidence: dict[str, Any], output_dir: str | Path, *, m
         raise RuntimeError("Thiếu yt-dlp; cài requirements-production.txt.") from exc
     folder = Path(output_dir)
     folder.mkdir(parents=True, exist_ok=True)
+    # This folder is dedicated to one source asset. Remove only prior outputs
+    # from this downloader so a failed run can never reuse yesterday's video.
+    for stale in [*folder.glob("source.*"), folder / "source-video-metadata.json"]:
+        if stale.is_file():
+            stale.unlink()
     options = {"format":"bv*+ba/b","merge_output_format":"mp4","outtmpl":str(folder/"source.%(ext)s"),"noplaylist":True,"max_filesize":max_filesize,"retries":2,"fragment_retries":2,"socket_timeout":30,"quiet":True,"ignoreerrors":False,"restrictfilenames":True}
     with yt_dlp.YoutubeDL(options) as ydl:
         info = ydl.extract_info(url, download=True)
