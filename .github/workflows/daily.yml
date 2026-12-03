@@ -44,18 +44,24 @@ jobs:
           BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
         run: |
           python - <<'PY'
-          import json, os
+          import json, os, sys
+          sys.path.insert(0, ".")
+          from scripts.validate_source_evidence import validate_source_evidence
           raw = os.environ.get("BQI_SOURCE_EVIDENCE_JSON", "").strip()
           try:
               value = json.loads(raw) if raw else None
               if isinstance(value, str):
                   value = json.loads(value)
-              valid = isinstance(value, dict)
-          except json.JSONDecodeError:
+              errors = validate_source_evidence(value)
+              valid = not errors
+          except (json.JSONDecodeError, TypeError, ValueError):
+              errors = ["BQI_SOURCE_EVIDENCE_JSON is not a valid source evidence JSON object."]
               valid = False
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write("valid=" + ("true" if valid else "false") + "\n")
-          print("Source evidence input:", "valid JSON object" if valid else "missing/invalid; research-only mode")
+          print("Source evidence input:", "valid" if valid else "missing/invalid; research-only mode")
+          for error in errors:
+              print(" -", error)
           PY
 
       - name: Install FFmpeg for source-evidence production runs

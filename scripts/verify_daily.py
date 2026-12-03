@@ -89,6 +89,17 @@ def _is_expected_block(message: str) -> bool:
     return message.startswith(("BLOCKED:", "NO_CANDIDATE:"))
 
 
+def _write_step_summary(status: str, message: str, outputs: list[str] | None = None) -> None:
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not summary_path:
+        return
+    lines = [f"## BQI daily production: {status}", "", message]
+    if outputs:
+        lines.extend(["", "Verified deliverables:", *[f"- `{path}`" for path in outputs]])
+    with Path(summary_path).open("a", encoding="utf-8") as handle:
+        handle.write("\n".join(lines) + "\n")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Strict daily output verification")
     parser.add_argument("--plan", help="Path to generated plan JSON")
@@ -98,7 +109,10 @@ def main() -> int:
     else:
         plans = sorted(Path("output").glob("plan-*.json"))
         if not plans:
-            print("DAILY STATUS: BLOCKED — không tìm thấy plan.")
+            message = "Không tìm thấy plan; không có video nào được tạo hoặc đăng."
+            print(f"::warning::{message}")
+            print(f"DAILY STATUS: BLOCKED — {message}")
+            _write_step_summary("BLOCKED", message)
             _set_github_output(False)
             return 0
         plan_path = plans[-1]
@@ -106,10 +120,14 @@ def main() -> int:
         outputs = verify_plan(plan_path)
     except RuntimeError as exc:
         message = str(exc)
-        print(f"DAILY STATUS: {'BLOCKED' if _is_expected_block(message) else 'FAILED'}: {message}")
+        status = "BLOCKED" if _is_expected_block(message) else "FAILED"
+        print(f"::warning::{status}: {message}" if status == "BLOCKED" else f"::error::{status}: {message}")
+        print(f"DAILY STATUS: {status}: {message}")
+        _write_step_summary(status, message)
         _set_github_output(False)
         return 0 if _is_expected_block(message) else 2
     _set_github_output(True)
+    _write_step_summary("READY", "Đã xác minh đủ cả video dài và Short.", outputs)
     print(f"Daily deliverables verified: {len(outputs)} video(s)")
     for path in outputs:
         print(f" - {path}")
