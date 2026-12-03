@@ -65,5 +65,5 @@ Không có cách hợp lệ để tự tạo thay chủ sở hữu OAuth token, 
 
 
 ## Chế độ chạy an toàn
-- Nếu `BQI_SOURCE_EVIDENCE_JSON` thiếu hoặc không phải JSON object hợp lệ, workflow chỉ chạy nghiên cứu và báo cáo; không cài mô hình sản xuất không cần thiết, không dựng hoặc đăng.
+- Nếu `BQI_SOURCE_EVIDENCE_JSON` thiếu hoặc không hợp lệ, workflow vẫn chạy nghiên cứu trend hằng ngày, tạo plan và phiếu rà soát phụ đề công khai (nếu có), lưu artifact để tiếp tục xử lý; chỉ bỏ qua FFmpeg/TTS/tải nguồn/dựng video và tuyệt đối không đăng. Unit test chạy riêng ở CI khi có commit, không làm chậm lịch sản xuất hằng ngày.
 - Push commit lên `main` chỉ chạy unit-test CI, không kích hoạt sản xuất video. Workflow sản xuất chỉ chạy theo lịch hằng ngày hoặc khi chạy thủ công; chạy thủ công mặc định không đăng, chỉ đăng khi bật input `publish`. Lịch hằng ngày chỉ đăng khi tất cả cổng kiểm tra đạt.
