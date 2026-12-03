@@ -9,6 +9,16 @@ class StockMediaTests(unittest.TestCase):
             "friends cooking together funny",
         )
 
+    def test_maps_common_technology_and_school_scenes(self):
+        self.assertEqual(
+            scene_search_query({"visual": "Một sinh viên dùng điện thoại và mạng xã hội"}),
+            "person using smartphone social media",
+        )
+        self.assertEqual(
+            scene_search_query({"visual": "Sinh viên học tập trong lớp học"}),
+            "students studying classroom school",
+        )
+
     def test_unknown_scene_does_not_fall_back_to_generic_unrelated_footage(self):
         self.assertEqual(
             scene_search_query({"visual": "Một người lạ mở chiếc hộp bí ẩn dưới tầng hầm"}),

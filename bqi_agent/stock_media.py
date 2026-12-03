@@ -101,13 +101,24 @@ def scene_search_query(scene: dict[str, Any], topic: str = "") -> str:
     """Convert Vietnamese scene descriptions into conservative stock-footage search hints."""
     source = f"{topic} {scene.get('visual', '')} {scene.get('narration', '')} {scene.get('dialogue', '')}".casefold()
     mappings = [
-        (("nấu ăn", "bếp", "đồ ăn", "bánh"), "friends cooking together funny"),
-        (("hát", "karaoke", "ca sĩ"), "friends singing karaoke"),
-        (("trò chơi", "game", "thử thách"), "friends playing party games"),
-        (("tiệc", "sinh nhật", "bất ngờ"), "friends birthday surprise party"),
-        (("hẹn hò", "tình yêu", "crush"), "couple funny date"),
-        (("nhảy", "múa"), "friends dancing funny"),
-        (("bạn bè", "hội bạn", "nhóm"), "friends laughing together"),
+        (("nấu ăn", "bếp", "đồ ăn", "bánh", "nhà hàng", "món ăn"), "people cooking food kitchen"),
+        (("hát", "karaoke", "ca sĩ", "âm nhạc", "biểu diễn"), "people singing music performance"),
+        (("trò chơi", "game", "thử thách", "đố vui"), "people playing games challenge"),
+        (("tiệc", "sinh nhật", "bất ngờ", "lễ hội", "sự kiện"), "birthday celebration party crowd"),
+        (("hẹn hò", "tình yêu", "crush", "cặp đôi"), "couple romantic date"),
+        (("nhảy", "múa", "vũ đạo"), "people dancing choreography"),
+        (("bạn bè", "hội bạn", "nhóm", "tình bạn"), "friends talking laughing together"),
+        (("điện thoại", "smartphone", "ứng dụng", "mạng xã hội", "livestream"), "person using smartphone social media"),
+        (("máy tính", "laptop", "công nghệ", "trí tuệ nhân tạo", "robot"), "computer technology artificial intelligence"),
+        (("văn phòng", "công việc", "đi làm", "họp", "nhân viên"), "modern office people working meeting"),
+        (("trường học", "sinh viên", "học sinh", "lớp học", "thi cử"), "students studying classroom school"),
+        (("du lịch", "sân bay", "máy bay", "khách sạn", "đường phố"), "travel city airport people walking"),
+        (("xe hơi", "ô tô", "xe máy", "giao thông", "tàu điện"), "urban traffic cars public transportation"),
+        (("bóng đá", "bóng rổ", "thể thao", "thi đấu", "vận động viên"), "sports people playing football basketball"),
+        (("mua sắm", "cửa hàng", "thời trang", "quần áo", "mỹ phẩm"), "shopping fashion retail store"),
+        (("tiền bạc", "kinh doanh", "đầu tư", "thị trường", "tài chính"), "business finance stock market office"),
+        (("bệnh viện", "bác sĩ", "điều dưỡng", "sức khỏe", "y tế"), "hospital doctor healthcare medical"),
+        (("thiên nhiên", "núi", "biển", "rừng", "thời tiết"), "nature landscape ocean forest"),
     ]
     for needles, query in mappings:
         # Match whole Vietnamese words/phrases only: e.g. "hát" must not
