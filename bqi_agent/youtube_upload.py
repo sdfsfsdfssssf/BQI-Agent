@@ -86,14 +86,18 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
     key = "long_video" if video_format == "long" else "short_video"
     script = idea["scripts"][key]
     approval = script.get("approval") or {}
+    expected_script_hash = scripts_sha256(idea.get("scripts") or {})
     if not (
         script.get("status") == "approved"
-        and approval.get("approval_method") == "automated_quality_gate"
+        and approval.get("approval_method") == "hash_bound_human_editorial_review"
         and approval.get("passed") is True
+        and approval.get("script_sha256") == expected_script_hash
+        and bool(str(approval.get("reviewer", "")).strip())
+        and bool(str(approval.get("approved_at", "")).strip())
         and bool(approval.get("checks"))
         and all((approval.get("checks") or {}).values())
     ):
-        raise RuntimeError("Chặn upload: kịch bản chưa vượt qua automated_quality_gate.")
+        raise RuntimeError("Chặn upload: thiếu phê duyệt biên tập của người duyệt hoặc hash kịch bản không khớp.")
     manifest_path = plan_file.parent / "production" / f"idea-{rank:02d}-{video_format}-manifest.json"
     if not manifest_path.is_file():
         raise FileNotFoundError("Không tìm thấy production manifest.")
@@ -109,35 +113,24 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
         and not (voice_report.get("unmapped_speakers_using_default_voice") or [])
     ):
         raise RuntimeError("Chặn upload: chưa có voice preset riêng cho từng nhân vật.")
-    visuals_folder = plan_file.parent / "production" / f"idea-{rank:02d}-{video_format}"
-    visuals_path = visuals_folder / "stock-footage-manifest.json"
-    if not visuals_path.is_file():
-        visuals_path = visuals_folder / "visuals-manifest.json"
-    if not visuals_path.is_file():
-        raise RuntimeError("Chặn upload: thiếu manifest footage thật.")
-    visuals = json.loads(visuals_path.read_text(encoding="utf-8"))
-    scenes = script.get("sections") if video_format == "long" else script.get("beats")
-    stock_assets = visuals.get("assets") or []
-    stock_files = visuals.get("files") or []
+    source_media = manifest.get("source_video_metadata") or {}
+    source_url = str(source_media.get("source_url", "")).strip()
+    source_host = (urlsplit(source_url).hostname or "").lower()
+    source_path = Path(str(source_media.get("local_path", "")))
+    supported_hosts = {
+        "bilibili.com", "www.bilibili.com", "m.bilibili.com",
+        "youtube.com", "www.youtube.com", "youtu.be",
+        "douyin.com", "www.douyin.com", "v.douyin.com",
+    }
     if not (
-        visuals.get("asset_origin") == "licensed_stock_video_api"
-        and len(stock_assets) == len(scenes or [])
-        and len(stock_files) == len(scenes or [])
-        and all(Path(p).is_file() and Path(p).suffix.lower() == ".mp4" for p in stock_files)
-        and all(
-            (
-                asset.get("provider") == "Pixabay"
-                and asset.get("license") == "Pixabay Content License"
-                and str(asset.get("source_url", "")).startswith("https://pixabay.com/videos/")
-            ) or (
-                asset.get("provider") == "Pexels"
-                and asset.get("license") == "Pexels License"
-                and str(asset.get("source_url", "")).startswith("https://www.pexels.com/video/")
-            )
-            for asset in stock_assets
-        )
+        source_media.get("status") == "downloaded"
+        and urlsplit(source_url).scheme == "https"
+        and source_host in supported_hosts
+        and len(str(source_media.get("authorization_basis", "")).strip()) >= 8
+        and source_path.is_file()
+        and source_path.stat().st_size > 0
     ):
-        raise RuntimeError("Chặn upload: video phải có footage thật đủ cho mọi cảnh.")
+        raise RuntimeError("Chặn upload: thiếu video nguồn thực tế hoặc căn cứ quyền tải/sử dụng hợp lệ.")
     video = Path(video_path)
     qc_path = video.with_suffix(".qc.json")
     if not qc_path.is_file():
@@ -145,6 +138,9 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
     qc = json.loads(qc_path.read_text(encoding="utf-8"))
     if qc.get("passed_preview_technical_qc") is not True:
         raise RuntimeError("Chặn upload: technical QC chưa đạt (bao gồm kiểm tra có âm thanh).")
+    qc_checks = qc.get("checks") or {}
+    if qc_checks.get("has_audio") is not True or qc_checks.get("has_embedded_subtitles") is not True:
+        raise RuntimeError("Chặn upload: video thiếu âm thanh hoặc phụ đề nhúng đã xác minh.")
     if not all(env.get(name) for name in ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN")):
         raise RuntimeError("Thiếu OAuth YouTube secrets; chưa bắt đầu upload.")
     if manifest.get("publishing_status") in {"uploading", "reconciliation_required"}:
@@ -156,14 +152,7 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
         "Nội dung giải trí từ kênh CHUYỆN SAU 0 GIỜ.\n\n"
         "Video được sản xuất từ nội dung nguồn đã xác minh, bản dịch được cung cấp và vượt qua kiểm tra tự động."
     )
-    attributions = manifest.get("attributions") or []
-    if attributions:
-        description += "\n\nGhi công và giấy phép do nhà cung cấp công bố:\n" + "\n".join(attributions)
-    stock_credits = [
-        f"- Footage: {asset.get('creator') or 'Pixabay contributor'} / Pixabay: {asset.get('source_url')}"
-        for asset in stock_assets
-    ]
-    description += "\n\nNguồn footage:\n" + "\n".join(stock_credits)
+    description += "\n\nNguồn video: " + source_url
     try:
         result = upload_video(video, script["working_title"], description=description,
                               privacy_status=privacy_status, environ=env)
