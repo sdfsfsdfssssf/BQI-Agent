@@ -202,8 +202,8 @@ def synthesize_plan_item(
     provider = os.environ.get("BQI_TTS_PROVIDER", "vieneu").casefold()
     if provider == "vieneu":
         voice_name = os.environ.get("BQI_TTS_VOICE", "Thái Sơn")
-        speaker_map = _speaker_voice_map(os.environ.get("BQI_TTS_SPEAKER_MAP_JSON"))
         try:
+            speaker_map = _speaker_voice_map(os.environ.get("BQI_TTS_SPEAKER_MAP_JSON"))
             result, voice_report = synthesize_natural_script(
                 script, output_path, default_voice=voice_name, speaker_voices=speaker_map
             )
