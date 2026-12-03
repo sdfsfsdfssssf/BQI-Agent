@@ -7,7 +7,7 @@ from typing import Any
 
 from .config import ROOT
 from .qc import quality_report
-from .research import collect_with_diagnostics
+from .research import collect
 from .scoring import rank_items
 from .production import prepare_production_package
 from .visuals import create_visual_package
@@ -78,7 +78,8 @@ def _load_editorial_approval() -> dict[str, Any] | None:
     return approval
 
 def build_plan(config: dict[str, Any]) -> dict[str, Any]:
-    raw, research_diagnostics = collect_with_diagnostics(config)
+    raw = collect(config)
+    research_diagnostics = getattr(raw, "diagnostics", {"providers": {}, "errors": [], "empty_queries": []})
     external_evidence = _load_external_source_evidence()
     ranked = rank_items(raw, config)
     accepted = [item for item in ranked if item["accepted"]]

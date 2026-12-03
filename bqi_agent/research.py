@@ -185,7 +185,14 @@ def collect_with_diagnostics(config: dict[str, Any]) -> tuple[list[dict[str, Any
     return collected, diagnostics
 
 
+class ResearchResults(list):
+    """List-compatible research output carrying provider diagnostics."""
+    def __init__(self, items: list[dict[str, Any]], diagnostics: dict[str, Any]):
+        super().__init__(items)
+        self.diagnostics = diagnostics
+
+
 def collect(config: dict[str, Any]) -> list[dict[str, Any]]:
-    """Compatibility wrapper for callers that only need collected records."""
-    items, _diagnostics = collect_with_diagnostics(config)
-    return items
+    """Return list-compatible records and retain source diagnostics."""
+    items, diagnostics = collect_with_diagnostics(config)
+    return ResearchResults(items, diagnostics)
