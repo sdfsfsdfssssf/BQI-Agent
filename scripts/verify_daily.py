@@ -90,7 +90,13 @@ def main() -> int:
             raise SystemExit("Không tìm thấy output/plan-*.json")
         plan_path = plans[-1]
     outputs = verify_plan(plan_path)
-    print("Daily deliverables verified:")
+    if not outputs:
+        print(
+            "Daily deliverable status: BLOCKED (no approved video outputs). "
+            "Workflow completed safely; this is not a production success."
+        )
+        return 0
+    print(f"Daily deliverables verified: {len(outputs)} video(s)")
     for path in outputs:
         print(f" - {path}")
     return 0
