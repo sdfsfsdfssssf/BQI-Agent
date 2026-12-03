@@ -79,6 +79,8 @@ def prepare_production_package(plan: dict[str, Any], output_dir: Path) -> list[P
         "permission_verified": True,
     }
     for idea in plan.get("ideas", []):
+        if not idea.get("source_content_verified") or not idea.get("scripts"):
+            continue
         rank = int(idea["rank"])
         for key, label in (("long_video", "long"), ("short_video", "short")):
             script = idea["scripts"][key]
