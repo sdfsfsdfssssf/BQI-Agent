@@ -7,10 +7,15 @@ from datetime import datetime
 from typing import Any
 
 
-def _json_object(raw: str, label: str) -> dict[str, Any]:
+def _json_value(raw: str, label: str) -> Any:
     value: Any = json.loads(raw)
     if isinstance(value, str):
         value = json.loads(value)
+    return value
+
+
+def _json_object(raw: str, label: str) -> dict[str, Any]:
+    value = _json_value(raw, label)
     if not isinstance(value, dict):
         raise ValueError(f"{label} must be a JSON object")
     return value
@@ -32,15 +37,22 @@ def validate_production_inputs(
         )
 
     try:
-        evidence = _json_object(source_evidence_raw, "source evidence")
+        evidence_value = _json_value(source_evidence_raw, "source evidence")
+        if isinstance(evidence_value, dict):
+            evidence_items = [evidence_value]
+        elif isinstance(evidence_value, list) and evidence_value and all(isinstance(x, dict) for x in evidence_value):
+            evidence_items = evidence_value
+        else:
+            raise ValueError("source evidence must be an object or a non-empty array of objects")
     except (json.JSONDecodeError, TypeError, ValueError) as exc:
-        evidence = {}
+        evidence_items = []
         ready = False
         reasons.append(f"source evidence: {exc}")
 
     speakers = {
         str(segment.get("speaker", "")).strip()
-        for segment in evidence.get("segments", [])
+        for package in evidence_items
+        for segment in package.get("segments", [])
         if isinstance(segment, dict) and str(segment.get("speaker", "")).strip()
     }
     try:
@@ -75,9 +87,12 @@ def validate_production_inputs(
         approval_title = str(approval.get("matched_trend_title", "")).strip()
         if not approval_title:
             raise ValueError("matched_trend_title is missing")
-        evidence_title = str(evidence.get("matched_trend_title", "")).strip()
-        if evidence_title and approval_title.casefold() != evidence_title.casefold():
-            raise ValueError("editorial approval trend does not match the supplied source evidence")
+        evidence_titles = {
+            str(item.get("matched_trend_title", "")).strip().casefold()
+            for item in evidence_items if str(item.get("matched_trend_title", "")).strip()
+        }
+        if evidence_titles and approval_title.casefold() not in evidence_titles:
+            raise ValueError("editorial approval trend does not match any supplied source evidence package")
         try:
             timestamp = datetime.fromisoformat(str(approval.get("approved_at", "")).replace("Z", "+00:00"))
         except ValueError as exc:
@@ -98,11 +113,8 @@ def _load_input(raw_name: str, path_name: str, default_path: str,
         return raw
     if raw:
         try:
-            value = json.loads(raw)
-            if isinstance(value, str):
-                value = json.loads(value)
-            if isinstance(value, dict):
-                return raw
+            _json_value(raw, raw_name)
+            return raw
         except (json.JSONDecodeError, TypeError, ValueError):
             pass
     path = os.environ.get(path_name, default_path)
@@ -126,7 +138,7 @@ def main() -> int:
     output_path = os.environ.get("GITHUB_OUTPUT")
     if output_path:
         with open(output_path, "a", encoding="utf-8") as output:
-            output.write(f"ready={'true' if ready else 'false'}\n")
+            output.write(f"ready={'true' if ready else 'false'}\\n")
     print("Production inputs:", "ready" if ready else "not ready; research-only mode")
     for reason in reasons:
         print(" -", reason)
