@@ -183,5 +183,46 @@ class PipelineSourceGuardTests(unittest.TestCase):
 
 
 
+    @patch("bqi_agent.pipeline.fetch_bilibili_public_subtitles")
+    @patch("bqi_agent.pipeline._load_external_source_evidence", return_value=None)
+    @patch("bqi_agent.pipeline.collect")
+    @patch("bqi_agent.pipeline.rank_items")
+    def test_bilibili_public_subtitle_checks_are_called_for_at_most_three_leads(
+        self, rank_items, collect, _evidence, fetch_subtitles
+    ):
+        items = [{
+            "title": f"Bilibili candidate {i}",
+            "url": f"https://www.bilibili.com/video/BV1rJQoB4Ev{i}",
+            "platform": "Bilibili",
+            "source": "Bilibili",
+            "language": "zh-CN",
+            "region": "CN",
+            "discovery_type": "platform_search_metadata",
+            "score": 10 - i,
+            "reasons": ["test"],
+            "accepted": True,
+        } for i in range(1, 5)]
+        collect.return_value = items
+        rank_items.return_value = items
+        fetch_subtitles.return_value = {
+            "status": "no_public_subtitles",
+            "content_verified": False,
+            "rights_verified": False,
+        }
+        config = {
+            "channel_name": "BQI",
+            "channel_handle": "@bqi",
+            "daily_targets": {"long_video": 1, "short_video": 1},
+        }
+        plan = pipeline.build_plan(config)
+        self.assertEqual(fetch_subtitles.call_count, 3)
+        self.assertEqual(len(plan["ideas"]), 4)
+        self.assertEqual(
+            [idea["public_subtitle_check"].get("status") for idea in plan["ideas"]],
+            ["no_public_subtitles"] * 3 + [None],
+        )
+        self.assertEqual(plan["verified_source_count"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

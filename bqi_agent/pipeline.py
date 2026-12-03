@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import ROOT
+from .bilibili_subtitles import fetch_bilibili_public_subtitles
 from .qc import quality_report
 from .research import collect
 from .scoring import rank_items
