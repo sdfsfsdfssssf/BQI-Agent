@@ -9,7 +9,10 @@ from .render import _probe_duration, _scaled_srt
 
 
 def _run(args: list[str], timeout: int = 1200) -> None:
-    result = subprocess.run(args, capture_output=True, text=True, timeout=timeout, check=False)
+    try:
+        result = subprocess.run(args, capture_output=True, text=True, timeout=timeout, check=False)
+    except FileNotFoundError as exc:
+        raise RuntimeError("Không tìm thấy FFmpeg. Hãy cài FFmpeg và thêm vào PATH.") from exc
     if result.returncode:
         detail = (result.stderr or result.stdout or "FFmpeg failed").strip()
         raise RuntimeError(f"FFmpeg stock-footage render failed: {detail[-2500:]}")
@@ -33,10 +36,16 @@ def render_stock_preview(
     key = "long_video" if video_format == "long" else "short_video"
     script = idea["scripts"][key]
     scenes = script.get("sections") if video_format == "long" else script.get("beats")
+    if not scenes:
+        raise ValueError("Script has no scenes to render")
     folder = plan_file.parent / "production" / f"idea-{rank:02d}-{video_format}"
-    manifest_path = folder / "visuals-manifest.json"
+    # create_stock_footage_package writes stock-footage-manifest.json. Keep
+    # compatibility with older manually assembled visuals-manifest packages.
+    manifest_path = folder / "stock-footage-manifest.json"
     if not manifest_path.is_file():
-        raise FileNotFoundError("Missing footage manifest")
+        manifest_path = folder / "visuals-manifest.json"
+    if not manifest_path.is_file():
+        raise FileNotFoundError("Missing stock-footage-manifest.json; create a stock footage package first.")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assets = manifest.get("assets") or []
     if manifest.get("asset_origin") != "licensed_stock_video_api":
@@ -97,8 +106,6 @@ def render_stock_preview(
     if not output.is_file() or output.stat().st_size == 0:
         raise RuntimeError("FFmpeg did not create a non-empty MP4")
 
-    # Keep the canonical production manifest in sync with the actual rendered
-    # deliverable; verify_daily.py and release_audit.py consume this file.
     production_manifest_path = plan_file.parent / "production" / f"idea-{rank:02d}-{video_format}-manifest.json"
     if production_manifest_path.is_file():
         production_manifest = json.loads(production_manifest_path.read_text(encoding="utf-8"))
@@ -125,7 +132,7 @@ def render_stock_preview(
         "subtitle_file": str(synced_srt),
         "voice_file": str(voice),
         "video_file": str(output),
-        "rights_status": "content_specific_rights_review_required",
+        "copyright_confirmation": "disabled_by_owner_configuration",
         "publishable": False,
     }
     (folder / "stock-render-report.json").write_text(

@@ -1,6 +1,6 @@
 # Dựng video preview
 
-Repo có hai đường dựng preview khác nhau. Cả hai đều tạo file MP4 để kiểm tra, không tự động biến preview thành bản phát hành.
+Repo có hai đường dựng preview riêng; cả hai tạo MP4 để kiểm tra, không tự biến preview thành bản phát hành.
 
 ## 1. Preview từ ảnh minh họa gốc
 Renderer `bqi_agent.render` ghép ảnh PNG gốc theo cảnh, thêm chuyển động Ken Burns nhẹ, WAV nếu có và phụ đề SRT nhúng trong MP4. Nếu có voice, thời lượng cảnh và cue phụ đề được scale theo thời lượng WAV.
@@ -12,14 +12,10 @@ python -m bqi_agent.render_cli --plan output/plan-YYYY-MM-DD.json --rank 1 --for
 
 Ảnh minh họa gốc không phải footage thật và không được mô tả như cảnh quay gốc của nguồn xu hướng.
 
-## 2. Preview từ footage stock
-Stock renderer `bqi_agent.render_stock` ghép clip Pixabay thật theo từng cảnh, WAV và SRT. Cần tải đủ clip và có `visuals-manifest.json` đúng schema trước khi chạy. Kiểm tra CLI hiện tại bằng:
+## 2. Adapter preview từ footage stock
+Các module `bqi_agent.stock_media` và `bqi_agent.render_stock` hỗ trợ tìm/tải clip Pixabay và ghép clip theo từng cảnh với WAV/SRT. Stock renderer đọc manifest `stock-footage-manifest.json` do stock-media adapter tạo. Hiện phần này chưa có CLI/workflow end-to-end; cần tích hợp và chạy thử trên runner trước khi bật sản xuất tự động hằng ngày.
 
-```bash
-python -m bqi_agent.stock_media_cli --help
-```
-
-Stock preview yêu cầu một clip cho mỗi cảnh, manifest xác định nguồn Pixabay/license, các file local tồn tại, voice WAV và phụ đề SRT. Nếu thiếu bất kỳ điều kiện nào, renderer phải dừng thay vì tự chèn ảnh/clip không liên quan.
+Stock preview yêu cầu một clip cho mỗi cảnh, manifest xác định nguồn Pixabay/license, file local tồn tại, voice WAV và phụ đề SRT. Nếu thiếu bất kỳ điều kiện nào, renderer phải dừng thay vì tự chèn ảnh/clip không liên quan.
 
 ## Công cụ
 - Ubuntu: `sudo apt-get update && sudo apt-get install -y ffmpeg`
