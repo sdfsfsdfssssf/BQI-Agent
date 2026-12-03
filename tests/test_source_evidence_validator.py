@@ -12,6 +12,8 @@ class SourceEvidenceValidatorTests(unittest.TestCase):
             "working_title_vi": "Câu chuyện đảo chiều bất ngờ",
             "content_verified": True,
             "verification_method": "Đối chiếu video nguồn và transcript",
+            "download_authorized": True,
+            "download_authorization_basis": "Video do BQI sở hữu",
             "translation_metadata": {"status": "human_supplied"},
             "segments": [{
                 "source_text": f"原文 {index}",
