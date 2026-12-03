@@ -32,6 +32,12 @@ class ScoringTests(unittest.TestCase):
         _, _, accepted = score_item({"title": "Phim ngắn hài hước khiến khán giả bật cười"}, CONFIG)
         self.assertTrue(accepted)
 
+    def test_chinese_short_comedy_metadata_is_ranked(self):
+        score, reasons, accepted = score_item({"title": "抖音热门搞笑短视频：生活反转挑战"}, CONFIG)
+        self.assertGreaterEqual(score, 2)
+        self.assertTrue(accepted)
+        self.assertTrue(any("搞笑" in item or "短视频" in item for item in reasons))
+
 
 if __name__ == "__main__":
     unittest.main()
