@@ -217,7 +217,7 @@ def render_scene_card(title: str, body: str, output_path: str | Path,
     _draw_story_stage(draw, stage_box, scene_index, title)
     footer_y = height - int(height * .08)
     draw.line((margin, footer_y, width - margin, footer_y), fill=(75, 91, 125), width=2)
-    draw.text((margin, footer_y + 12), "NỘI DUNG HƯ CẤU • HÌNH ẢNH MINH HỌA TỰ TẠO",
+    draw.text((margin, footer_y + 12), "ĐỒ HỌA MINH HỌA • KHÔNG PHẢI CẢNH NGUỒN",
               font=_font(max(16, int(width * .014))), fill=(145, 160, 188))
     path = Path(output_path)
     path.parent.mkdir(parents=True, exist_ok=True)
