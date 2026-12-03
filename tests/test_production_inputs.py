@@ -117,6 +117,42 @@ class ProductionInputValidationTests(unittest.TestCase):
         self.assertFalse(ready)
         self.assertTrue(any("SHA-256" in reason for reason in reasons))
 
+    def test_accepts_multiple_source_packages_and_unions_speaker_mappings(self):
+        evidence, approval, _ = self.package()
+        packages = json.loads(evidence)
+        packages.append({
+            "matched_trend_title": "Another verified trend",
+            "segments": [{"speaker": "Character B"}],
+        })
+        voices = {"Host": "Thái Sơn", "Character A": "Mai Anh", "Character B": "Minh Khang"}
+        ready, reasons = validate_production_inputs(
+            json.dumps(packages), approval, json.dumps(voices), source_evidence_valid=True
+        )
+        self.assertTrue(ready)
+        self.assertEqual(reasons, [])
+
+    def test_accepts_approval_matching_one_of_multiple_source_packages(self):
+        evidence, approval, voices = self.package()
+        packages = json.loads(evidence)
+        packages.append({"matched_trend_title": "Another verified trend", "segments": []})
+        ready, reasons = validate_production_inputs(
+            json.dumps(packages), approval, voices, source_evidence_valid=True
+        )
+        self.assertTrue(ready)
+        self.assertEqual(reasons, [])
+
+    def test_blocks_approval_not_matching_any_source_package(self):
+        evidence, approval, voices = self.package()
+        packages = json.loads(evidence)
+        packages.append({"matched_trend_title": "Another verified trend", "segments": []})
+        value = json.loads(approval)
+        value["matched_trend_title"] = "Unrelated title"
+        ready, reasons = validate_production_inputs(
+            json.dumps(packages), json.dumps(value), voices, source_evidence_valid=True
+        )
+        self.assertFalse(ready)
+        self.assertTrue(any("does not match any supplied" in reason for reason in reasons))
+
 
 if __name__ == "__main__":
     unittest.main()
