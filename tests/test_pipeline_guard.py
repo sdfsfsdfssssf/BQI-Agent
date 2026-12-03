@@ -57,7 +57,7 @@ class PipelineSourceGuardTests(unittest.TestCase):
 
     @patch("bqi_agent.pipeline.collect")
     @patch("bqi_agent.pipeline.rank_items")
-    def test_verified_transcript_still_cannot_trigger_unrelated_fiction(self, rank_items, collect):
+    def test_transcript_flag_alone_does_not_create_a_source_package(self, rank_items, collect):
         collect.return_value = [{"title": "Chinese short drama plot", "url": "https://news.example/item"}]
         rank_items.return_value = [{
             **collect.return_value[0], "score": 5, "reasons": ["test"], "accepted": True,
@@ -73,7 +73,7 @@ class PipelineSourceGuardTests(unittest.TestCase):
             "daily_targets": {"long_video": 1, "short_video": 1},
         }
         plan = pipeline.build_plan(config)
-        self.assertTrue(plan["ideas"][0]["source_evidence_supplied"])
+        self.assertFalse(plan["ideas"][0]["source_evidence_supplied"])
         self.assertEqual(plan["ideas"][0]["scripts"], {})
         self.assertFalse(plan["source_led_script_engine_ready"])
 
