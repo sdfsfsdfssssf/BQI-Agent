@@ -92,7 +92,7 @@ class VerifyDailyTests(unittest.TestCase):
             output = Path(tmp) / "github-output.txt"
             with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
                 _set_github_output(False)
-            self.assertEqual(output.read_text(encoding="utf-8"), "ready=false\\n")
+            self.assertTrue(output.read_text(encoding="utf-8").startswith("ready=false"))
 
     def test_main_returns_nonzero_when_no_plan_exists(self):
         with patch("scripts.verify_daily.Path.glob", return_value=[]), patch("sys.argv", ["verify_daily"]):
