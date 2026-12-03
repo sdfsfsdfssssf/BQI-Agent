@@ -354,7 +354,7 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
                     })
                     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
                     print(f"Source video technical QC {video_format}: {report['passed_preview_technical_qc']}")
-            except (RuntimeError, ValueError, FileNotFoundError, OSError) as exc:
+            except Exception as exc:
                 reason = f"{type(exc).__name__}: {exc}"
                 print(f"PRODUCTION BLOCKED: source download/edit failed: {reason}")
                 for video_format in ("long", "short"):
