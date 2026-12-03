@@ -31,7 +31,7 @@ class SourceRenderTests(unittest.TestCase):
                 Path(command[-1]).write_bytes(b"rendered")
                 return SimpleNamespace(returncode=0, stderr="", stdout="")
 
-            with patch("bqi_agent.render_source._probe_duration", side_effect=[10.0, 8.0]), patch(
+            with patch("bqi_agent.render_source._probe_duration", side_effect=[8.0, 10.0]), patch(
                 "bqi_agent.render_source.subprocess.run", side_effect=fake_run
             ) as run:
                 result = render_source_video(source, voice, subtitles, output, "short")
@@ -46,7 +46,7 @@ class SourceRenderTests(unittest.TestCase):
     def test_blocks_when_source_is_shorter_than_narration(self):
         with tempfile.TemporaryDirectory() as tmp:
             source, voice, subtitles, output = self._inputs(Path(tmp))
-            with patch("bqi_agent.render_source._probe_duration", side_effect=[4.0, 8.0]), patch(
+            with patch("bqi_agent.render_source._probe_duration", side_effect=[8.0, 4.0]), patch(
                 "bqi_agent.render_source.subprocess.run"
             ) as run:
                 with self.assertRaisesRegex(ValueError, "không lặp footage"):
