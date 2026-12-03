@@ -7,7 +7,7 @@ class SourceEvidenceValidatorTests(unittest.TestCase):
     def valid_package(self):
         return {
             "matched_trend_title": "Trend title",
-            "source_url": "https://source.example/video/1",
+            "source_url": "https://www.douyin.com/video/1234567890",
             "platform": "Douyin",
             "working_title_vi": "Câu chuyện đảo chiều bất ngờ",
             "content_verified": True,
@@ -25,6 +25,12 @@ class SourceEvidenceValidatorTests(unittest.TestCase):
 
     def test_accepts_complete_source_package(self):
         self.assertEqual(validate_source_evidence(self.valid_package()), [])
+
+    def test_rejects_host_not_supported_by_downloader(self):
+        package = self.valid_package()
+        package["source_url"] = "https://example.com/video/1"
+        self.assertTrue(any("host được downloader hỗ trợ" in error
+                            for error in validate_source_evidence(package)))
 
     def test_rejects_machine_translation_pending_review(self):
         package = self.valid_package()
