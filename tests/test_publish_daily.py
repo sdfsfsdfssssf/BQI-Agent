@@ -19,7 +19,7 @@ class PublishDailyTests(unittest.TestCase):
             (root / "release-readiness.json").write_text(json.dumps({
                 "publish_private_ready": True, "publish_public_ready": False,
             }), encoding="utf-8")
-            (root / "plan-2026-12-03.json").write_text(json.dumps({"ideas": []}), encoding="utf-8")
+            (root / "plan-2026-12-03.json").write_text(json.dumps({"ideas": [{"rank": 1}]}), encoding="utf-8")
             env = {
                 "YOUTUBE_CLIENT_ID": "client",
                 "YOUTUBE_CLIENT_SECRET": "secret",
@@ -40,7 +40,7 @@ class PublishDailyTests(unittest.TestCase):
             (root / "release-readiness.json").write_text(json.dumps({
                 "publish_private_ready": True, "publish_public_ready": False,
             }), encoding="utf-8")
-            (root / "plan-2026-12-03.json").write_text(json.dumps({"ideas": []}), encoding="utf-8")
+            (root / "plan-2026-12-03.json").write_text(json.dumps({"ideas": [{"rank": 1}]}), encoding="utf-8")
             manifest_dir = root / "production"
             manifest_dir.mkdir()
             (manifest_dir / "idea-01-long-manifest.json").write_text(json.dumps({
