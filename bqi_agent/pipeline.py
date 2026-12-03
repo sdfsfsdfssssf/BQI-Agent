@@ -111,8 +111,17 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     accepted = [item for item in ranked if item["accepted"]]
     top = accepted[:8]
     if not top:
-        # Retain one HTTPS discovery lead for a clearly labeled metadata-only fallback.
+        # Retain one HTTPS discovery lead for metadata-only commentary; if all providers are down, use an original evergreen explainer.
         top = [item for item in ranked if str(item.get('url', '')).startswith('https://')][:1]
+    if not top:
+        top = [{
+            "title": "Cách kiểm tra xu hướng video trước khi tin và chia sẻ",
+            "url": "https://www.youtube.com/@BQI.P11",
+            "source": "BQI biên tập gốc", "language": "vi", "region": "VN",
+            "discovery_type": "original_evergreen_fallback",
+            "score": 0, "reasons": ["Nguồn xu hướng tạm thời không khả dụng; dùng nội dung evergreen gốc."],
+            "accepted": False, "collected_at": datetime.now(timezone.utc).isoformat(),
+        }]
     subtitle_checks = 0
     subtitle_provider_blocked = False
     blocked_statuses = {"endpoint_blocked_http_412", "rate_limited", "access_denied"}
@@ -168,6 +177,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         if not scripts:
             try:
                 scripts = build_original_trend_scripts(item)
+                production_mode = str(scripts.get("production_mode") or production_mode)
             except (TypeError, ValueError) as exc:
                 adaptation_error = str(exc)
         has_long_draft = bool(scripts.get("long_video", {}).get("sections"))
@@ -180,10 +190,10 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         qc = {
             "passed_structure": structure_ready,
             "approved_for_production": editorially_approved,
-            "approved_for_publishing": editorially_approved and production_mode != "original_metadata_commentary",
+            "approved_for_publishing": editorially_approved and not production_mode.startswith("original_"),
             "status": (
                 "original_metadata_preview_only_not_publishable"
-                if editorially_approved and production_mode == "original_metadata_commentary" else
+                if editorially_approved and production_mode.startswith("original_") else
                 "automated_quality_gate_passed_waiting_assets_and_technical_qc"
                 if editorially_approved else
                 "draft_needs_human_editorial_review" if structure_ready else
