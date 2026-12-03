@@ -111,6 +111,49 @@ class ResearchTests(unittest.TestCase):
         self.assertEqual(len(diagnostics["errors"]), 1)
         self.assertEqual(diagnostics["errors"][0]["provider"], "bilibili")
 
+    @patch("bqi_agent.research.urllib.request.urlopen")
+    def test_bilibili_search_falls_back_to_all_search_on_http_412(self, urlopen):
+        from urllib.error import HTTPError
+        class Response:
+            def __init__(self, payload): self.payload = payload
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, _limit): return json.dumps(self.payload).encode("utf-8")
+        fallback_payload = {
+            "code": 0,
+            "data": {"result": [
+                {"result_type": "bili_user", "data": []},
+                {"result_type": "video", "data": [{
+                    "bvid": "BV1fallback", "title": "<em>反转剧情</em> 爆笑",
+                    "arcurl": "http://www.bilibili.com/video/av123",
+                    "author": "Creator", "play": 9000, "duration": "01:30",
+                    "pubdate": 1764700000, "description": "简介",
+                }]},
+            ]},
+        }
+        urlopen.side_effect = [
+            HTTPError("https://api.bilibili.com/x/web-interface/search/type", 412, "Precondition Failed", {}, None),
+            Response(fallback_payload),
+        ]
+        items = research.bilibili_search("反转剧情", limit=5)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["title"], "反转剧情 爆笑")
+        self.assertEqual(items[0]["url"], "https://www.bilibili.com/video/BV1fallback")
+        self.assertEqual(items[0]["views"], 9000)
+        self.assertIn("/search/all/v2", items[0]["discovery_endpoint"])
+        self.assertFalse(items[0]["content_verified"])
+        self.assertFalse(items[0]["rights_verified"])
+        self.assertEqual(urlopen.call_count, 2)
+
+    @patch("bqi_agent.research.urllib.request.urlopen")
+    def test_bilibili_search_does_not_retry_or_fallback_for_other_http_errors(self, urlopen):
+        from urllib.error import HTTPError
+        urlopen.side_effect = HTTPError("https://api.bilibili.com", 429, "Too Many Requests", {}, None)
+        result = research.bilibili_search("搞笑短剧")
+        self.assertEqual(len(result), 1)
+        self.assertIn("HTTP 429", result[0]["error"])
+        self.assertEqual(urlopen.call_count, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

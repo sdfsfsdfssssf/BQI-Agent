@@ -11,6 +11,7 @@ from typing import Any
 
 
 BILIBILI_SEARCH_ENDPOINT = "https://api.bilibili.com/x/web-interface/search/type"
+BILIBILI_FALLBACK_SEARCH_ENDPOINT = "https://api.bilibili.com/x/web-interface/search/all/v2"
 
 
 def google_news_rss(
@@ -58,70 +59,96 @@ def google_news_rss(
     return items
 
 
-def bilibili_search(query: str, limit: int = 15) -> list[dict[str, Any]]:
-    """Discover Bilibili video metadata via its public search endpoint.
+def _bilibili_video_items(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """Normalize both categorized-search and all-search response shapes."""
+    data = payload.get("data") or {}
+    result = data.get("result") or []
+    if not isinstance(result, list):
+        return []
+    for group in result:
+        if isinstance(group, dict) and group.get("result_type") == "video":
+            return [x for x in (group.get("data") or []) if isinstance(x, dict)]
+    # The categorized endpoint returns video records directly.
+    return [x for x in result if isinstance(x, dict)]
 
-    Returned metadata is only a lead for human/source verification. It is not a
-    transcript, proof of trend rank, permission to download, or reuse rights.
+
+def bilibili_search(query: str, limit: int = 15) -> list[dict[str, Any]]:
+    """Discover Bilibili metadata; use all-search fallback on HTTP 412.
+
+    Search results are leads only, never transcripts, trend-rank proof, or
+    permission to download/reuse source footage.
     """
     query = str(query).strip()
     if not query:
         return []
+    safe_limit = max(1, min(int(limit), 20))
+    headers = {
+        "User-Agent": "Mozilla/5.0",
+        "Referer": "https://www.bilibili.com/",
+        "Accept": "application/json",
+    }
     params = urllib.parse.urlencode({
-        "search_type": "video",
-        "keyword": query[:80],
-        "order": "click",
-        "duration": 0,
-        "page": 1,
-        "page_size": max(1, min(int(limit), 20)),
+        "search_type": "video", "keyword": query[:80], "order": "click",
+        "duration": 0, "page": 1, "page_size": safe_limit,
     })
-    request = urllib.request.Request(
-        f"{BILIBILI_SEARCH_ENDPOINT}?{params}",
-        headers={
-            "User-Agent": "Mozilla/5.0 (compatible; BQI-Agent/1.0; public metadata discovery)",
-            "Referer": "https://www.bilibili.com/",
-            "Accept": "application/json",
-        },
-    )
+    endpoint = BILIBILI_SEARCH_ENDPOINT
+    request = urllib.request.Request(f"{endpoint}?{params}", headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
             payload = json.loads(response.read(3_000_000).decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        if exc.code != 412:
+            return [{"error": f"Bilibili search failed: HTTP {exc.code}", "query": query}]
+        # Hosted runner IPs can be blocked by the categorized endpoint.
+        # Switch endpoint once; never loop against a request already refused.
+        fallback_params = urllib.parse.urlencode({"keyword": query[:80], "page": 1})
+        fallback_request = urllib.request.Request(
+            f"{BILIBILI_FALLBACK_SEARCH_ENDPOINT}?{fallback_params}", headers=headers
+        )
+        try:
+            with urllib.request.urlopen(fallback_request, timeout=20) as response:
+                payload = json.loads(response.read(3_000_000).decode("utf-8"))
+            endpoint = BILIBILI_FALLBACK_SEARCH_ENDPOINT
+        except Exception as fallback_exc:
+            return [{
+                "error": f"Bilibili primary search returned HTTP 412; all-search fallback failed: {type(fallback_exc).__name__}: {fallback_exc}",
+                "query": query,
+            }]
     except Exception as exc:
         return [{"error": f"Bilibili search failed: {type(exc).__name__}: {exc}", "query": query}]
+
     if not isinstance(payload, dict) or payload.get("code") != 0:
         return [{
             "error": f"Bilibili search returned an unexpected response (code={payload.get('code') if isinstance(payload, dict) else 'invalid'}).",
             "query": query,
         }]
-    data = payload.get("data") or {}
-    results = data.get("result") or []
+    results = _bilibili_video_items(payload)
     items: list[dict[str, Any]] = []
-    for entry in results[:max(1, min(int(limit), 20))]:
-        if not isinstance(entry, dict):
-            continue
+    for entry in results[:safe_limit]:
         bvid = str(entry.get("bvid") or "").strip()
         raw_url = str(entry.get("arcurl") or "").strip()
-        url = raw_url if raw_url.startswith("https://www.bilibili.com/video/") else (
-            f"https://www.bilibili.com/video/{bvid}" if bvid else ""
-        )
+        if bvid:
+            url = f"https://www.bilibili.com/video/{bvid}"
+        elif raw_url.startswith(("https://www.bilibili.com/video/", "http://www.bilibili.com/video/")):
+            url = raw_url.replace("http://", "https://", 1)
+        else:
+            url = ""
         title = html.unescape(re.sub(r"<[^>]*>", "", str(entry.get("title") or ""))).strip()
         if not title or not url:
             continue
+        try:
+            views = int(entry.get("play") or 0)
+        except (TypeError, ValueError):
+            views = 0
         items.append({
-            "title": title,
-            "url": url,
-            "published": str(entry.get("pubdate") or ""),
+            "title": title, "url": url, "published": str(entry.get("pubdate") or ""),
             "source": f"Bilibili · {str(entry.get('author') or 'Unknown creator')}",
-            "query": query,
-            "language": "zh-CN",
-            "region": "CN",
-            "platform": "Bilibili",
-            "platform_video_id": bvid,
-            "views": int(entry.get("play") or 0),
+            "query": query, "language": "zh-CN", "region": "CN",
+            "platform": "Bilibili", "platform_video_id": bvid, "views": views,
             "duration": str(entry.get("duration") or ""),
-            "discovery_type": "platform_search_metadata",
-            "content_verified": False,
-            "rights_verified": False,
+            "description": str(entry.get("description") or entry.get("desc") or "")[:2000],
+            "discovery_endpoint": endpoint, "discovery_type": "platform_search_metadata",
+            "content_verified": False, "rights_verified": False,
             "collected_at": datetime.now(timezone.utc).isoformat(),
         })
     return items

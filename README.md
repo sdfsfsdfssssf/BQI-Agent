@@ -66,3 +66,8 @@ GitHub Actions tạo báo cáo nghiên cứu và chẩn đoán thành artifact. 
 - Không lưu API key, OAuth token hoặc mật khẩu trong mã nguồn.
 
 Xem [ROADMAP](docs/ROADMAP.md) để biết các giai đoạn tiếp theo.
+
+
+### Bilibili search fallback and runner tools
+
+The research adapter first queries the categorized video-search endpoint. If the hosted runner receives HTTP 412, it makes one request to Bilibili's all-search endpoint and extracts only the `video` result group. It does not loop against a blocked endpoint or attempt to bypass platform access controls. Both paths return discovery metadata only; transcript/content and reuse rights remain unverified. FFmpeg and ffprobe are installed on every daily runner so a later production job does not silently proceed without required media tools.
