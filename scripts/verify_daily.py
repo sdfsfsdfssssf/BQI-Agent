@@ -114,7 +114,7 @@ def main() -> int:
             print(f"DAILY STATUS: BLOCKED — {message}")
             _write_step_summary("BLOCKED", message)
             _set_github_output(False)
-            return 0
+            return 1
         plan_path = plans[-1]
     try:
         outputs = verify_plan(plan_path)
@@ -125,7 +125,7 @@ def main() -> int:
         print(f"DAILY STATUS: {status}: {message}")
         _write_step_summary(status, message)
         _set_github_output(False)
-        return 0 if _is_expected_block(message) else 2
+        return 1 if _is_expected_block(message) else 2
     _set_github_output(True)
     _write_step_summary("READY", "Đã xác minh đủ cả video dài và Short.", outputs)
     print(f"Daily deliverables verified: {len(outputs)} video(s)")
