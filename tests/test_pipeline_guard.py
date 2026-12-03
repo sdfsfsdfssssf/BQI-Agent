@@ -1,0 +1,187 @@
+import unittest
+from unittest.mock import patch
+
+from bqi_agent import pipeline
+
+
+class PipelineSourceGuardTests(unittest.TestCase):
+    @patch("bqi_agent.pipeline.collect")
+    @patch("bqi_agent.pipeline.rank_items")
+    def test_rss_only_candidate_never_gets_a_fictional_script(self, rank_items, collect):
+        collect.return_value = [{
+            "title": "中国搞笑短视频热门",
+            "url": "https://news.example/item",
+            "source": "Example",
+            "language": "zh-CN",
+            "region": "CN",
+            "discovery_type": "news_rss_metadata",
+        }]
+        rank_items.return_value = [{
+            **collect.return_value[0],
+            "score": 3,
+            "reasons": ["test"],
+            "accepted": True,
+        }]
+        config = {
+            "channel_name": "BQI",
+            "channel_handle": "@bqi",
+            "daily_targets": {"long_video": 1, "short_video": 1},
+            "publishing": {"enabled": True},
+        }
+        plan = pipeline.build_plan(config)
+        self.assertEqual(len(plan["ideas"]), 1)
+        self.assertFalse(plan["ideas"][0]["source_content_verified"])
+        self.assertEqual(plan["ideas"][0]["scripts"], {})
+        self.assertEqual(plan["verified_source_count"], 0)
+
+    @patch("bqi_agent.pipeline.collect")
+    @patch("bqi_agent.pipeline.rank_items")
+    def test_unverified_rss_is_not_counted_as_verified_even_if_flag_is_missing(self, rank_items, collect):
+        collect.return_value = [{"title": "Trend", "url": "https://news.example/item"}]
+        rank_items.return_value = [{
+            **collect.return_value[0], "score": 2, "reasons": [], "accepted": True,
+            "source_evidence": {
+                "source_url": "https://news.example/item",
+                "platform": "Google News",
+                "summary": "A" * 200,
+            },
+        }]
+        config = {
+            "channel_name": "BQI",
+            "channel_handle": "@bqi",
+            "daily_targets": {"long_video": 1, "short_video": 1},
+        }
+        plan = pipeline.build_plan(config)
+        self.assertEqual(plan["verified_source_count"], 0)
+        self.assertEqual(plan["ideas"][0]["scripts"], {})
+
+    @patch("bqi_agent.pipeline.collect")
+    @patch("bqi_agent.pipeline.rank_items")
+    def test_verified_transcript_still_cannot_trigger_unrelated_fiction(self, rank_items, collect):
+        collect.return_value = [{"title": "Chinese short drama plot", "url": "https://news.example/item"}]
+        rank_items.return_value = [{
+            **collect.return_value[0], "score": 5, "reasons": ["test"], "accepted": True,
+            "source_evidence": {
+                "source_url": "https://video.example/source",
+                "platform": "authorized source",
+                "transcript": "A verified transcript with enough words to pass the minimum content length. " * 3,
+                "content_verified": True,
+            },
+        }]
+        config = {
+            "channel_name": "BQI", "channel_handle": "@bqi",
+            "daily_targets": {"long_video": 1, "short_video": 1},
+        }
+        plan = pipeline.build_plan(config)
+        self.assertTrue(plan["ideas"][0]["source_content_verified"])
+        self.assertEqual(plan["ideas"][0]["scripts"], {})
+        self.assertFalse(plan["source_led_script_engine_ready"])
+
+    @patch("bqi_agent.pipeline._load_external_source_evidence")
+    @patch("bqi_agent.pipeline.collect")
+    @patch("bqi_agent.pipeline.rank_items")
+    def test_owner_source_package_builds_only_review_required_source_led_drafts(self, rank_items, collect, load_evidence):
+        title = "中国搞笑短剧：意外反转"
+        collect.return_value = [{"title": title, "url": "https://news.example/item"}]
+        rank_items.return_value = [{
+            **collect.return_value[0], "score": 5, "reasons": ["test"], "accepted": True,
+        }]
+        load_evidence.return_value = {
+            "matched_trend_title": title,
+            "source_url": "https://authorized.example/video/123",
+            "platform": "Douyin",
+            "verification_method": "Owner reviewed original video and transcript",
+            "rights_status": "licensed",
+            "content_verified": True,
+            "summary": "Verified source summary. " * 8,
+            "working_title_vi": "Cú đảo chiều không ai ngờ tới",
+            "segments": [{
+                "source_text": f"Chinese source line {i}",
+                "vietnamese_translation": f"Bản dịch tiếng Việt câu {i}",
+                "visual_description": f"Mô tả hình ảnh cảnh {i}",
+                "speaker": "Nhân vật A",
+            } for i in range(1, 7)],
+        }
+        config = {
+            "channel_name": "BQI", "channel_handle": "@bqi",
+            "daily_targets": {"long_video": 1, "short_video": 1},
+        }
+        plan = pipeline.build_plan(config)
+        scripts = plan["ideas"][0]["scripts"]
+        self.assertTrue(plan["ideas"][0]["source_content_verified"])
+        self.assertEqual(len(scripts["long_video"]["sections"]), 6)
+        self.assertEqual(len(scripts["short_video"]["beats"]), 5)
+        self.assertFalse(scripts["approval"]["passed"])
+        self.assertIn("human_review_required", scripts["approval"]["approval_method"])
+
+    @patch("bqi_agent.pipeline._load_external_source_evidence")
+    @patch("bqi_agent.pipeline.collect")
+    @patch("bqi_agent.pipeline.rank_items")
+    def test_source_package_for_different_trend_is_not_attached(self, rank_items, collect, load_evidence):
+        collect.return_value = [{"title": "Actual discovered title", "url": "https://news.example/item"}]
+        rank_items.return_value = [{
+            **collect.return_value[0], "score": 5, "reasons": [], "accepted": True,
+        }]
+        load_evidence.return_value = {
+            "matched_trend_title": "A different title",
+            "source_url": "https://authorized.example/video/123",
+            "platform": "Douyin",
+            "verification_method": "reviewed",
+            "rights_status": "licensed",
+            "content_verified": True,
+            "summary": "Verified summary " * 20,
+            "working_title_vi": "Tiêu đề video đã được kiểm tra",
+            "segments": [],
+        }
+        config = {
+            "channel_name": "BQI", "channel_handle": "@bqi",
+            "daily_targets": {"long_video": 1, "short_video": 1},
+        }
+        plan = pipeline.build_plan(config)
+        self.assertFalse(plan["ideas"][0]["source_content_verified"])
+        self.assertEqual(plan["ideas"][0]["scripts"], {})
+
+    def test_source_evidence_can_be_loaded_from_encrypted_environment_secret(self):
+        import json
+        import os
+        from unittest.mock import patch
+        payload = {"matched_trend_title": "A verified title", "content_verified": True}
+        with patch.dict(os.environ, {"BQI_SOURCE_EVIDENCE_JSON": json.dumps(payload)}):
+            self.assertEqual(pipeline._load_external_source_evidence(), payload)
+
+    def test_invalid_source_evidence_secret_fails_closed(self):
+        import os
+        from unittest.mock import patch
+        with patch.dict(os.environ, {"BQI_SOURCE_EVIDENCE_JSON": "{not-json"}):
+            with self.assertRaisesRegex(ValueError, "không phải JSON hợp lệ"):
+                pipeline._load_external_source_evidence()
+
+
+    @patch("bqi_agent.pipeline.prepare_production_package")
+    @patch("bqi_agent.pipeline.collect")
+    @patch("bqi_agent.pipeline.rank_items")
+    def test_dry_run_writes_research_plan_without_production_side_effects(self, rank_items, collect, prepare):
+        import tempfile
+        from pathlib import Path
+        collect.return_value = [{"title": "Verified topic candidate", "url": "https://example.test/topic"}]
+        rank_items.return_value = [{
+            **collect.return_value[0], "score": 1, "reasons": [], "accepted": True,
+        }]
+        config = {
+            "channel_name": "BQI", "channel_handle": "@bqi",
+            "daily_targets": {"long_video": 1, "short_video": 1},
+            "publishing": {"enabled": False},
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(pipeline, "ROOT", Path(folder)):
+                plan, json_path, md_path = pipeline.run_pipeline(config, dry_run=True)
+                self.assertTrue(json_path.is_file())
+                self.assertTrue(md_path.is_file())
+                self.assertEqual(plan["collected_count"], 1)
+                self.assertFalse((Path(folder) / "output" / "production").exists())
+                prepare.assert_not_called()
+
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,287 @@
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from .config import ROOT
+from .qc import quality_report
+from .research import collect
+from .scoring import rank_items
+from .production import prepare_production_package
+from .visuals import create_visual_package
+from .render import render_preview
+from .media_qc import save_video_qc
+from .voice import synthesize_plan_item
+from .stock_media import create_stock_footage_package
+from .source_adaptation import build_source_led_scripts, SourceAdaptationError
+from .editorial_approval import attach_editorial_approval
+from .render_stock import render_stock_preview
+import os
+import shutil
+
+
+def _verified_source_evidence(item: dict[str, Any]) -> bool:
+    evidence = item.get("source_evidence")
+    if not isinstance(evidence, dict):
+        return False
+    source_url = str(evidence.get("source_url", "")).strip()
+    platform = str(evidence.get("platform", "")).strip()
+    content = str(evidence.get("transcript") or evidence.get("summary") or "").strip()
+    return (
+        source_url.startswith(("https://", "http://"))
+        and bool(platform)
+        and len(content) >= 120
+        and evidence.get("content_verified") is True
+    )
+
+
+def _load_external_source_evidence() -> dict[str, Any] | None:
+    secret_payload = os.environ.get("BQI_SOURCE_EVIDENCE_JSON", "").strip()
+    if secret_payload:
+        try:
+            evidence = json.loads(secret_payload)
+        except json.JSONDecodeError as exc:
+            raise ValueError("BQI_SOURCE_EVIDENCE_JSON không phải JSON hợp lệ.") from exc
+    else:
+        source_path = Path(os.environ.get("BQI_SOURCE_EVIDENCE_PATH", ROOT / "input/source_evidence.json"))
+        if not source_path.is_file():
+            return None
+        try:
+            evidence = json.loads(source_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ValueError(f"Không đọc được source evidence package: {source_path}: {exc}") from exc
+    if not isinstance(evidence, dict):
+        raise ValueError("Source evidence package phải là một JSON object.")
+    return evidence
+
+
+
+def _load_editorial_approval() -> dict[str, Any] | None:
+    secret_payload = os.environ.get("BQI_EDITORIAL_APPROVAL_JSON", "").strip()
+    if secret_payload:
+        try:
+            approval = json.loads(secret_payload)
+        except json.JSONDecodeError as exc:
+            raise ValueError("BQI_EDITORIAL_APPROVAL_JSON không phải JSON hợp lệ.") from exc
+    else:
+        approval_path = Path(os.environ.get("BQI_EDITORIAL_APPROVAL_PATH", ROOT / "input/editorial_approval.json"))
+        if not approval_path.is_file():
+            return None
+        try:
+            approval = json.loads(approval_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ValueError(f"Không đọc được gói duyệt biên tập: {approval_path}: {exc}") from exc
+    if not isinstance(approval, dict):
+        raise ValueError("Gói duyệt biên tập phải là một JSON object.")
+    return approval
+
+def build_plan(config: dict[str, Any]) -> dict[str, Any]:
+    raw = collect(config)
+    research_diagnostics = getattr(raw, "diagnostics", {"providers": {}, "errors": [], "empty_queries": []})
+    external_evidence = _load_external_source_evidence()
+    ranked = rank_items(raw, config)
+    accepted = [item for item in ranked if item["accepted"]]
+    top = accepted[:8]
+    # Inspect only public subtitle availability for the first three Bilibili leads.
+    # This never authenticates, downloads audiovisual streams, or grants reuse rights.
+    subtitle_checks = 0
+    for candidate in top:
+        if subtitle_checks >= 3:
+            break
+        if candidate.get("platform") == "Bilibili" or "bilibili.com/video/" in str(candidate.get("url", "")):
+            candidate["public_subtitle_check"] = fetch_bilibili_public_subtitles(str(candidate.get("url", "")))
+            subtitle_checks += 1
+    ideas = []
+    for index, original_item in enumerate(top, start=1):
+        item = dict(original_item)
+        if external_evidence:
+            expected_title = str(external_evidence.get("matched_trend_title", "")).strip().casefold()
+            discovered_title = str(item.get("title", "")).strip().casefold()
+            if expected_title and expected_title == discovered_title:
+                item["source_evidence"] = {
+                    key: value for key, value in external_evidence.items()
+                    if key != "matched_trend_title"
+                }
+        evidence_ready = _verified_source_evidence(item)
+        scripts = {}
+        adaptation_error = None
+        if evidence_ready:
+            try:
+                scripts = build_source_led_scripts(item["source_evidence"])
+                scripts = attach_editorial_approval(scripts, _load_editorial_approval(), item["title"])
+            except SourceAdaptationError as exc:
+                adaptation_error = str(exc)
+        qc = {
+            "passed_structure": False,
+            "approved_for_production": False,
+            "approved_for_publishing": False,
+            "status": "blocked_waiting_for_source_led_script_engine",
+            "global_checks": [
+                "RSS headline is discovery metadata only, not proof of original video content.",
+                "Retrieve and verify the original source transcript/summary before writing a source-led script.",
+                "Verify translation meaning, speaker attribution, footage rights and factual context.",
+            ],
+        }
+        long_angle = "Chờ nội dung nguồn được xác minh"
+        short_angle = "Chờ nội dung nguồn được xác minh"
+        # Only supplied bilingual segments can become a source-led draft.
+        # Human semantic/editorial approval remains mandatory; no auto-publishing.
+        ideas.append({
+            "rank": index,
+            "trend_title": item["title"],
+            "source": item.get("source", ""),
+            "source_url": item["url"],
+            "source_language": item.get("language", "unknown"),
+            "source_region": item.get("region", "unknown"),
+            "discovery_type": item.get("discovery_type", "unknown"),
+            "public_subtitle_check": {
+                key: value for key, value in (item.get("public_subtitle_check") or {}).items()
+                if key != "tracks"
+            },
+            "source_content_verified": evidence_ready,
+            "source_adaptation_error": adaptation_error,
+            "score": item["score"],
+            "reasons": item["reasons"],
+            "long_video_angle": long_angle,
+            "short_video_angle": short_angle,
+            "scripts": scripts,
+            "quality_control": qc,
+            "rights_check": "Chưa xác minh quyền sử dụng tư liệu; chỉ dùng làm gợi ý nghiên cứu.",
+        })
+
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "channel": config["channel_name"],
+        "handle": config["channel_handle"],
+        "daily_targets": config["daily_targets"],
+        "collected_count": len(raw),
+        "research_diagnostics": research_diagnostics,
+        "accepted_count": len(accepted),
+        "verified_source_count": sum(1 for item in ideas if item["source_content_verified"]),
+        "source_led_script_engine_ready": False,
+        "ideas": ideas,
+        "publishing_enabled": bool(config.get("publishing", {}).get("enabled", False)),
+        "notice": "RSS chỉ phát hiện chủ đề. Không tạo kịch bản/video từ headline nếu chưa có transcript hoặc tóm tắt nguồn đã xác minh.",
+    }
+
+
+def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
+    date_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    output_dir = ROOT / "output"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    json_path = output_dir / f"plan-{date_key}.json"
+    md_path = output_dir / f"plan-{date_key}.md"
+    json_path.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    lines = [
+        f"# Kế hoạch nội dung BQI – {date_key}",
+        "",
+        f"- Kênh: {plan['channel']} ({plan['handle']})",
+        f"- Thu thập: {plan['collected_count']} mục | Đạt tiêu chí chủ đề: {plan['accepted_count']}",
+        f"- Có nội dung nguồn đã xác minh: {plan.get('verified_source_count', 0)}",
+        "",
+        "## Chẩn đoán nguồn thu thập",
+        *[f"- {name}: {stats.get('items', 0)} mục từ {stats.get('queries', 0)} truy vấn" for name, stats in plan.get("research_diagnostics", {}).get("providers", {}).items()],
+        *[f"- Lỗi {err.get('provider')} ({err.get('query')}): {err.get('message')}" for err in plan.get("research_diagnostics", {}).get("errors", [])],
+        *[f"- Không có kết quả {entry.get('provider')} ({entry.get('query')}): {entry.get('message')}" for entry in plan.get("research_diagnostics", {}).get("empty_queries", [])],
+        f"- Mục tiêu: {plan['daily_targets']['long_video']} video dài + {plan['daily_targets']['short_video']} Short",
+        "",
+        "> RSS chỉ dùng để phát hiện xu hướng. Không được coi tiêu đề RSS là transcript, bản dịch hoặc bằng chứng video gốc.",
+        "",
+    ]
+    if not plan["ideas"]:
+        lines += ["## Chưa có chủ đề đạt tiêu chí", "", "Kiểm tra RSS hoặc điều chỉnh từ khóa trong config.json."]
+    for idea in plan["ideas"]:
+        lines += [
+            f"## {idea['rank']}. {idea['trend_title']}",
+            f"- Nguồn tham khảo: {idea['source']} – {idea['source_url']}",
+            f"- Ngôn ngữ/khu vực: {idea['source_language']} / {idea['source_region']}",
+            f"- Loại dữ liệu: {idea['discovery_type']}",
+            f"- Nội dung nguồn xác minh: {'Có' if idea['source_content_verified'] else 'Chưa'}",
+            f"- Phụ đề Bilibili công khai: {(idea.get('public_subtitle_check') or {}).get('status', 'không áp dụng')}",
+            f"- Điểm: {idea['score']}",
+            f"- Góc video dài: {idea['long_video_angle']}",
+            f"- Góc Short: {idea['short_video_angle']}",
+            f"- Bản quyền: {idea['rights_check']}",
+            "",
+        ]
+        if not idea["scripts"]:
+            lines += [
+                "### Trạng thái biên tập",
+                "Chưa viết lời thoại. Cần transcript hoặc tóm tắt nội dung gốc có nguồn, được xác minh trước khi chuyển ngữ và dựng video.",
+                "",
+            ]
+            continue
+        lines += ["### Kịch bản video dài"]
+        for section in idea["scripts"]["long_video"]["sections"]:
+            lines += [f"**{section['time']} – {section['name']}**", section["narration"], f"_Hình ảnh: {section['visual']}_", ""]
+        lines += ["### Kịch bản Short"]
+        for beat in idea["scripts"]["short_video"]["beats"]:
+            lines += [f"**{beat['time']} – {beat['name']}**", beat["dialogue"], f"_Hình ảnh: {beat['visual']}_", ""]
+        lines += ["### Kiểm tra trước sản xuất", *[f"- {x}" for x in idea["quality_control"]["global_checks"]], ""]
+    md_path.write_text("\n".join(lines), encoding="utf-8")
+    if not produce:
+        print("DRY RUN: chỉ nghiên cứu và lập kế hoạch; bỏ qua voice, tải media và render.")
+        return json_path, md_path
+    prepare_production_package(plan, output_dir)
+    if not plan["ideas"]:
+        print("Không có ý tưởng; bỏ qua sản xuất.")
+    else:
+        top_idea = plan["ideas"][0]
+        scripts_approved = bool(top_idea.get("scripts")) and all(
+            (top_idea.get("scripts", {}).get(key, {}).get("approval") or {}).get("passed") is True
+            for key in ("long_video", "short_video")
+        )
+        if not scripts_approved:
+            print(
+                "PRODUCTION BLOCKED: chưa có transcript/tóm tắt nguồn được xác minh và kịch bản được duyệt. "
+                "Không tạo lời thoại giả lập, giọng đọc hoặc MP4."
+            )
+        else:
+            for video_format in ("long", "short"):
+                try:
+                    synthesize_plan_item(json_path, 1, video_format)
+                except (RuntimeError, ValueError, FileNotFoundError) as exc:
+                    print(f"Voice {video_format} chưa tạo được: {exc}")
+            stock_ready = bool(os.environ.get("PIXABAY_API_KEY"))
+            for video_format in ("long", "short"):
+                if stock_ready:
+                    key = "long_video" if video_format == "long" else "short_video"
+                    script = top_idea["scripts"][key]
+                    scenes = script.get("sections") if video_format == "long" else script.get("beats")
+                    stock_folder = output_dir / "production" / f"idea-01-{video_format}"
+                    try:
+                        manifest = create_stock_footage_package(
+                            scenes, stock_folder / "visuals", top_idea["trend_title"]
+                        )
+                        manifest_path = stock_folder / "visuals-manifest.json"
+                        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+                        print(f"Stock footage {video_format}: {manifest['downloaded_count']}/{len(scenes)} clips")
+                    except (RuntimeError, ValueError, OSError) as exc:
+                        print(f"Stock footage {video_format} chưa sẵn sàng: {exc}")
+                else:
+                    create_visual_package(json_path, 1, video_format, output_dir)
+                    print("Không có PIXABAY_API_KEY; chỉ tạo minh họa gốc, không phải footage nguồn.")
+            if shutil.which("ffmpeg"):
+                for video_format in ("long", "short"):
+                    try:
+                        if stock_ready:
+                            voice = output_dir / "production" / f"idea-01-{video_format}-voice.wav"
+                            rendered = render_stock_preview(json_path, 1, video_format, voice)
+                        else:
+                            rendered = render_preview(json_path, 1, video_format)
+                        report = save_video_qc(rendered, video_format)
+                        print(f"Technical QC {video_format}: {report['passed_preview_technical_qc']}")
+                    except (RuntimeError, ValueError, FileNotFoundError) as exc:
+                        print(f"Preview {video_format} chưa kết xuất: {exc}")
+            else:
+                print("FFmpeg chưa cài; chưa kết xuất MP4.")
+    return json_path, md_path
+
+
+def run_pipeline(config: dict[str, Any], dry_run: bool = False) -> tuple[dict[str, Any], Path, Path]:
+    plan = build_plan(config)
+    json_path, md_path = save_plan(plan, produce=not dry_run)
+    return plan, json_path, md_path

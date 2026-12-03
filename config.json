@@ -1,0 +1,79 @@
+{
+  "channel_name": "CHUYỆN SAU 0 GIỜ",
+  "channel_handle": "@chuyensau0gio-i5d",
+  "language": "vi",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "daily_targets": {
+    "long_video": 1,
+    "short_video": 1
+  },
+  "allowed_topics": [
+    "hài hước",
+    "phim ngắn",
+    "tình huống đời sống",
+    "giải trí",
+    "hoạt hình",
+    "câu chuyện bất ngờ"
+  ],
+  "excluded_topics": [
+    "chính trị",
+    "tôn giáo",
+    "thời trang",
+    "công nghệ",
+    "AI",
+    "trí tuệ nhân tạo",
+    "robot",
+    "phần mềm",
+    "lập trình",
+    "điện thoại thông minh",
+    "smartphone",
+    "chip"
+  ],
+  "rss_queries": [],
+  "max_items_per_feed": 15,
+  "max_items_per_platform_query": 10,
+  "minimum_score": 2,
+  "bilibili_queries": [
+    "搞笑短剧",
+    "反转剧情",
+    "生活搞笑",
+    "中国微短剧"
+  ],
+  "publishing": {
+    "enabled": true,
+    "reason": "Tự động upload chỉ khi release audit xác nhận đủ OAuth, kịch bản vượt automated_quality_gate, quyền sử dụng và technical QC."
+  },
+  "rss_feeds": [
+    {
+      "query": "抖音 搞笑 短视频 热门",
+      "hl": "zh-CN",
+      "gl": "CN",
+      "ceid": "CN:zh-Hans"
+    },
+    {
+      "query": "快手 搞笑 短剧 热门",
+      "hl": "zh-CN",
+      "gl": "CN",
+      "ceid": "CN:zh-Hans"
+    },
+    {
+      "query": "中国 短剧 反转 剧情 热门",
+      "hl": "zh-CN",
+      "gl": "CN",
+      "ceid": "CN:zh-Hans"
+    },
+    {
+      "query": "小红书 搞笑 生活 热门 视频",
+      "hl": "zh-CN",
+      "gl": "CN",
+      "ceid": "CN:zh-Hans"
+    },
+    {
+      "query": "哔哩哔哩 热门 搞笑 视频 热度",
+      "hl": "zh-CN",
+      "gl": "CN",
+      "ceid": "CN:zh-Hans"
+    }
+  ],
+  "research_scope": "Chinese-language discovery metadata from Google News RSS and Bilibili public search. Neither source verifies original video content, current viral ranking, transcript accuracy, or reuse rights."
+}

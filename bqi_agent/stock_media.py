@@ -1,0 +1,160 @@
+from __future__ import annotations
+
+import json
+import os
+import hashlib
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+PIXABAY_ENDPOINT = "https://pixabay.com/api/videos/"
+PIXABAY_LICENSE = "Pixabay Content License"
+
+
+def _request_json(url: str, timeout: int = 30) -> dict[str, Any]:
+    request = urllib.request.Request(url, headers={"User-Agent": "BQI-Agent/1.0"})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return json.loads(response.read(5_000_000).decode("utf-8"))
+
+
+def search_pixabay_videos(query: str, api_key: str | None = None, per_page: int = 12) -> list[dict[str, Any]]:
+    """Search real stock footage through Pixabay's official API; never scrape social platforms."""
+    key = api_key or os.environ.get("PIXABAY_API_KEY")
+    if not key:
+        raise RuntimeError("Thiếu PIXABAY_API_KEY. Tạo khóa API miễn phí tại pixabay.com/api/docs.")
+    if not query.strip():
+        raise ValueError("Từ khóa tìm video không được để trống.")
+    params = urllib.parse.urlencode({
+        "key": key, "q": query[:100], "video_type": "film",
+        "safesearch": "true", "per_page": max(3, min(int(per_page), 20)),
+        "order": "popular", "lang": "en",
+    })
+    cache_dir = Path(os.environ.get("BQI_STOCK_CACHE_DIR", "output/stock-cache"))
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    cache_key = hashlib.sha256(query.strip().casefold().encode("utf-8")).hexdigest()
+    cache_file = cache_dir / f"{cache_key}.json"
+    if cache_file.is_file() and time.time() - cache_file.stat().st_mtime < 86400:
+        return json.loads(cache_file.read_text(encoding="utf-8"))
+    payload = _request_json(f"{PIXABAY_ENDPOINT}?{params}")
+    results = []
+    for hit in payload.get("hits", []):
+        variants = hit.get("videos") or {}
+        rendition = variants.get("medium") or variants.get("small") or variants.get("large") or {}
+        url = rendition.get("url")
+        if not url:
+            continue
+        results.append({
+            "provider": "Pixabay",
+            "provider_video_id": str(hit.get("id", "")),
+            "source_url": str(hit.get("pageURL", "")),
+            "download_url": str(url),
+            "creator": str(hit.get("user", "")),
+            "creator_profile": f"https://pixabay.com/users/{hit.get('user', '')}-{hit.get('user_id', '')}/",
+            "license": PIXABAY_LICENSE,
+            "license_url": "https://pixabay.com/service/license-summary/",
+            "width": int(rendition.get("width", 0) or 0),
+            "height": int(rendition.get("height", 0) or 0),
+            "duration_seconds": int(hit.get("duration", 0) or 0),
+            "tags": str(hit.get("tags", "")),
+            # Provider license metadata is recorded; content-specific releases/clearances
+            # have NOT been verified and therefore must never be marked permission_verified.
+            "permission_verified": False,
+            "status": "provider_license_recorded_subject_to_content_specific_restrictions",
+        })
+    cache_file.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+    return results
+
+
+def download_stock_video(asset: dict[str, Any], output_path: str | Path, max_bytes: int = 80_000_000) -> Path:
+    """Download one API-returned clip with size/type checks and source metadata retained."""
+    url = str(asset.get("download_url", ""))
+    if not url.startswith("https://") or asset.get("provider") != "Pixabay":
+        raise ValueError("Chỉ chấp nhận HTTPS download URL được trả về từ Pixabay API.")
+    request = urllib.request.Request(url, headers={"User-Agent": "BQI-Agent/1.0"})
+    output = Path(output_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    total = 0
+    with urllib.request.urlopen(request, timeout=90) as response, output.open("wb") as target:
+        content_type = response.headers.get("Content-Type", "").lower()
+        if "video/" not in content_type and "octet-stream" not in content_type:
+            raise ValueError(f"Pixabay trả về loại nội dung không phải video: {content_type}")
+        while True:
+            chunk = response.read(1024 * 1024)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                raise ValueError("Video vượt giới hạn dung lượng tải xuống.")
+            target.write(chunk)
+    if total == 0:
+        output.unlink(missing_ok=True)
+        raise RuntimeError("Tệp video tải xuống rỗng.")
+    asset["local_path"] = str(output)
+    asset["downloaded_bytes"] = total
+    return output
+
+
+def scene_search_query(scene: dict[str, Any], topic: str = "") -> str:
+    """Convert Vietnamese scene descriptions into conservative stock-footage search hints."""
+    source = f"{topic} {scene.get('visual', '')} {scene.get('narration', '')} {scene.get('dialogue', '')}".casefold()
+    mappings = [
+        (("nấu ăn", "bếp", "đồ ăn", "bánh"), "friends cooking together funny"),
+        (("hát", "karaoke", "ca sĩ"), "friends singing karaoke"),
+        (("trò chơi", "game", "thử thách"), "friends playing party games"),
+        (("tiệc", "sinh nhật", "bất ngờ"), "friends birthday surprise party"),
+        (("hẹn hò", "tình yêu", "crush"), "couple funny date"),
+        (("nhảy", "múa"), "friends dancing funny"),
+        (("bạn bè", "hội bạn", "nhóm"), "friends laughing together"),
+    ]
+    for needles, query in mappings:
+        if any(word in source for word in needles):
+            return query
+    return "friends funny moments candid"
+
+
+def create_stock_footage_package(
+    scenes: list[dict[str, Any]], output_dir: str | Path, topic: str = "",
+    api_key: str | None = None, clips_per_scene: int = 1,
+) -> dict[str, Any]:
+    """Build a footage manifest; assets stay blocked from publishing pending content-specific checks."""
+    folder = Path(output_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    used: set[str] = set()
+    manifest_assets = []
+    for index, scene in enumerate(scenes, start=1):
+        query = scene_search_query(scene, topic)
+        candidates = search_pixabay_videos(query, api_key=api_key, per_page=12)
+        chosen = next((item for item in candidates if item["provider_video_id"] not in used), None)
+        if not chosen:
+            continue
+        used.add(chosen["provider_video_id"])
+        path = folder / f"footage-{index:02d}.mp4"
+        try:
+            download_stock_video(chosen, path)
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
+        chosen["scene_index"] = index
+        chosen["search_query"] = query
+        chosen["usage_note"] = "Stock footage; not the original viral clip. Confirm model/property/trademark rights and current provider terms before publication."
+        manifest_assets.append(chosen)
+    manifest = {
+        "asset_origin": "licensed_stock_video_api",
+        "provider": "Pixabay",
+        "license": PIXABAY_LICENSE,
+        "license_reference": "https://pixabay.com/service/license-summary/",
+        "third_party_media_used": True,
+        "scene_count": len(scenes),
+        "downloaded_count": len(manifest_assets),
+        "files": [item["local_path"] for item in manifest_assets],
+        "assets": manifest_assets,
+        "status": "manual_content_rights_review_required",
+        "publishable": False,
+        "note": "API license metadata is not a guarantee of model releases, trademark clearance, or rights to every depicted person/property.",
+    }
+    (folder / "stock-footage-manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    return manifest

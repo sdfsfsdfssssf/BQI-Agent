@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from scripts.release_audit import build_release_audit, write_report
+from bqi_agent.editorial_approval import scripts_sha256
+
+
+class ReleaseAuditTests(unittest.TestCase):
+    def _package(self, root: Path, *, approved: bool = False):
+        plan = root / "plan.json"
+        scripts = {
+            "long_video": {"status": "approved" if approved else "draft_needs_editorial_review",
+                           "sections": [{"time": "00:00-00:05"}]},
+            "short_video": {"status": "approved" if approved else "draft_needs_editorial_review",
+                            "beats": [{"time": "00:00-00:05"}]},
+        }
+        digest = scripts_sha256(scripts)
+        for key in ("long_video", "short_video"):
+            scripts[key]["approval"] = {
+                "approval_method": "hash_bound_human_editorial_review" if approved else "human_review_required",
+                "passed": approved,
+                "reviewer": "test editor" if approved else "",
+                "approved_at": "2026-12-03T10:00:00+09:00" if approved else "",
+                "script_sha256": digest,
+                "checks": {
+                    "source_evidence_verified": approved,
+                    "script_uses_source_terms": approved,
+                    "reviewer_and_timestamp_present": approved,
+                    "both_formats_reviewed": approved,
+                },
+            }
+        plan.write_text(json.dumps({"ideas": [{"rank": 1, "scripts": scripts}]}), encoding="utf-8")
+        (root / "config.json").write_text(json.dumps({"publishing": {"enabled": True}}), encoding="utf-8")
+        prod = root / "production"
+        for fmt in ("long", "short"):
+            folder = prod / f"idea-01-{fmt}"
+            folder.mkdir(parents=True)
+            (folder / f"preview-{fmt}.mp4").write_bytes(b"video")
+            (prod / f"idea-01-{fmt}-manifest.json").write_text(
+                json.dumps({"rights_preflight": {"passed": True}, "voice_provider": "VieNeu-TTS v3 Turbo (Thái Sơn)"}), encoding="utf-8"
+            )
+            (folder / f"preview-{fmt}.qc.json").write_text(json.dumps({
+                "passed_preview_technical_qc": True,
+                "checks": {"has_audio": True, "has_embedded_subtitles": True},
+            }), encoding="utf-8")
+            clip = folder / "real-footage.mp4"
+            clip.write_bytes(b"clip")
+            (folder / "visuals-manifest.json").write_text(json.dumps({
+                "asset_origin": "licensed_stock_video_api",
+                "downloaded_count": 1,
+                "files": [str(clip)],
+                "assets": [{
+                    "provider": "Pixabay",
+                    "license": "Pixabay Content License",
+                    "source_url": "https://pixabay.com/videos/test-123/",
+                    "rights_review": {
+                        "decision": "approved",
+                        "reviewed_by": "test reviewer",
+                        "reviewed_at": "2026-12-03T10:00:00+09:00",
+                        "rights_basis": "Provider license checked; no identifiable people, private property, or trademarks.",
+                        "likeness_release": "not_applicable",
+                        "property_release": "not_applicable",
+                        "trademark_review": "not_applicable",
+                    },
+                }],
+            }), encoding="utf-8")
+        return plan, root / "config.json"
+
+    def test_draft_scripts_block_release_even_if_technical_checks_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan, config = self._package(Path(tmp))
+            env = {name: "configured" for name in (
+                "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"
+            )}
+            env["BQI_ALLOW_PUBLIC_UPLOAD"] = "YES"
+            report = build_release_audit(plan, config, env)
+            self.assertFalse(report["publish_private_ready"])
+            self.assertFalse(report["publish_public_ready"])
+            self.assertTrue(any("chưa được duyệt" in x for x in report["reasons"]))
+
+    def test_all_gates_can_pass_for_private_but_public_needs_explicit_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan, config = self._package(Path(tmp), approved=True)
+            env = {name: "configured" for name in (
+                "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"
+            )}
+            env["BQI_STOCK_RIGHTS_CONFIRMED"] = "YES"
+            report = build_release_audit(plan, config, env)
+            self.assertTrue(report["publish_private_ready"])
+            self.assertFalse(report["publish_public_ready"])
+
+    def test_report_files_are_created(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan, config = self._package(Path(tmp))
+            report = build_release_audit(plan, config, {})
+            json_path, md_path = write_report(report, Path(tmp) / "reports")
+            self.assertTrue(json_path.is_file())
+            self.assertTrue(md_path.is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()
