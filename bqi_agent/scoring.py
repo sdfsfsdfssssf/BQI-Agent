@@ -7,6 +7,8 @@ POSITIVE = {
     "hài", "hài hước", "phim ngắn", "giải trí", "viral", "trending",
     "bất ngờ", "cười", "tình huống", "hoạt hình", "show", "diễn viên",
     "web drama", "giới trẻ", "độc lạ", "thú vị",
+    "搞笑", "短视频", "短剧", "喜剧", "娱乐", "热门", "爆笑", "挑战",
+    "剧情", "反转", "生活", "综艺", "网红",
 }
 
 
@@ -19,6 +21,9 @@ def _contains_keyword(title: str, keyword: str) -> bool:
     if not phrase:
         return False
     if " " in phrase:
+        return phrase in title
+    # Chinese does not use whitespace-delimited words; substring matching is intentional.
+    if re.search(r"[\u4e00-\u9fff]", phrase):
         return phrase in title
     return re.search(rf"(?<!\w){re.escape(phrase)}(?!\w)", title) is not None
 
