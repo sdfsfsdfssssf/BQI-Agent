@@ -86,11 +86,26 @@ def validate_production_inputs(
     return ready and not reasons, reasons
 
 
+def _load_input(raw_name: str, path_name: str, default_path: str) -> str:
+    raw = os.environ.get(raw_name, "").strip()
+    if raw:
+        return raw
+    path = os.environ.get(path_name, default_path)
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            return handle.read().strip()
+    except FileNotFoundError:
+        return ""
+    except OSError as exc:
+        print(f"Input fallback warning ({path_name}): {type(exc).__name__}: {exc}")
+        return ""
+
+
 def main() -> int:
     ready, reasons = validate_production_inputs(
-        os.environ.get("BQI_SOURCE_EVIDENCE_JSON", ""),
-        os.environ.get("BQI_EDITORIAL_APPROVAL_JSON", ""),
-        os.environ.get("BQI_TTS_SPEAKER_MAP_JSON", ""),
+        _load_input("BQI_SOURCE_EVIDENCE_JSON", "BQI_SOURCE_EVIDENCE_PATH", "input/source_evidence.json"),
+        _load_input("BQI_EDITORIAL_APPROVAL_JSON", "BQI_EDITORIAL_APPROVAL_PATH", "input/editorial_approval.json"),
+        _load_input("BQI_TTS_SPEAKER_MAP_JSON", "BQI_TTS_SPEAKER_MAP_PATH", "input/speaker_voice_map.json"),
         source_evidence_valid=os.environ.get("SOURCE_EVIDENCE_VALID") == "true",
     )
     output_path = os.environ.get("GITHUB_OUTPUT")
