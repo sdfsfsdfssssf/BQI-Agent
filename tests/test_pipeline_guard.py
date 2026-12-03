@@ -111,6 +111,8 @@ class PipelineSourceGuardTests(unittest.TestCase):
             "platform": "Douyin",
             "content_verified": True,
             "verification_method": "Đối chiếu video gốc và transcript",
+            "download_authorized": True,
+            "download_authorization_basis": "Video do BQI sở hữu",
             "summary": "Verified source summary. " * 8,
             "working_title_vi": "Cú đảo chiều không ai ngờ tới",
             "segments": [{
