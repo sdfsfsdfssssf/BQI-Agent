@@ -35,6 +35,8 @@ def _source_evidence_ready(item: dict[str, Any]) -> bool:
         and bool(str(evidence.get("platform", "")).strip())
         and evidence.get("content_verified") is True
         and bool(str(evidence.get("verification_method", "")).strip())
+        and evidence.get("download_authorized") is True
+        and len(str(evidence.get("download_authorization_basis", "")).strip()) >= 8
         and 10 <= len(str(evidence.get("working_title_vi", "")).strip()) <= 90
         and isinstance(segments, list)
         and len(segments) >= 6
