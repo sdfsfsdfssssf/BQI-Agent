@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from bqi_agent.rights import all_asset_rights_reviews_passed
+
 
 SECRET_NAMES = ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN")
 
@@ -67,7 +69,8 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
             )
         )
         stock_rights_confirmed = env.get("BQI_STOCK_RIGHTS_CONFIRMED") == "YES"
-        stock_rights_gate = real_footage_present and stock_rights_confirmed
+        per_asset_rights_passed = all_asset_rights_reviews_passed(stock_assets)
+        stock_rights_gate = real_footage_present and stock_rights_confirmed and per_asset_rights_passed
         approval = script.get("approval") or {}
         script_approved = (
             script.get("status") == "approved"
@@ -89,6 +92,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
             "rights_preflight_passed": rights_passed,
             "real_footage_present": real_footage_present,
             "stock_rights_confirmed": stock_rights_confirmed,
+            "per_asset_rights_review_passed": per_asset_rights_passed,
             "natural_voice_passed": natural_voice_passed,
             "technical_qc_passed": technical_qc_passed,
             "audio_present": audio_ok,
@@ -100,6 +104,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
             ("rights_preflight_passed", f"{fmt}: chưa có footage thật hoặc chưa xác nhận quyền sử dụng."),
             ("real_footage_present", f"{fmt}: thiếu footage thật đủ cho mọi cảnh."),
             ("stock_rights_confirmed", f"{fmt}: chủ kênh chưa xác nhận quyền sử dụng footage."),
+            ("per_asset_rights_review_passed", f"{fmt}: thiếu duyệt quyền riêng cho từng clip (hình ảnh cá nhân, tài sản, nhãn hiệu)."),
             ("natural_voice_passed", f"{fmt}: chưa có giọng VieNeu neural tự nhiên."),
             ("technical_qc_passed", f"{fmt}: technical QC chưa đạt."),
             ("audio_present", f"{fmt}: chưa xác nhận có âm thanh."),
