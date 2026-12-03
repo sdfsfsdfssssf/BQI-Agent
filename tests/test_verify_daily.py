@@ -54,6 +54,16 @@ class VerifyDailyTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "không có âm thanh hợp lệ"):
                 verify_plan(plan)
 
+    def test_blocks_when_scripts_are_not_source_approved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan = Path(tmp) / "plan-2026-12-02.json"
+            plan.write_text(json.dumps({"ideas": [{
+                "rank": 1,
+                "scripts": {},
+            }]}), encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "BLOCKED: source-led editorial approval"):
+                verify_plan(plan)
+
     def test_reports_missing_deliverables_without_crashing_on_json_read(self):
         with tempfile.TemporaryDirectory() as tmp:
             plan = self._make_package(Path(tmp))
