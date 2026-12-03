@@ -70,7 +70,7 @@ jobs:
         run: python scripts/verify_daily.py
 
       - name: Audit release readiness (never exposes credentials)
-        if: success()
+        if: always()
         env:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
