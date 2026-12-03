@@ -66,7 +66,7 @@ jobs:
         id: production_inputs
         env:
           BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
-          BQI_EDITORIAL_APPROVAL_JSON: ${{ steps.production_inputs.outputs.ready == 'true' && secrets.BQI_EDITORIAL_APPROVAL_JSON || '' }}
+          BQI_EDITORIAL_APPROVAL_JSON: ${{ secrets.BQI_EDITORIAL_APPROVAL_JSON }}
           BQI_TTS_SPEAKER_MAP_JSON: ${{ secrets.BQI_TTS_SPEAKER_MAP_JSON }}
           SOURCE_EVIDENCE_VALID: ${{ steps.source_evidence.outputs.valid }}
         run: |
@@ -119,7 +119,7 @@ jobs:
               ready = False
               reasons.append(f"editorial approval: {exc}")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("ready=" + ("true" if ready else "false") + "\\n")
+              output.write("ready=" + ("true" if ready else "false") + "\n")
           print("Production inputs:", "ready" if ready else "not ready; research-only mode")
           for reason in reasons:
               print(" -", reason)
@@ -151,14 +151,19 @@ jobs:
           key: argos-zh-vi-${{ runner.os }}-v1
 
       - name: Install voice synthesis dependencies
-        if: steps.source_evidence.outputs.valid == 'true'
+        if: steps.production_inputs.outputs.ready == 'true'
         run: |
-          python -m pip install -r requirements-production.txt
+          for attempt in 1 2 3; do
+            python -m pip install -r requirements-production.txt && break
+            echo "Voice dependency install attempt $attempt failed."
+            sleep $((attempt * 15))
+            if [ "$attempt" = "3" ]; then exit 1; fi
+          done
 
       - name: Research daily trends and prepare review drafts or produce authorized videos
         env:
           BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
-          BQI_EDITORIAL_APPROVAL_JSON: ${{ secrets.BQI_EDITORIAL_APPROVAL_JSON }}
+          BQI_EDITORIAL_APPROVAL_JSON: ${{ steps.production_inputs.outputs.ready == 'true' && secrets.BQI_EDITORIAL_APPROVAL_JSON || '' }}
           BQI_TTS_PROVIDER: vieneu
           BQI_TTS_VOICE: Thái Sơn
           BQI_TTS_SPEAKER_MAP_JSON: ${{ secrets.BQI_TTS_SPEAKER_MAP_JSON }}
