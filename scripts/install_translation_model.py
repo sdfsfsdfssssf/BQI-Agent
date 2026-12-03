@@ -11,37 +11,46 @@ def main() -> int:
         print("Missing dependency. Install requirements-translation.txt first.", file=sys.stderr)
         return 2
 
-    installed = translate.get_installed_languages()
-    zh = next((lang for lang in installed if lang.code == "zh"), None)
-    vi = next((lang for lang in installed if lang.code == "vi"), None)
-    if zh and vi:
-        try:
-            if zh.get_translation(vi):
-                print("Argos zh→vi model is already installed.")
-                return 0
-        except Exception:
-            pass
+    def route_exists(source: str, target: str) -> bool:
+        languages = translate.get_installed_languages()
+        source_language = next((lang for lang in languages if lang.code == source), None)
+        target_language = next((lang for lang in languages if lang.code == target), None)
+        return bool(source_language and target_language and source_language.get_translation(target_language))
+
+    if route_exists("zh", "vi"):
+        print("Argos zh→vi route is already installed.")
+        return 0
 
     print("Updating the official Argos package index...")
     package.update_package_index()
     available = package.get_available_packages()
-    match = next(
-        (item for item in available if item.from_code == "zh" and item.to_code == "vi"),
-        None,
-    )
-    if match is None:
-        print("No direct Argos zh→vi package is currently listed; translation remains blocked.", file=sys.stderr)
-        return 3
-    print(f"Downloading Argos model: {match.from_code}→{match.to_code}")
-    archive = package.download_package(match)
-    package.install_from_path(archive)
-    installed = translate.get_installed_languages()
-    zh = next((lang for lang in installed if lang.code == "zh"), None)
-    vi = next((lang for lang in installed if lang.code == "vi"), None)
-    if not zh or not vi or not zh.get_translation(vi):
-        print("Argos package installation finished but zh→vi translation is unavailable.", file=sys.stderr)
+    direct = any(item.from_code == "zh" and item.to_code == "vi" for item in available)
+    required_routes = [("zh", "vi")] if direct else [("zh", "en"), ("en", "vi")]
+
+    for source, target in required_routes:
+        if route_exists(source, target):
+            continue
+        match = next(
+            (item for item in available if item.from_code == source and item.to_code == target),
+            None,
+        )
+        if match is None:
+            print(
+                f"Required Argos package {source}→{target} is not listed; "
+                "Chinese-to-Vietnamese translation remains blocked.",
+                file=sys.stderr,
+            )
+            return 3
+        print(f"Downloading Argos model: {source}→{target}")
+        package.install_from_path(match.download())
+
+    if not route_exists("zh", "vi"):
+        print(
+            "Argos packages were installed but no zh→vi route could be created.",
+            file=sys.stderr,
+        )
         return 4
-    print("Argos zh→vi model installed and verified.")
+    print("Argos zh→vi translation route installed and verified.")
     return 0
 
 

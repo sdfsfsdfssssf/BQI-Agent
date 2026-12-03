@@ -31,8 +31,22 @@ class TranslationTests(unittest.TestCase):
 
     def test_human_translations_are_preserved_without_argos_dependency(self):
         evidence = self.evidence()
-        evidence["segments"][0]["vietnamese_translation"] = "Dịch do người cung cấp"
+        for index, segment in enumerate(evidence["segments"], start=1):
+            segment["vietnamese_translation"] = f"Dịch do người cung cấp {index}"
         result = translate_source_evidence(evidence)
+        self.assertEqual(result["segments"][0]["vietnamese_translation"], "Dịch do người cung cấp 1")
+        self.assertEqual(result["translation_metadata"]["status"], "human_supplied")
+        self.assertEqual(result["translation_metadata"]["translated_segments"], 0)
+
+    def test_partial_human_translation_is_preserved_while_missing_segments_are_translated(self):
+        evidence = self.evidence()
+        evidence["segments"][0]["vietnamese_translation"] = "Dịch do người cung cấp"
+        class FakeTranslator:
+            def translate(self, text):
+                return f"Bản dịch máy: {text}"
+        fake = SimpleNamespace(get_translation_from_codes=lambda source, target: FakeTranslator())
+        with patch.dict(sys.modules, {"argostranslate": SimpleNamespace(translate=fake)}):
+            result = translate_source_evidence(evidence)
         self.assertEqual(result["segments"][0]["vietnamese_translation"], "Dịch do người cung cấp")
         self.assertEqual(result["translation_metadata"]["translated_segments"], 5)
 
