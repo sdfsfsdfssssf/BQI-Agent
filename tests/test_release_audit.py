@@ -98,7 +98,7 @@ class ReleaseAuditTests(unittest.TestCase):
             report = build_release_audit(plan, config, env)
             self.assertFalse(report["publish_private_ready"])
             self.assertFalse(report["publish_public_ready"])
-            self.assertTrue(any("kịch bản chưa được người duyệt" in x for x in report["reasons"]))
+            self.assertTrue(any("chưa qua cổng duyệt chất lượng" in x for x in report["reasons"]))
 
     def test_all_gates_can_pass_for_private_but_public_needs_explicit_flag(self):
         with tempfile.TemporaryDirectory() as tmp:

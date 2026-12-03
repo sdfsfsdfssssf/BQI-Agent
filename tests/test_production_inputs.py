@@ -141,7 +141,7 @@ class ProductionInputValidationTests(unittest.TestCase):
 
     def test_accepts_approval_matching_one_of_multiple_source_packages(self):
         evidence, approval, voices = self.package()
-        packages = json.loads(evidence)
+        packages = [json.loads(evidence)]
         packages.append({"matched_trend_title": "Another verified trend", "segments": []})
         ready, reasons = validate_production_inputs(
             json.dumps(packages), approval, voices, source_evidence_valid=True
@@ -151,7 +151,7 @@ class ProductionInputValidationTests(unittest.TestCase):
 
     def test_blocks_approval_not_matching_any_source_package(self):
         evidence, approval, voices = self.package()
-        packages = json.loads(evidence)
+        packages = [json.loads(evidence)]
         packages.append({"matched_trend_title": "Another verified trend", "segments": []})
         value = json.loads(approval)
         value["matched_trend_title"] = "Unrelated title"
