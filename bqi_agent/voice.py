@@ -9,7 +9,6 @@ from typing import Any
 import numpy as np
 import soundfile as sf
 
-from .production import rights_preflight
 
 
 def script_text(script: dict[str, Any]) -> str:
@@ -235,7 +234,6 @@ def synthesize_plan_item(
                 "path": result.name,
                 "source": "VieNeu-TTS v3 Turbo preset voice",
                 "license": "Apache-2.0",
-                "permission_verified": True,
                 "attribution": attribution,
             })
             if attribution not in attributions:
@@ -260,10 +258,8 @@ def synthesize_plan_item(
                 "path": result.name,
                 "source": f"Piper model: {Path(selected_model).name}",
                 "license": "Chưa xác minh",
-                "permission_verified": False,
             })
         manifest["asset_register"] = assets
         manifest["attributions"] = attributions
-        manifest["rights_preflight"] = rights_preflight(assets)
         manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     return result
