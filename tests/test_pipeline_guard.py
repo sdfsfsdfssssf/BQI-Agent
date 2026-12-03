@@ -157,5 +157,31 @@ class PipelineSourceGuardTests(unittest.TestCase):
                 pipeline._load_external_source_evidence()
 
 
+    @patch("bqi_agent.pipeline.prepare_production_package")
+    @patch("bqi_agent.pipeline.collect")
+    @patch("bqi_agent.pipeline.rank_items")
+    def test_dry_run_writes_research_plan_without_production_side_effects(self, rank_items, collect, prepare):
+        import tempfile
+        from pathlib import Path
+        collect.return_value = [{"title": "Verified topic candidate", "url": "https://example.test/topic"}]
+        rank_items.return_value = [{
+            **collect.return_value[0], "score": 1, "reasons": [], "accepted": True,
+        }]
+        config = {
+            "channel_name": "BQI", "channel_handle": "@bqi",
+            "daily_targets": {"long_video": 1, "short_video": 1},
+            "publishing": {"enabled": False},
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(pipeline, "ROOT", Path(folder)):
+                plan, json_path, md_path = pipeline.run_pipeline(config, dry_run=True)
+                self.assertTrue(json_path.is_file())
+                self.assertTrue(md_path.is_file())
+                self.assertEqual(plan["collected_count"], 1)
+                self.assertFalse((Path(folder) / "output" / "production").exists())
+                prepare.assert_not_called()
+
+
+
 if __name__ == "__main__":
     unittest.main()
