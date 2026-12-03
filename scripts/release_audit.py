@@ -60,7 +60,14 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         scenes = script.get("sections") if fmt == "long" else script.get("beats")
         stock_files = visuals.get("files") or []
         stock_assets = visuals.get("assets") or []
-        real_footage_present = (
+        source_media = manifest.get("source_video_metadata") or {}
+        original_source_present = (
+            source_media.get("status") == "downloaded"
+            and str(source_media.get("source_url", "")).startswith("https://")
+            and Path(str(source_media.get("local_path", ""))).is_file()
+            and Path(str(source_media.get("local_path", ""))).stat().st_size > 0
+        )
+        stock_footage_present = (
             visuals.get("asset_origin") == "licensed_stock_video_api"
             and int(visuals.get("downloaded_count", 0)) == len(scenes or [])
             and len(stock_files) == len(scenes or [])
@@ -79,6 +86,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
                 for asset in stock_assets
             )
         )
+        real_footage_present = original_source_present or stock_footage_present
         approval = script.get("approval") or {}
         expected_script_hash = scripts_sha256(idea.get("scripts") or {})
         script_approved = (
