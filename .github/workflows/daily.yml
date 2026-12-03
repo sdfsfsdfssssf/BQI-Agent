@@ -71,7 +71,8 @@ jobs:
             sleep 8
           done
 
-      - name: Enforce daily video deliverables
+      - name: Verify daily deliverables
+        id: deliverables
         run: python scripts/verify_daily.py
 
       - name: Audit release readiness (never exposes credentials)
@@ -85,7 +86,7 @@ jobs:
         run: python scripts/release_audit.py
 
       - name: Publish approved daily videos (only when every gate passes)
-        if: success()
+        if: success() && steps.deliverables.outputs.ready == 'true'
         env:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
@@ -99,7 +100,7 @@ jobs:
         run: |
           python --version || true
           ffmpeg -version | head -n 1 || true
-          echo "Publisher only uploads when OAuth, automated editorial approval, rights and technical QC gates all pass."
+          echo "Publisher runs only when verified daily MP4s and all release gates pass."
 
       - name: Upload daily report and diagnostics
         if: always()
