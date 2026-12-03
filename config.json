@@ -62,16 +62,11 @@
       "ceid": "CN:zh-Hans"
     },
     {
-      "query": "giải trí Việt Nam phim ngắn hài hước",
-      "hl": "vi",
-      "gl": "VN",
-      "ceid": "VN:vi"
-    },
-    {
-      "query": "video hài tình huống giới trẻ Việt Nam",
-      "hl": "vi",
-      "gl": "VN",
-      "ceid": "VN:vi"
+      "query": "哔哩哔哩 热门 搞笑 视频 热度",
+      "hl": "zh-CN",
+      "gl": "CN",
+      "ceid": "CN:zh-Hans"
     }
-  ]
+  ],
+  "research_scope": "Chinese-language discovery metadata only; Google News RSS is not a direct Douyin/Kuaishou/Xiaohongshu/Bilibili trending API and does not verify original video content."
 }
