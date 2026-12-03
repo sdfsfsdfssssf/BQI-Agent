@@ -130,7 +130,19 @@ jobs:
 
       - name: Verify both MP4 deliverables
         id: deliverables
+        if: steps.production_inputs.outputs.ready == 'true'
         run: python scripts/verify_daily.py
+
+      - name: Report research-only mode
+        if: steps.production_inputs.outputs.ready != 'true'
+        run: |
+          {
+            echo "## BQI daily workflow: RESEARCH ONLY"
+            echo ""
+            echo "Daily trend research ran, but production was skipped because required source evidence, hash-bound editorial approval, or character voice mappings are missing or invalid."
+            echo "No MP4 deliverables are claimed and no upload will occur."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "DAILY STATUS: RESEARCH_ONLY — production gates not satisfied."
 
       - name: Audit release readiness
         id: release_audit
