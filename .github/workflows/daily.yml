@@ -63,6 +63,7 @@ jobs:
           PY
 
       - name: Install FFmpeg
+        if: steps.source_evidence.outputs.valid == 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
@@ -70,6 +71,7 @@ jobs:
           ffprobe -version | head -n 1
 
       - name: Install base dependencies
+        if: steps.source_evidence.outputs.valid == 'true'
         run: |
           for attempt in 1 2 3; do
             python -m pip install --upgrade pip &&
@@ -80,12 +82,14 @@ jobs:
           done
 
       - name: Cache local translation model
+        if: steps.source_evidence.outputs.valid == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.local/share/argos-translate
           key: argos-zh-vi-${{ runner.os }}-v1
 
       - name: Install voice synthesis dependencies
+        if: steps.source_evidence.outputs.valid == 'true'
         run: |
           python -m pip install -r requirements-production.txt
 
@@ -93,6 +97,7 @@ jobs:
         run: python -m unittest discover -s tests -v
 
       - name: Research, download original source video, dub and edit source footage
+        if: steps.source_evidence.outputs.valid == 'true'
         env:
           BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
           BQI_EDITORIAL_APPROVAL_JSON: ${{ secrets.BQI_EDITORIAL_APPROVAL_JSON }}
@@ -110,6 +115,7 @@ jobs:
           done
 
       - name: Verify both MP4 deliverables
+        if: steps.source_evidence.outputs.valid == 'true'
         id: deliverables
         run: python scripts/verify_daily.py
 
