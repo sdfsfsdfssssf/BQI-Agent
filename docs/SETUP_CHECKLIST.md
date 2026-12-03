@@ -49,7 +49,7 @@ Duyệt kịch bản không đồng nghĩa duyệt quyền footage. Mỗi clip v
 
 - GitHub Actions chạy kiểm thử trước research/production.
 - Nếu chưa có nội dung nguồn/kịch bản/video đạt QC, bước kiểm tra deliverables phải báo BLOCKED và workflow không được coi là đã sản xuất thành công.
-- Workflow không hủy lượt chạy đang hoạt động khi có commit mới; thay đổi tiếp theo sẽ được xếp hàng thay vì cắt ngang kiểm thử.
+- Khi có commit mới, lượt chạy mới nhất sẽ thay thế lượt chạy cũ cùng nhóm để tránh bị kẹt sau một lượt chạy lỗi.
 - Báo cáo nằm trong Actions → chọn run → Artifacts.
 
 ## Trạng thái giới hạn hiện tại
