@@ -187,8 +187,28 @@ def write_report(report: dict[str, Any], output_dir: str | Path = "output") -> t
 def main() -> int:
     plans = sorted(Path("output").glob("plan-*.json"))
     if not plans:
-        print("Không tìm thấy plan; release audit không thể xác nhận điều kiện phát hành.")
-        return 1
+        # A failed/empty research run must not create a second, misleading failure
+        # in the independent release-audit step. This is explicitly NOT ready.
+        env = os.environ
+        try:
+            config = _load(Path("config.json"))
+            publishing_enabled = bool(config.get("publishing", {}).get("enabled", False))
+        except (OSError, ValueError, json.JSONDecodeError):
+            publishing_enabled = False
+        report = {
+            "status": "not_evaluated",
+            "publish_private_ready": False,
+            "publish_public_ready": False,
+            "oauth_configured": all(bool(env.get(name)) for name in SECRET_NAMES),
+            "publishing_enabled": publishing_enabled,
+            "formats": {},
+            "reasons": ["Chưa có content plan; release audit chưa thể đánh giá. Xem lỗi ở bước research/tests."],
+            "notice": "Không có plan không đồng nghĩa đủ điều kiện phát hành; upload vẫn bị khóa.",
+        }
+        paths = write_report(report)
+        print("Release audit: not_evaluated (no plan; upload remains blocked)")
+        print(f"Reports: {paths[0]}, {paths[1]}")
+        return 0
     report = build_release_audit(plans[-1])
     paths = write_report(report)
     print(f"Release audit: {report['status']}")
