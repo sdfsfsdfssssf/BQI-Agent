@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 SUPPORTED_SOURCE_HOSTS = {
@@ -10,10 +11,22 @@ SUPPORTED_SOURCE_HOSTS = {
     "youtube.com", "www.youtube.com", "youtu.be",
     "douyin.com", "www.douyin.com", "v.douyin.com",
 }
-from typing import Any
 
 
 def validate_source_evidence(value: Any) -> list[str]:
+    """Validate one evidence object or a non-empty collection of independent packages."""
+    if isinstance(value, list):
+        if not value:
+            return ["Danh sách source evidence không được rỗng."]
+        errors: list[str] = []
+        for index, package in enumerate(value, start=1):
+            package_errors = _validate_source_evidence_object(package)
+            errors.extend(f"Gói nguồn {index}: {error}" for error in package_errors)
+        return errors
+    return _validate_source_evidence_object(value)
+
+
+def _validate_source_evidence_object(value: Any) -> list[str]:
     errors: list[str] = []
     if not isinstance(value, dict):
         return ["Gói source evidence phải là JSON object."]
@@ -54,7 +67,7 @@ def validate_source_evidence(value: Any) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate a BQI source evidence JSON package before adding it to GitHub Secrets.")
+    parser = argparse.ArgumentParser(description="Validate one or more BQI source evidence JSON packages.")
     parser.add_argument("path", nargs="?", default="input/source_evidence.json")
     args = parser.parse_args()
     path = Path(args.path)
@@ -69,8 +82,9 @@ def main() -> int:
         for error in errors:
             print(f"- {error}")
         return 1
-    print("VALID SOURCE EVIDENCE: JSON and required source fields passed.")
-    print("Copy the complete JSON object into GitHub Secret BQI_SOURCE_EVIDENCE_JSON.")
+    count = len(value) if isinstance(value, list) else 1
+    print(f"VALID SOURCE EVIDENCE: {count} independent package(s) passed.")
+    print("Each package is matched to its own discovered trend; metadata discovery is not source authorization.")
     return 0
 
 
