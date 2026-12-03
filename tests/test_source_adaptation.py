@@ -1,6 +1,7 @@
 import unittest
 
 from bqi_agent.source_adaptation import build_source_led_scripts, SourceAdaptationError
+from bqi_agent.production import script_to_srt
 
 
 def evidence():
@@ -28,6 +29,10 @@ class SourceAdaptationTests(unittest.TestCase):
         result = build_source_led_scripts(evidence())
         self.assertEqual(len(result["long_video"]["sections"]), 6)
         self.assertEqual(len(result["short_video"]["beats"]), 5)
+        self.assertEqual(result["long_video"]["sections"][0]["time"], "00:00–00:30")
+        self.assertEqual(result["short_video"]["beats"][0]["time"], "00:00–00:06")
+        self.assertIn("00:00:00,000 --> 00:00:30,000", script_to_srt(result["long_video"]))
+        self.assertIn("00:00:00,000 --> 00:00:06,000", script_to_srt(result["short_video"]))
         self.assertEqual(
             result["long_video"]["sections"][0]["narration"],
             "Bản dịch tiếng Việt đoạn số 1.",
