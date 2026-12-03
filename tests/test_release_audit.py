@@ -47,6 +47,15 @@ class ReleaseAuditTests(unittest.TestCase):
                     "provider": "Pixabay",
                     "license": "Pixabay Content License",
                     "source_url": "https://pixabay.com/videos/test-123/",
+                    "rights_review": {
+                        "decision": "approved",
+                        "reviewed_by": "test reviewer",
+                        "reviewed_at": "2026-12-03T10:00:00+09:00",
+                        "rights_basis": "Provider license checked; no identifiable people, private property, or trademarks.",
+                        "likeness_release": "not_applicable",
+                        "property_release": "not_applicable",
+                        "trademark_review": "not_applicable",
+                    },
                 }],
             }), encoding="utf-8")
         return plan, root / "config.json"
