@@ -88,8 +88,10 @@ def _load_editorial_approval() -> dict[str, Any] | None:
     if secret_payload:
         try:
             approval = json.loads(secret_payload)
+            if isinstance(approval, str):
+                approval = json.loads(approval)
         except json.JSONDecodeError as exc:
-            raise ValueError("BQI_EDITORIAL_APPROVAL_JSON không phải JSON hợp lệ.") from exc
+            raise ValueError("BQI_EDITORIAL_APPROVAL_JSON không phải JSON hợp lệ (kể cả lớp JSON lồng).") from exc
     else:
         approval_path = Path(os.environ.get("BQI_EDITORIAL_APPROVAL_PATH", ROOT / "input/editorial_approval.json"))
         if not approval_path.is_file():
