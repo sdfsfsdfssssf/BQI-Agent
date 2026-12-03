@@ -128,6 +128,8 @@ class PipelineSourceGuardTests(unittest.TestCase):
         }
         plan = pipeline.build_plan(config)
         scripts = plan["ideas"][0]["scripts"]
+        self.assertEqual(plan["ideas"][0]["script_sha256"], pipeline.scripts_sha256(scripts))
+        self.assertEqual(len(plan["ideas"][0]["script_sha256"]), 64)
         self.assertTrue(plan["ideas"][0]["source_evidence_supplied"])
         self.assertEqual(len(scripts["long_video"]["sections"]), 6)
         self.assertEqual(len(scripts["short_video"]["beats"]), 5)
