@@ -6,24 +6,34 @@ import unittest
 from pathlib import Path
 
 from scripts.release_audit import build_release_audit, write_report
+from bqi_agent.editorial_approval import scripts_sha256
 
 
 class ReleaseAuditTests(unittest.TestCase):
     def _package(self, root: Path, *, approved: bool = False):
         plan = root / "plan.json"
-        plan.write_text(json.dumps({"ideas": [{
-            "rank": 1,
-            "scripts": {
-                "long_video": {"status": "approved" if approved else "draft_needs_editorial_review",
-                               "approval": {"approval_method": "automated_quality_gate", "passed": approved,
-                                            "checks": {"title": approved}},
-                               "sections": [{"time": "00:00-00:05"}]},
-                "short_video": {"status": "approved" if approved else "draft_needs_editorial_review",
-                                "approval": {"approval_method": "automated_quality_gate", "passed": approved,
-                                             "checks": {"title": approved}},
-                                "beats": [{"time": "00:00-00:05"}]},
-            },
-        }]}), encoding="utf-8")
+        scripts = {
+            "long_video": {"status": "approved" if approved else "draft_needs_editorial_review",
+                           "sections": [{"time": "00:00-00:05"}]},
+            "short_video": {"status": "approved" if approved else "draft_needs_editorial_review",
+                            "beats": [{"time": "00:00-00:05"}]},
+        }
+        digest = scripts_sha256(scripts)
+        for key in ("long_video", "short_video"):
+            scripts[key]["approval"] = {
+                "approval_method": "hash_bound_human_editorial_review" if approved else "human_review_required",
+                "passed": approved,
+                "reviewer": "test editor" if approved else "",
+                "approved_at": "2026-12-03T10:00:00+09:00" if approved else "",
+                "script_sha256": digest,
+                "checks": {
+                    "source_evidence_verified": approved,
+                    "script_uses_source_terms": approved,
+                    "reviewer_and_timestamp_present": approved,
+                    "both_formats_reviewed": approved,
+                },
+            }
+        plan.write_text(json.dumps({"ideas": [{"rank": 1, "scripts": scripts}]}), encoding="utf-8")
         (root / "config.json").write_text(json.dumps({"publishing": {"enabled": True}}), encoding="utf-8")
         prod = root / "production"
         for fmt in ("long", "short"):
