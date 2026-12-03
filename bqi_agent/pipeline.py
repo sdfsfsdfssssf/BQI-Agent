@@ -22,6 +22,21 @@ import os
 import shutil
 
 
+def _verified_source_evidence(item: dict[str, Any]) -> bool:
+    evidence = item.get("source_evidence")
+    if not isinstance(evidence, dict):
+        return False
+    source_url = str(evidence.get("source_url", "")).strip()
+    platform = str(evidence.get("platform", "")).strip()
+    content = str(evidence.get("transcript") or evidence.get("summary") or "").strip()
+    return (
+        source_url.startswith(("https://", "http://"))
+        and bool(platform)
+        and len(content) >= 120
+        and evidence.get("content_verified") is True
+    )
+
+
 def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     raw = collect(config)
     ranked = rank_items(raw, config)
@@ -29,18 +44,40 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     top = accepted[:8]
     ideas = []
     for index, item in enumerate(top, start=1):
-        scripts = make_scripts(item)
-        auto_review_scripts(scripts, config)
-        qc = quality_report(scripts)
+        evidence_ready = _verified_source_evidence(item)
+        scripts = {}
+        qc = {
+            "passed_structure": False,
+            "approved_for_production": False,
+            "approved_for_publishing": False,
+            "status": "blocked_waiting_for_verified_source_content",
+            "global_checks": [
+                "RSS headline is discovery metadata only, not proof of original video content.",
+                "Retrieve and verify the original source transcript/summary before writing a source-led script.",
+                "Verify translation meaning, speaker attribution, footage rights and factual context.",
+            ],
+        }
+        long_angle = "Chờ nội dung nguồn được xác minh"
+        short_angle = "Chờ nội dung nguồn được xác minh"
+        if evidence_ready:
+            scripts = make_scripts(item)
+            auto_review_scripts(scripts, config)
+            qc = quality_report(scripts)
+            long_angle = scripts["long_video"]["working_title"]
+            short_angle = scripts["short_video"]["working_title"]
         ideas.append({
             "rank": index,
             "trend_title": item["title"],
             "source": item.get("source", ""),
             "source_url": item["url"],
+            "source_language": item.get("language", "unknown"),
+            "source_region": item.get("region", "unknown"),
+            "discovery_type": item.get("discovery_type", "unknown"),
+            "source_content_verified": evidence_ready,
             "score": item["score"],
             "reasons": item["reasons"],
-            "long_video_angle": scripts["long_video"]["working_title"],
-            "short_video_angle": scripts["short_video"]["working_title"],
+            "long_video_angle": long_angle,
+            "short_video_angle": short_angle,
             "scripts": scripts,
             "quality_control": qc,
             "rights_check": "Chưa xác minh quyền sử dụng tư liệu; chỉ dùng làm gợi ý nghiên cứu.",
@@ -53,9 +90,10 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         "daily_targets": config["daily_targets"],
         "collected_count": len(raw),
         "accepted_count": len(accepted),
+        "verified_source_count": sum(1 for item in ideas if item["source_content_verified"]),
         "ideas": ideas,
         "publishing_enabled": bool(config.get("publishing", {}).get("enabled", False)),
-        "notice": "Đây là bản nháp nghiên cứu và kịch bản; chưa phải video đã sản xuất hoặc đã đăng.",
+        "notice": "RSS chỉ phát hiện chủ đề. Không tạo kịch bản/video từ headline nếu chưa có transcript hoặc tóm tắt nguồn đã xác minh.",
     }
 
 
@@ -71,10 +109,11 @@ def save_plan(plan: dict[str, Any]) -> tuple[Path, Path]:
         f"# Kế hoạch nội dung BQI – {date_key}",
         "",
         f"- Kênh: {plan['channel']} ({plan['handle']})",
-        f"- Thu thập: {plan['collected_count']} mục | Đạt tiêu chí: {plan['accepted_count']}",
+        f"- Thu thập: {plan['collected_count']} mục | Đạt tiêu chí chủ đề: {plan['accepted_count']}",
+        f"- Có nội dung nguồn đã xác minh: {plan.get('verified_source_count', 0)}",
         f"- Mục tiêu: {plan['daily_targets']['long_video']} video dài + {plan['daily_targets']['short_video']} Short",
         "",
-        "> Kịch bản đang ở trạng thái nháp. Mọi tư liệu phải được xác minh quyền sử dụng trước khi sản xuất.",
+        "> RSS chỉ dùng để phát hiện xu hướng. Không được coi tiêu đề RSS là transcript, bản dịch hoặc bằng chứng video gốc.",
         "",
     ]
     if not plan["ideas"]:
@@ -83,14 +122,23 @@ def save_plan(plan: dict[str, Any]) -> tuple[Path, Path]:
         lines += [
             f"## {idea['rank']}. {idea['trend_title']}",
             f"- Nguồn tham khảo: {idea['source']} – {idea['source_url']}",
+            f"- Ngôn ngữ/khu vực: {idea['source_language']} / {idea['source_region']}",
+            f"- Loại dữ liệu: {idea['discovery_type']}",
+            f"- Nội dung nguồn xác minh: {'Có' if idea['source_content_verified'] else 'Chưa'}",
             f"- Điểm: {idea['score']}",
             f"- Góc video dài: {idea['long_video_angle']}",
             f"- Góc Short: {idea['short_video_angle']}",
-            f"- QC cấu trúc: {'Đạt' if idea['quality_control']['passed_structure'] else 'Cần sửa'}",
             f"- Bản quyền: {idea['rights_check']}",
             "",
-            "### Kịch bản video dài",
         ]
+        if not idea["scripts"]:
+            lines += [
+                "### Trạng thái biên tập",
+                "Chưa viết lời thoại. Cần transcript hoặc tóm tắt nội dung gốc có nguồn, được xác minh trước khi chuyển ngữ và dựng video.",
+                "",
+            ]
+            continue
+        lines += ["### Kịch bản video dài"]
         for section in idea["scripts"]["long_video"]["sections"]:
             lines += [f"**{section['time']} – {section['name']}**", section["narration"], f"_Hình ảnh: {section['visual']}_", ""]
         lines += ["### Kịch bản Short"]
@@ -99,19 +147,18 @@ def save_plan(plan: dict[str, Any]) -> tuple[Path, Path]:
         lines += ["### Kiểm tra trước sản xuất", *[f"- {x}" for x in idea["quality_control"]["global_checks"]], ""]
     md_path.write_text("\n".join(lines), encoding="utf-8")
     prepare_production_package(plan, output_dir)
-    # Never synthesize or render a generic script that failed source-led editorial review.
     if not plan["ideas"]:
         print("Không có ý tưởng; bỏ qua sản xuất.")
     else:
         top_idea = plan["ideas"][0]
-        scripts_approved = all(
+        scripts_approved = bool(top_idea.get("scripts")) and all(
             (top_idea.get("scripts", {}).get(key, {}).get("approval") or {}).get("passed") is True
             for key in ("long_video", "short_video")
         )
         if not scripts_approved:
             print(
-                "PRODUCTION BLOCKED: kịch bản chưa có bằng chứng nguồn đã xác minh "
-                "hoặc chưa vượt qua kiểm tra biên tập. Không tạo giọng đọc/MP4 giả lập."
+                "PRODUCTION BLOCKED: chưa có transcript/tóm tắt nguồn được xác minh và kịch bản được duyệt. "
+                "Không tạo lời thoại giả lập, giọng đọc hoặc MP4."
             )
         else:
             for video_format in ("long", "short"):
@@ -131,9 +178,7 @@ def save_plan(plan: dict[str, Any]) -> tuple[Path, Path]:
                             scenes, stock_folder / "visuals", top_idea["trend_title"]
                         )
                         manifest_path = stock_folder / "visuals-manifest.json"
-                        manifest_path.write_text(
-                            json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
-                        )
+                        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
                         print(f"Stock footage {video_format}: {manifest['downloaded_count']}/{len(scenes)} clips")
                     except (RuntimeError, ValueError, OSError) as exc:
                         print(f"Stock footage {video_format} chưa sẵn sàng: {exc}")
