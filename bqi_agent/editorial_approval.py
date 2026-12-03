@@ -40,6 +40,7 @@ def attach_editorial_approval(scripts: dict[str, Any], approval: Any, matched_tr
     for key in ("long_video", "short_video"):
         video = scripts.get(key)
         if isinstance(video, dict):
+            video["status"] = "approved" if passed else video.get("status", "draft_needs_human_editorial_review")
             video["approval"] = {
                 "passed": passed,
                 "approval_method": "hash_bound_human_editorial_review" if passed else "human_review_required",
