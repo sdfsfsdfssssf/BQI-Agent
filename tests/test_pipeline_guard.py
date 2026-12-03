@@ -36,7 +36,7 @@ class PipelineSourceGuardTests(unittest.TestCase):
 
     @patch("bqi_agent.pipeline.collect")
     @patch("bqi_agent.pipeline.rank_items")
-    def test_unverified_rss_is_not_counted_as_verified_even_if_flag_is_missing(self, rank_items, collect):
+    def test_rss_metadata_without_segments_does_not_create_source_scripts(self, rank_items, collect):
         collect.return_value = [{"title": "Trend", "url": "https://news.example/item"}]
         rank_items.return_value = [{
             **collect.return_value[0], "score": 2, "reasons": [], "accepted": True,
@@ -65,8 +65,7 @@ class PipelineSourceGuardTests(unittest.TestCase):
                 "source_url": "https://video.example/source",
                 "platform": "authorized source",
                 "transcript": "A verified transcript with enough words to pass the minimum content length. " * 3,
-                "content_verified": True,
-            },
+                            },
         }]
         config = {
             "channel_name": "BQI", "channel_handle": "@bqi",
@@ -260,8 +259,7 @@ class PipelineSourceGuardTests(unittest.TestCase):
         rank_items.return_value = items
         fetch_subtitles.return_value = {
             "status": "no_public_subtitles",
-            "content_verified": False,
-            "rights_verified": False,
+                        "rights_verified": False,
         }
         config = {
             "channel_name": "BQI",
@@ -301,8 +299,7 @@ class PipelineSourceGuardTests(unittest.TestCase):
         rank_items.return_value = items
         fetch_subtitles.return_value = {
             "status": "endpoint_blocked_http_412",
-            "content_verified": False,
-            "rights_verified": False,
+                        "rights_verified": False,
         }
         config = {
             "channel_name": "BQI",

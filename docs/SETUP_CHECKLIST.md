@@ -30,17 +30,16 @@ Mã nguồn có thể chuẩn bị tự động, nhưng các thông tin xác th�
 
 ## 4. Nội dung nguồn và bản dịch
 
-Hiện tại RSS/Bilibili chỉ phát hiện ứng viên; chúng không tự lấy transcript video từ Douyin/Kuaishou/Xiaohongshu/Bilibili và không tự dịch nội dung đó. Để tránh bịa lời thoại, pipeline có source inbox:
+RSS/Bilibili chỉ phát hiện ứng viên; chúng không tự lấy transcript video. Source inbox nhận transcript, bản dịch và mô tả cảnh do chủ kênh cung cấp. Pipeline không chạy lượt xác minh nguồn/phụ đề tự động riêng:
 
-1. Sao chép `input/source_evidence.example.json` thành `input/source_evidence.json` trên máy chạy agent.
-2. Điền đúng tiêu đề RSS hoặc Bilibili cần khớp vào `matched_trend_title`.
-3. Điền URL video gốc, nền tảng, cách xác minh, tóm tắt nguồn tối thiểu 120 ký tự.
-4. Chỉ dùng `rights_status` là `owned`, `licensed` hoặc `public_domain` khi có căn cứ thực tế.
-5. Điền tối thiểu 6 đoạn `source_text` tiếng Trung và `visual_description` khớp chính xác cảnh. Có thể bỏ `vietnamese_translation`; workflow sẽ dùng Argos Translate chạy cục bộ (mô hình zh→vi) để tạo bản dịch máy nháp.
-6. Nếu đã có bản dịch do người dịch cung cấp, điền `vietnamese_translation`; agent giữ nguyên và chỉ dịch các đoạn còn thiếu.
-7. Chỉ đặt `content_verified: true` sau khi người có trách nhiệm đã kiểm tra video gốc/transcript. Dịch máy không xác minh nguồn, không xác minh bản quyền và không tự duyệt nội dung.
-8. Để chạy trên GitHub Actions mà không commit transcript, thêm toàn bộ nội dung JSON vào Repository Secret `BQI_SOURCE_EVIDENCE_JSON`. Workflow đọc secret mà không in giá trị ra log. Có thể dùng `input/source_evidence.json` khi chạy local; file này đã nằm trong `.gitignore`. Không lưu nội dung có bản quyền hoặc dữ liệu nhạy cảm vào repository công khai.
-9. Mỗi bản dịch máy vẫn phải được đối chiếu thủ công về ý nghĩa, sắc thái, tên riêng, xưng hô và người nói trước khi tạo gói duyệt biên tập.
+1. Sao chép `input/source_evidence.example.json` thành `input/source_evidence.json` khi chạy local; hoặc dùng JSON làm giá trị của Repository Secret `BQI_SOURCE_EVIDENCE_JSON` trên GitHub Actions.
+2. Điền `matched_trend_title` đúng nguyên văn tiêu đề trend; hoặc `matched_trend_url` đúng URL của mục trend. Một trong hai phải khớp chính xác để gắn gói vào trend.
+3. Điền URL video gốc HTTPS, `platform`, `source_language` và `working_title_vi` (10–90 ký tự).
+4. Điền `rights_status` là `owned`, `licensed` hoặc `public_domain` cùng `rights_basis` mô tả căn cứ quyền sử dụng thực tế. Không khai báo được cấp phép nếu không có bằng chứng.
+5. Điền ít nhất 6 phân đoạn gồm `source_text` tiếng Trung và `visual_description` mô tả đúng cảnh. `vietnamese_translation` có thể để trống để Argos Translate tạo bản nháp; bản dịch người cung cấp sẽ được giữ nguyên.
+6. Không còn yêu cầu `content_verified` hoặc `verification_method`. Bước xác minh nguồn/phụ đề tự động đã được bỏ khỏi lượt chạy hằng ngày; gói này chỉ được xem là dữ liệu đầu vào do chủ kênh cung cấp, không phải xác minh độc lập.
+7. Bản dịch máy vẫn cần duyệt ngữ nghĩa, tên riêng, sắc thái, người nói và sự khớp giữa lời thoại với cảnh. Gói source evidence không tự duyệt kịch bản hay quyền dùng từng clip.
+8. Không đưa transcript hoặc dữ liệu có bản quyền vào repository công khai. Dùng `BQI_SOURCE_EVIDENCE_JSON` secret nếu nội dung không được phép công khai; workflow không in giá trị secret ra log.
 
 Lưu ý: GitHub secret có giới hạn kích thước. Nếu gói nội dung vượt giới hạn, cần dùng kho lưu trữ riêng tư có quyền truy cập giới hạn. Chỉ đưa vào secret nội dung mà chủ kênh có quyền xử lý.
 
