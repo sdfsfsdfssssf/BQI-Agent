@@ -37,13 +37,20 @@ def _verified_source_evidence(item: dict[str, Any]) -> bool:
 
 
 def _load_external_source_evidence() -> dict[str, Any] | None:
-    source_path = Path(os.environ.get("BQI_SOURCE_EVIDENCE_PATH", ROOT / "input/source_evidence.json"))
-    if not source_path.is_file():
-        return None
-    try:
-        evidence = json.loads(source_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError(f"Không đọc được source evidence package: {source_path}: {exc}") from exc
+    secret_payload = os.environ.get("BQI_SOURCE_EVIDENCE_JSON", "").strip()
+    if secret_payload:
+        try:
+            evidence = json.loads(secret_payload)
+        except json.JSONDecodeError as exc:
+            raise ValueError("BQI_SOURCE_EVIDENCE_JSON không phải JSON hợp lệ.") from exc
+    else:
+        source_path = Path(os.environ.get("BQI_SOURCE_EVIDENCE_PATH", ROOT / "input/source_evidence.json"))
+        if not source_path.is_file():
+            return None
+        try:
+            evidence = json.loads(source_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ValueError(f"Không đọc được source evidence package: {source_path}: {exc}") from exc
     if not isinstance(evidence, dict):
         raise ValueError("Source evidence package phải là một JSON object.")
     return evidence
