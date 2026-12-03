@@ -44,7 +44,7 @@ class EditorialGateTests(unittest.TestCase):
             }
             path = Path(folder) / "plan.json"
             path.write_text(json.dumps(plan), encoding="utf-8")
-            with self.assertRaisesRegex(RuntimeError, "BLOCKED: source-led editorial approval is missing"):
+            with self.assertRaisesRegex(RuntimeError, "BLOCKED: source-led quality gate is missing"):
                 verify_plan(path)
 
 
