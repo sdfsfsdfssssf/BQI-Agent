@@ -35,7 +35,12 @@ class ReleaseAuditTests(unittest.TestCase):
                     "all_checks_passed": approved,
                 },
             }
-        plan.write_text(json.dumps({"ideas": [{"rank": 1, "scripts": scripts}]}), encoding="utf-8")
+        plan.write_text(json.dumps({"ideas": [{
+            "rank": 1,
+            "source_content_verified": True,
+            "production_mode": "source_led_verified",
+            "scripts": scripts,
+        }]}), encoding="utf-8")
         (root / "config.json").write_text(json.dumps({"publishing": {"enabled": True}}), encoding="utf-8")
         prod = root / "production"
         for fmt in ("long", "short"):
