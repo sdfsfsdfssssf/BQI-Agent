@@ -357,6 +357,8 @@ class PipelineSourceGuardTests(unittest.TestCase):
             "platform": "Douyin",
             "content_verified": True,
             "verification_method": "Đối chiếu clip gốc và transcript",
+            "download_authorized": True,
+            "download_authorization_basis": "Permission from source owner",
             "working_title_vi": "Cú đảo chiều không ai ngờ tới",
             "segments": [{
                 "source_text": f"原文第{i}句",
