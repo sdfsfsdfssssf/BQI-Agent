@@ -203,10 +203,34 @@ def synthesize_plan_item(
     if provider == "vieneu":
         voice_name = os.environ.get("BQI_TTS_VOICE", "Thái Sơn")
         speaker_map = _speaker_voice_map(os.environ.get("BQI_TTS_SPEAKER_MAP_JSON"))
-        result, voice_report = synthesize_natural_script(
-            script, output_path, default_voice=voice_name, speaker_voices=speaker_map
-        )
-        provider_label = f"VieNeu-TTS v3 Turbo ({voice_name}; speaker-aware)"
+        try:
+            result, voice_report = synthesize_natural_script(
+                script, output_path, default_voice=voice_name, speaker_voices=speaker_map
+            )
+            provider_label = f"VieNeu-TTS v3 Turbo ({voice_name}; speaker-aware)"
+        except Exception as exc:
+            # Keep daily MP4 production alive with an explicitly labeled local speech fallback.
+            fallback_text = script_text(script)
+            if not fallback_text:
+                raise
+            try:
+                subprocess.run(
+                    ["espeak-ng", "-v", "vi", "-s", "150", "-w", str(output_path), fallback_text],
+                    capture_output=True, text=True, timeout=300, check=True,
+                )
+            except (FileNotFoundError, subprocess.SubprocessError) as fallback_exc:
+                raise RuntimeError(f"VieNeu failed ({exc}); espeak-ng fallback failed ({fallback_exc}).") from fallback_exc
+            if not output_path.is_file() or output_path.stat().st_size == 0:
+                raise RuntimeError("espeak-ng fallback did not create a valid WAV.")
+            result = output_path
+            provider = "espeak"
+            provider_label = "eSpeak NG Vietnamese fallback (lower naturalness; not release-approved)"
+            voice_report = {
+                "mode": "single_fallback",
+                "fallback_reason": f"{type(exc).__name__}: {exc}",
+                "speaker_voice_map": {},
+                "unmapped_speakers_using_default_voice": ["Người dẫn"],
+            }
     elif provider == "piper":
         selected_model = model_path or os.environ.get("PIPER_MODEL_PATH")
         if not selected_model:
@@ -238,6 +262,13 @@ def synthesize_plan_item(
             })
             if attribution not in attributions:
                 attributions.append(attribution)
+        elif provider == "espeak":
+            assets.append({
+                "path": result.name,
+                "source": "eSpeak NG Vietnamese fallback",
+                "license": "GPL-3.0-or-later",
+                "attribution": "Speech synthesized locally with eSpeak NG; fallback voice quality is lower and not approved for public release.",
+            })
         elif "vais1000" in Path(selected_model).name.casefold():
             attribution = (
                 "Giọng đọc: Piper vais1000 (mô hình thuộc rhasspy/piper-voices, giấy phép MIT); "
