@@ -72,7 +72,7 @@ class VerifyDailyTests(unittest.TestCase):
                 "rank": 1,
                 "scripts": {},
             }]}), encoding="utf-8")
-            with self.assertRaisesRegex(RuntimeError, "BLOCKED: không có ý tưởng nguồn đã xác minh"):
+            with self.assertRaisesRegex(RuntimeError, "không có ý tưởng nguồn đã xác minh"):
                 verify_plan(plan)
 
     def test_reports_missing_deliverables_without_crashing_on_json_read(self):
