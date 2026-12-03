@@ -1,5 +1,5 @@
 numpy>=1.26,<3
-Pillow>=10,<13
+Pillow>=13.0.0,<14
 soundfile>=0.13,<0.15
 google-api-python-client>=2.100,<3
 google-auth>=2.25,<3
