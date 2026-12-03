@@ -71,7 +71,7 @@ class YouTubeUploadGateTests(unittest.TestCase):
                 "rank": 1,
                 "scripts": {"short_video": {"status": "draft_needs_editorial_review", "working_title": "Test"}}
             }]}), encoding="utf-8")
-            with self.assertRaisesRegex(RuntimeError, "phê duyệt biên tập"):
+            with self.assertRaisesRegex(RuntimeError, "cổng duyệt chất lượng"):
                 upload_approved_plan_item(plan, 1, "short", root / "video.mp4")
 
     def test_blocks_missing_original_source_even_if_script_is_approved(self):
