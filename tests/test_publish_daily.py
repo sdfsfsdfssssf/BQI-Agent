@@ -33,5 +33,35 @@ class PublishDailyTests(unittest.TestCase):
 
 
 
+    def test_retry_skips_video_already_uploaded(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "release-readiness.json").write_text(json.dumps({
+                "publish_private_ready": True, "publish_public_ready": False,
+            }), encoding="utf-8")
+            (root / "plan-2026-12-03.json").write_text(json.dumps({"ideas": []}), encoding="utf-8")
+            manifest_dir = root / "production"
+            manifest_dir.mkdir()
+            (manifest_dir / "idea-01-long-manifest.json").write_text(json.dumps({
+                "publishing_status": "uploaded",
+                "youtube_video_id": "existing123",
+                "youtube_url": "https://youtube.com/watch?v=existing123",
+            }), encoding="utf-8")
+            env = {
+                "YOUTUBE_CLIENT_ID": "client",
+                "YOUTUBE_CLIENT_SECRET": "secret",
+                "YOUTUBE_REFRESH_TOKEN": "refresh",
+            }
+            with patch("scripts.publish_daily.upload_approved_plan_item", return_value={
+                "upload_status": "uploaded", "video_id": "short456",
+            }) as upload:
+                result = publish_daily(root, env)
+            self.assertEqual(upload.call_count, 1)
+            self.assertEqual(result["videos"][0]["upload_status"], "already_uploaded")
+            self.assertEqual(result["videos"][1]["video_id"], "short456")
+
+
+
 if __name__ == "__main__":
     unittest.main()
