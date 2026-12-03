@@ -23,7 +23,7 @@ class PipelineSourceGuardTests(unittest.TestCase):
 
     @patch("bqi_agent.pipeline.collect")
     @patch("bqi_agent.pipeline.rank_items")
-    def test_rss_only_candidate_gets_metadata_only_original_commentary_not_source_translation(self, rank_items, collect):
+    def test_rss_only_candidate_is_blocked_without_source_media(self, rank_items, collect):
         collect.return_value = [{
             "title": "中国搞笑短视频热门",
             "url": "https://news.example/item",
@@ -47,13 +47,14 @@ class PipelineSourceGuardTests(unittest.TestCase):
         plan = pipeline.build_plan(config)
         self.assertEqual(len(plan["ideas"]), 1)
         self.assertFalse(plan["ideas"][0]["source_evidence_supplied"])
-        self.assertEqual(plan["ideas"][0]["production_mode"], "original_metadata_commentary")
-        self.assertEqual(plan["ideas"][0]["scripts"]["production_mode"], "original_metadata_commentary")
+        self.assertEqual(plan["ideas"][0]["production_mode"], "blocked_waiting_for_real_source_media")
+        self.assertEqual(plan["ideas"][0]["scripts"], {})
+        self.assertFalse(plan["ideas"][0]["quality_control"]["approved_for_production"])
         self.assertEqual(plan["source_evidence_count"], 0)
 
     @patch("bqi_agent.pipeline.collect")
     @patch("bqi_agent.pipeline.rank_items")
-    def test_rss_metadata_without_segments_only_creates_original_commentary(self, rank_items, collect):
+    def test_rss_metadata_without_segments_is_blocked(self, rank_items, collect):
         collect.return_value = [{"title": "Trend", "url": "https://news.example/item"}]
         rank_items.return_value = [{
             **collect.return_value[0], "score": 2, "reasons": [], "accepted": True,
@@ -70,8 +71,8 @@ class PipelineSourceGuardTests(unittest.TestCase):
         }
         plan = pipeline.build_plan(config)
         self.assertEqual(plan["source_evidence_count"], 0)
-        self.assertEqual(plan["ideas"][0]["production_mode"], "original_metadata_commentary")
-        self.assertNotIn("source_evidence", plan["ideas"][0]["scripts"])
+        self.assertEqual(plan["ideas"][0]["production_mode"], "blocked_waiting_for_real_source_media")
+        self.assertEqual(plan["ideas"][0]["scripts"], {})
 
     @patch("bqi_agent.pipeline.collect")
     @patch("bqi_agent.pipeline.rank_items")
@@ -91,8 +92,8 @@ class PipelineSourceGuardTests(unittest.TestCase):
         }
         plan = pipeline.build_plan(config)
         self.assertFalse(plan["ideas"][0]["source_evidence_supplied"])
-        self.assertEqual(plan["ideas"][0]["production_mode"], "original_metadata_commentary")
-        self.assertNotIn("source_evidence", plan["ideas"][0]["scripts"])
+        self.assertEqual(plan["ideas"][0]["production_mode"], "blocked_waiting_for_real_source_media")
+        self.assertEqual(plan["ideas"][0]["scripts"], {})
         self.assertFalse(plan["source_led_script_engine_ready"])
 
     @patch("bqi_agent.pipeline._load_external_source_evidence")
@@ -211,8 +212,8 @@ class PipelineSourceGuardTests(unittest.TestCase):
         }
         plan = pipeline.build_plan(config)
         self.assertFalse(plan["ideas"][0]["source_evidence_supplied"])
-        self.assertEqual(plan["ideas"][0]["production_mode"], "original_metadata_commentary")
-        self.assertNotIn("source_evidence", plan["ideas"][0]["scripts"])
+        self.assertEqual(plan["ideas"][0]["production_mode"], "blocked_waiting_for_real_source_media")
+        self.assertEqual(plan["ideas"][0]["scripts"], {})
 
     def test_source_evidence_can_be_loaded_from_encrypted_environment_secret(self):
         import json
