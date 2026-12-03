@@ -29,15 +29,49 @@
     "smartphone",
     "chip"
   ],
-  "rss_queries": [
-    "giải trí Việt Nam phim ngắn hài hước",
-    "video hài tình huống giới trẻ Việt Nam",
-    "phim ngắn giải trí đang được quan tâm"
-  ],
+  "rss_queries": [],
   "max_items_per_feed": 15,
   "minimum_score": 2,
   "publishing": {
     "enabled": true,
     "reason": "Tự động upload chỉ khi release audit xác nhận đủ OAuth, kịch bản vượt automated_quality_gate, quyền sử dụng và technical QC."
-  }
+  },
+  "rss_feeds": [
+    {
+      "query": "抖音 搞笑 短视频 热门",
+      "hl": "zh-CN",
+      "gl": "CN",
+      "ceid": "CN:zh-Hans"
+    },
+    {
+      "query": "快手 搞笑 短剧 热门",
+      "hl": "zh-CN",
+      "gl": "CN",
+      "ceid": "CN:zh-Hans"
+    },
+    {
+      "query": "中国 短剧 反转 剧情 热门",
+      "hl": "zh-CN",
+      "gl": "CN",
+      "ceid": "CN:zh-Hans"
+    },
+    {
+      "query": "小红书 搞笑 生活 热门 视频",
+      "hl": "zh-CN",
+      "gl": "CN",
+      "ceid": "CN:zh-Hans"
+    },
+    {
+      "query": "giải trí Việt Nam phim ngắn hài hước",
+      "hl": "vi",
+      "gl": "VN",
+      "ceid": "VN:vi"
+    },
+    {
+      "query": "video hài tình huống giới trẻ Việt Nam",
+      "hl": "vi",
+      "gl": "VN",
+      "ceid": "VN:vi"
+    }
+  ]
 }
