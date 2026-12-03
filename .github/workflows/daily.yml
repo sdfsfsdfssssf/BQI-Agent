@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: bqi-daily-research
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   research-and-plan:
