@@ -11,6 +11,12 @@ class StockMediaTests(unittest.TestCase):
 
     def test_unknown_scene_does_not_fall_back_to_generic_unrelated_footage(self):
         self.assertEqual(
+            scene_search_query({"visual": "Một người lạ mở chiếc hộp bí ẩn dưới tầng hầm"}),
+            "",
+        )
+
+    def test_vietnamese_keyword_inside_another_word_does_not_match(self):
+        self.assertEqual(
             scene_search_query({"visual": "Cô gái phát hiện bí mật trong căn phòng tối"}),
             "",
         )

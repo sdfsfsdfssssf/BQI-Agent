@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import hashlib
 import time
 import urllib.parse
@@ -109,7 +110,9 @@ def scene_search_query(scene: dict[str, Any], topic: str = "") -> str:
         (("bạn bè", "hội bạn", "nhóm"), "friends laughing together"),
     ]
     for needles, query in mappings:
-        if any(word in source for word in needles):
+        # Match whole Vietnamese words/phrases only: e.g. "hát" must not
+        # match inside "phát hiện", which otherwise selects karaoke footage.
+        if any(re.search(rf"(?<!\\w){re.escape(word)}(?!\\w)", source, flags=re.UNICODE) for word in needles):
             return query
     # Fail closed rather than filling an unknown scene with generic, unrelated footage.
     return ""
