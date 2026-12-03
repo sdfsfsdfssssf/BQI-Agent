@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from scripts.verify_daily import verify_plan
+from scripts.verify_daily import verify_plan, _is_expected_block, _set_github_output
 
 
 class VerifyDailyTests(unittest.TestCase):
@@ -70,6 +72,18 @@ class VerifyDailyTests(unittest.TestCase):
             (Path(tmp) / "production/idea-01-long-voice.wav").unlink()
             with self.assertRaisesRegex(RuntimeError, "thiếu hoặc rỗng"):
                 verify_plan(plan)
+
+    def test_expected_input_blocks_are_not_technical_failures(self):
+        self.assertTrue(_is_expected_block("BLOCKED: approval missing"))
+        self.assertTrue(_is_expected_block("NO_CANDIDATE: none accepted"))
+        self.assertFalse(_is_expected_block("long: technical QC failed"))
+
+    def test_writes_readiness_output_for_workflow_gate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "github-output.txt"
+            with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
+                _set_github_output(False)
+            self.assertEqual(output.read_text(encoding="utf-8"), "ready=false\n")
 
 
 if __name__ == "__main__":
