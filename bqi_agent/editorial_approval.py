@@ -7,7 +7,12 @@ from typing import Any
 
 
 def scripts_sha256(scripts: dict[str, Any]) -> str:
-    payload = {"long_video": scripts.get("long_video"), "short_video": scripts.get("short_video")}
+    payload = {}
+    for key in ("long_video", "short_video"):
+        video = dict(scripts.get(key) or {})
+        video.pop("approval", None)
+        video.pop("status", None)
+        payload[key] = video
     canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
