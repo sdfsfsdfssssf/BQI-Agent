@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 from bqi_agent.youtube_upload import upload_approved_plan_item
+from bqi_agent.release_selection import select_release_candidate
 
 
 def publish_daily(output_dir="output", environ=None):
@@ -22,9 +23,10 @@ def publish_daily(output_dir="output", environ=None):
     try:
         plan_data = json.loads(plans[-1].read_text(encoding="utf-8"))
         ideas = plan_data.get("ideas") or []
-        if not ideas or not isinstance(ideas[0], dict) or int(ideas[0].get("rank", 0)) < 1:
-            raise ValueError("Kế hoạch không có ý tưởng hợp lệ hoặc rank không hợp lệ.")
-        rank = int(ideas[0]["rank"])
+        selected_idea = select_release_candidate(ideas)
+        if selected_idea is None or int(selected_idea.get("rank", 0)) < 1:
+            raise ValueError("Không có ý tưởng nguồn đã xác minh và được người duyệt khớp hash.")
+        rank = int(selected_idea["rank"])
     except (OSError, json.JSONDecodeError, TypeError, ValueError) as exc:
         return {"status": "blocked", "reason": f"Không đọc được rank của kế hoạch: {exc}"}
     if not all(env.get(name) for name in ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN")):
