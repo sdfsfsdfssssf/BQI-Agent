@@ -355,7 +355,16 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
                     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
                     print(f"Source video technical QC {video_format}: {report['passed_preview_technical_qc']}")
             except (RuntimeError, ValueError, FileNotFoundError, OSError) as exc:
-                print(f"PRODUCTION BLOCKED: source download/edit failed: {type(exc).__name__}: {exc}")
+                reason = f"{type(exc).__name__}: {exc}"
+                print(f"PRODUCTION BLOCKED: source download/edit failed: {reason}")
+                for video_format in ("long", "short"):
+                    manifest_path = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}-manifest.json"
+                    if manifest_path.is_file():
+                        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                        manifest["source_download_status"] = "blocked"
+                        manifest["source_download_error"] = reason
+                        manifest["render_status"] = "blocked_source_download_or_edit"
+                        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     return json_path, md_path
 
 
