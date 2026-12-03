@@ -64,12 +64,12 @@ class PublishDailyTests(unittest.TestCase):
             root = Path(tmp)
             self._ready(root)
             self._approved_plan(root)
+            env = self._env()
             with patch("scripts.publish_daily.upload_approved_plan_item", return_value={"upload_status": "uploaded"}) as upload:
-                result = publish_daily(root, self._env())
+                result = publish_daily(root, env)
             self.assertEqual(result["status"], "uploaded")
             self.assertEqual(upload.call_count, 2)
-            self.assertIs(upload.call_args.kwargs["environ"], upload.call_args.kwargs["environ"])
-            self.assertEqual(upload.call_args.kwargs["environ"]["YOUTUBE_CLIENT_ID"], "client")
+            self.assertIs(upload.call_args.kwargs["environ"], env)
 
     def test_retry_skips_video_already_uploaded(self):
         with tempfile.TemporaryDirectory() as tmp:
