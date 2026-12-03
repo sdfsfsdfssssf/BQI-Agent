@@ -98,7 +98,6 @@ jobs:
         env:
           BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
           BQI_EDITORIAL_APPROVAL_JSON: ${{ secrets.BQI_EDITORIAL_APPROVAL_JSON }}
-          BQI_AUTO_APPROVE_EDITORIAL: "YES"
           BQI_TTS_PROVIDER: vieneu
           BQI_TTS_VOICE: Thái Sơn
           BQI_TTS_SPEAKER_MAP_JSON: ${{ secrets.BQI_TTS_SPEAKER_MAP_JSON }}
