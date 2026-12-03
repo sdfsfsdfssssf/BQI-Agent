@@ -21,8 +21,33 @@ def publish_daily(output_dir="output", environ=None):
     privacy = "public" if readiness.get("publish_public_ready") is True and env.get("BQI_ALLOW_PUBLIC_UPLOAD") == "YES" else "private"
     results = []
     for fmt in ("long", "short"):
+        manifest_path = folder / "production" / f"idea-01-{fmt}-manifest.json"
+        if manifest_path.is_file():
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            existing_id = manifest.get("youtube_video_id")
+            if manifest.get("publishing_status") == "uploaded" and existing_id:
+                results.append({
+                    "format": fmt,
+                    "upload_status": "already_uploaded",
+                    "video_id": existing_id,
+                    "url": manifest.get("youtube_url"),
+                })
+                continue
         video = folder / "production" / f"idea-01-{fmt}" / f"preview-{fmt}.mp4"
-        results.append(upload_approved_plan_item(plans[-1], 1, fmt, video, privacy_status=privacy, environ=env))
+        result = upload_approved_plan_item(
+            plans[-1], 1, fmt, video, privacy_status=privacy, environ=env
+        )
+        result["format"] = fmt
+        results.append(result)
+        # Persist after each successful upload so retries do not duplicate the first video.
+        partial = {
+            "status": "partial",
+            "privacy_status": privacy,
+            "videos": results,
+        }
+        (folder / "publishing-results.json").write_text(
+            json.dumps(partial, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
     report = {"status": "uploaded", "privacy_status": privacy, "videos": results}
     (folder / "publishing-results.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     return report
