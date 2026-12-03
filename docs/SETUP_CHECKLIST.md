@@ -16,7 +16,7 @@ Mở repository `BQI-Agent` → Settings → Secrets and variables → Actions �
 | `YOUTUBE_CLIENT_SECRET` | OAuth YouTube |
 | `YOUTUBE_REFRESH_TOKEN` | OAuth YouTube |
 
-**Phê duyệt theo từng lần chạy:** không tạo hoặc lưu secret `BQI_EDITORIAL_APPROVAL_JSON`. Lần chạy theo lịch hằng ngày chỉ nghiên cứu và tạo artifact rà soát. Sau khi kiểm tra kịch bản và lấy đúng SHA-256 trong artifact, người duyệt tạo JSON gồm `decision`, `reviewer`, `script_sha256`, `matched_trend_title`, `approved_formats: ["long","short"]` và `approved_at` có múi giờ. Chạy workflow thủ công (Actions → BQI Daily Video Production and YouTube Publishing → Run workflow), dán JSON vào input `editorial_approval_json`; chỉ bật `publish` khi thực sự muốn cho phép đăng công khai. Pipeline kiểm tra lại hash và trend, nên nếu kịch bản thay đổi thì lần chạy bị từ chối an toàn. Không dùng lại hash hoặc danh tính người duyệt cũ. Bản dịch máy chưa được người rà soát vẫn bị chặn.
+**Cổng duyệt tự động cho lịch hằng ngày:** không cần secret `BQI_EDITORIAL_APPROVAL_JSON`. Khi bỏ trống input `editorial_approval_json`, pipeline tự chạy `automated_quality_gate`: chỉ đạt nếu nguồn đã xác minh, có căn cứ quyền tải/sử dụng, đủ phân đoạn, bản dịch do người cung cấp/đã rà soát, kịch bản long + short đầy đủ và tiêu đề hợp lệ. Đây là kiểm tra tự động, không phải xác nhận của con người hoặc bảo đảm tuyệt đối về ngữ nghĩa. Nếu chủ kênh muốn duyệt thủ công, có thể nhập JSON hash-bound trong lần chạy thủ công; JSON sai vẫn bị chặn. Bản dịch máy chưa được rà soát sẽ không qua cổng.
 
 ## 2. Source evidence
 
@@ -57,7 +57,7 @@ Mục tiêu của BQI là tải video nguồn thực tế từ nền tảng/nhà
 
 - Workflow chạy hằng ngày lúc 01:00 UTC (08:00 Việt Nam, 10:00 Nhật Bản) và có thể chạy thủ công trong Actions.
 - Mục tiêu: 1 video dài ngang + 1 Short dọc mỗi ngày.
-- Nếu thiếu video nguồn đã tải hợp lệ, source evidence khớp video, bản dịch được rà soát, footage, speaker map, MP4/QC hoặc OAuth, hệ thống sẽ báo BLOCKED và không đăng.
+- Nếu thiếu video nguồn đã tải hợp lệ, source evidence khớp video, bản dịch do người cung cấp/đã rà soát, footage, speaker map, MP4/QC hoặc OAuth, hệ thống sẽ báo BLOCKED và không đăng.
 - Xem MP4 và báo cáo tại Actions → run mới nhất → Artifacts.
 - Upload có lưu trạng thái trước khi gọi API; nếu kết quả không rõ, hệ thống yêu cầu đối chiếu YouTube Studio thay vì tự upload lại và gây trùng.
 

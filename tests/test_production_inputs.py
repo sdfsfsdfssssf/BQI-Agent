@@ -60,6 +60,14 @@ class ProductionInputValidationTests(unittest.TestCase):
         self.assertTrue(ready)
         self.assertEqual(reasons, [])
 
+    def test_accepts_missing_human_approval_for_scheduled_automated_gate(self):
+        evidence, _approval, voices = self.package()
+        ready, reasons = validate_production_inputs(
+            evidence, "", voices, source_evidence_valid=True
+        )
+        self.assertTrue(ready)
+        self.assertEqual(reasons, [])
+
     def test_blocks_when_source_evidence_validator_failed_with_actionable_reason(self):
         evidence, approval, voices = self.package()
         ready, reasons = validate_production_inputs(

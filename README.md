@@ -9,7 +9,7 @@ Workflow `.github/workflows/daily.yml` nối research → xác minh nguồn → 
 - Short: 9:16, H.264, AAC, phụ đề nhúng.
 - Nhân vật phải có preset voice riêng; còn speaker chưa map sẽ chặn upload.
 - Thiếu video nguồn thực tế, không tải được, hoặc footage không khớp cảnh sẽ BLOCK; không tạo thẻ minh họa, stock thay thế, slideshow hay video tự dựng.
-- Machine translation chưa được người kiểm tra sẽ không qua automated quality gate.
+- Bản dịch máy chưa được người kiểm tra sẽ không qua automated quality gate. Kịch bản dùng bản dịch do người cung cấp/đã rà soát có thể qua cổng tự động theo tiêu chí cấu trúc và đối chiếu nguồn; không được ghi nhận là người duyệt thủ công.
 - Source RSS/Bilibili metadata chỉ để phát hiện trend; source evidence phải được xác minh riêng.
 - Upload có trạng thái idempotency để tránh tự đăng trùng sau lỗi mạng.
 
@@ -17,7 +17,7 @@ Workflow `.github/workflows/daily.yml` nối research → xác minh nguồn → 
 See [docs/SETUP_CHECKLIST.md](docs/SETUP_CHECKLIST.md) for setup:
 - `BQI_SOURCE_EVIDENCE_JSON` (một JSON object hoặc mảng JSON gồm nhiều gói nguồn độc lập; mỗi gói phải khớp trend bằng `matched_trend_title` hoặc `matched_trend_url`)
 - `BQI_TTS_SPEAKER_MAP_JSON`
-- Editorial approval is supplied per manual run through the `editorial_approval_json` workflow input; do not store a reusable approval as a repository secret. It must match the exact script SHA-256 and trend.
+- `editorial_approval_json` là tùy chọn cho lần chạy thủ công; nếu bỏ trống, pipeline dùng `automated_quality_gate` sau khi xác minh đủ nguồn, bản dịch do người cung cấp/đã rà soát và kịch bản long + short. Đây không phải xác nhận của con người.
 - `YOUTUBE_CLIENT_ID`
 - `YOUTUBE_CLIENT_SECRET`
 - `YOUTUBE_REFRESH_TOKEN`

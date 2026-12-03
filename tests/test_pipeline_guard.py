@@ -99,7 +99,7 @@ class PipelineSourceGuardTests(unittest.TestCase):
     @patch("bqi_agent.pipeline._load_external_source_evidence")
     @patch("bqi_agent.pipeline.collect")
     @patch("bqi_agent.pipeline.rank_items")
-    def test_owner_source_package_builds_only_review_required_source_led_drafts(self, rank_items, collect, load_evidence):
+    def test_owner_source_package_passes_automated_gate_when_human_translation_is_complete(self, rank_items, collect, load_evidence):
         title = "中国搞笑短剧：意外反转"
         collect.return_value = [{"title": title, "url": "https://news.example/item"}]
         rank_items.return_value = [{
@@ -133,15 +133,15 @@ class PipelineSourceGuardTests(unittest.TestCase):
         self.assertTrue(plan["ideas"][0]["source_evidence_supplied"])
         self.assertEqual(len(scripts["long_video"]["sections"]), 6)
         self.assertEqual(len(scripts["short_video"]["beats"]), 5)
-        self.assertFalse(scripts["approval"]["passed"])
-        self.assertIn("human_review_required", scripts["approval"]["approval_method"])
+        self.assertTrue(scripts["approval"]["passed"])
+        self.assertEqual(scripts["approval"]["approval_method"], "automated_quality_gate")
         self.assertTrue(plan["source_led_script_engine_ready"])
         self.assertTrue(plan["ideas"][0]["quality_control"]["passed_structure"])
         self.assertEqual(
             plan["ideas"][0]["quality_control"]["status"],
-            "draft_needs_human_editorial_review",
+            "automated_quality_gate_passed_waiting_assets_and_technical_qc",
         )
-        self.assertFalse(plan["ideas"][0]["quality_control"]["approved_for_production"])
+        self.assertTrue(plan["ideas"][0]["quality_control"]["approved_for_production"])
         self.assertFalse(plan["ideas"][0]["quality_control"]["approved_for_publishing"])
 
     @patch("bqi_agent.pipeline.translate_source_evidence")
@@ -404,7 +404,7 @@ class PipelineSourceGuardTests(unittest.TestCase):
     @patch("bqi_agent.pipeline._load_external_source_evidence")
     @patch("bqi_agent.pipeline.collect")
     @patch("bqi_agent.pipeline.rank_items")
-    def test_environment_flag_cannot_auto_approve_human_supplied_source_package(
+    def test_human_supplied_source_package_uses_explicit_automated_quality_gate(
         self, rank_items, collect, load_evidence, _approval
     ):
         import os
@@ -431,12 +431,12 @@ class PipelineSourceGuardTests(unittest.TestCase):
         }
         config = {"channel_name": "BQI", "channel_handle": "@bqi",
                   "daily_targets": {"long_video": 1, "short_video": 1}}
-        with patch.dict(os.environ, {"BQI_AUTO_APPROVE_EDITORIAL": "YES"}):
+        with patch.dict(os.environ, {"BQI_AUTO_APPROVE_EDITORIAL": "NO"}):
             plan = pipeline.build_plan(config)
         scripts = plan["ideas"][0]["scripts"]
-        self.assertFalse(scripts["long_video"]["approval"]["passed"])
-        self.assertFalse(scripts["short_video"]["approval"]["passed"])
-        self.assertEqual(scripts["long_video"]["approval"]["approval_method"], "human_review_required")
+        self.assertTrue(scripts["long_video"]["approval"]["passed"])
+        self.assertTrue(scripts["short_video"]["approval"]["passed"])
+        self.assertEqual(scripts["long_video"]["approval"]["approval_method"], "automated_quality_gate")
 
 
 if __name__ == "__main__":

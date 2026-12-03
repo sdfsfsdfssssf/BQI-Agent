@@ -113,6 +113,20 @@ class ReleaseAuditTests(unittest.TestCase):
             self.assertTrue(report["formats"]["long"]["speaker_mapping_passed"])
             self.assertFalse(report["publish_public_ready"])
 
+    def test_automated_quality_gate_can_pass_release_audit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan, config = self._package(Path(tmp), approved=True)
+            value = json.loads(plan.read_text(encoding="utf-8"))
+            for fmt in ("long_video", "short_video"):
+                value["ideas"][0]["scripts"][fmt]["approval"]["approval_method"] = "automated_quality_gate"
+                value["ideas"][0]["scripts"][fmt]["approval"]["reviewer"] = "BQI automated quality gate v1"
+            plan.write_text(json.dumps(value), encoding="utf-8")
+            env = {name: "configured" for name in (
+                "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"
+            )}
+            report = build_release_audit(plan, config, env)
+            self.assertTrue(report["publish_private_ready"])
+
     def test_missing_original_source_blocks_private_release(self):
         with tempfile.TemporaryDirectory() as tmp:
             plan, config = self._package(Path(tmp), approved=True, include_footage=False)
