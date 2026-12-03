@@ -22,6 +22,7 @@ from .source_downloader import download_source_video
 from .render_source import render_source_video
 from .voice import synthesize_plan_item
 from .media_qc import save_video_qc
+from .release_selection import select_release_candidate
 
 
 def _source_evidence_ready(item: dict[str, Any]) -> bool:
@@ -335,7 +336,8 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
     if not produce:
         print("DRY RUN: chỉ nghiên cứu và lập kế hoạch; bỏ qua voice, tải media và render.")
         return json_path, md_path
-    production_plan = {**plan, "ideas": [idea for idea in plan.get("ideas", []) if idea.get("source_content_verified") is True and idea.get("production_mode") == "source_led_verified"]}
+    selected_idea = select_release_candidate(plan.get("ideas", []))
+    production_plan = {**plan, "ideas": [selected_idea] if selected_idea is not None else []}
     if production_plan["ideas"]:
         prepare_production_package(production_plan, output_dir)
     # Bind each generated production package to the exact source/script hash so
@@ -353,39 +355,32 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
         print("PRODUCTION BLOCKED: chưa có video nguồn thực tế và nội dung đã xác minh; không tạo video thay thế.")
     else:
         top_idea = production_plan["ideas"][0]
-        scripts_approved = bool(top_idea.get("scripts")) and all(
-            (top_idea.get("scripts", {}).get(key, {}).get("approval") or {}).get("passed") is True
-            for key in ("long_video", "short_video")
-        )
-        if not scripts_approved:
-            print("PRODUCTION BLOCKED: thiếu source evidence hoặc bản dịch do người cung cấp; không tạo lời thoại giả hay MP4.")
-        else:
-            evidence = top_idea.get("scripts", {}).get("source_evidence") or {}
-            try:
-                source_meta = download_source_video(
-                    evidence, output_dir / "production" / f"idea-{int(top_idea['rank']):02d}" / "source"
-                )
-                print(f"Original source downloaded: {source_meta['local_path']} ({source_meta['file_size_bytes']} bytes)")
-                for video_format in ("long", "short"):
-                    voice = synthesize_plan_item(json_path, int(top_idea["rank"]), video_format)
-                    subtitle = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}.srt"
-                    target = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}" / f"preview-{video_format}.mp4"
-                    rendered = render_source_video(source_meta["local_path"], voice, subtitle, target, video_format)
-                    report = save_video_qc(rendered, video_format)
-                    manifest_path = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}-manifest.json"
-                    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-                    manifest.update({
-                        "source_video_metadata": source_meta,
-                        "render_status": "original_source_video_edited_with_vietnamese_voice",
-                        "preview_file": str(rendered),
-                        "audio_included": True,
-                        "subtitle_sidecar": str(subtitle),
-                        "voice_file": str(voice),
-                        "publishing_status": "pending_release_audit",
-                        "render_style": "original_source_video + Vietnamese voice-over + embedded subtitles",
-                    })
-                    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-                    print(f"Source video technical QC {video_format}: {report['passed_preview_technical_qc']}")
+        evidence = top_idea.get("scripts", {}).get("source_evidence") or {}
+        try:
+            source_meta = download_source_video(
+                evidence, output_dir / "production" / f"idea-{int(top_idea['rank']):02d}" / "source"
+            )
+            print(f"Original source downloaded: {source_meta['local_path']} ({source_meta['file_size_bytes']} bytes)")
+            for video_format in ("long", "short"):
+                voice = synthesize_plan_item(json_path, int(top_idea["rank"]), video_format)
+                subtitle = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}.srt"
+                target = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}" / f"preview-{video_format}.mp4"
+                rendered = render_source_video(source_meta["local_path"], voice, subtitle, target, video_format)
+                report = save_video_qc(rendered, video_format)
+                manifest_path = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}-manifest.json"
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                manifest.update({
+                    "source_video_metadata": source_meta,
+                    "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "preview_file": str(rendered),
+                    "audio_included": True,
+                    "subtitle_sidecar": str(subtitle),
+                    "voice_file": str(voice),
+                    "publishing_status": "pending_release_audit",
+                    "render_style": "original_source_video + Vietnamese voice-over + embedded subtitles",
+                })
+                manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+                print(f"Source video technical QC {video_format}: {report['passed_preview_technical_qc']}")
             except Exception as exc:
                 reason = f"{type(exc).__name__}: {exc}"
                 print(f"PRODUCTION BLOCKED: source download/edit failed: {reason}")
