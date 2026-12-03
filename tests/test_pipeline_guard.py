@@ -158,6 +158,8 @@ class PipelineSourceGuardTests(unittest.TestCase):
             "platform": "Douyin",
             "content_verified": True,
             "verification_method": "Đối chiếu video gốc và transcript",
+            "download_authorized": True,
+            "download_authorization_basis": "Permission from source owner",
             "summary": "Verified source summary. " * 8,
             "working_title_vi": "Câu chuyện có cú đảo chiều bất ngờ",
             "segments": [{
@@ -341,7 +343,7 @@ class PipelineSourceGuardTests(unittest.TestCase):
     @patch("bqi_agent.pipeline._load_external_source_evidence")
     @patch("bqi_agent.pipeline.collect")
     @patch("bqi_agent.pipeline.rank_items")
-    def test_owner_enabled_auto_gate_approves_human_supplied_source_package(
+    def test_environment_flag_cannot_auto_approve_human_supplied_source_package(
         self, rank_items, collect, load_evidence, _approval
     ):
         import os
@@ -369,9 +371,9 @@ class PipelineSourceGuardTests(unittest.TestCase):
         with patch.dict(os.environ, {"BQI_AUTO_APPROVE_EDITORIAL": "YES"}):
             plan = pipeline.build_plan(config)
         scripts = plan["ideas"][0]["scripts"]
-        self.assertTrue(scripts["long_video"]["approval"]["passed"])
-        self.assertTrue(scripts["short_video"]["approval"]["passed"])
-        self.assertEqual(scripts["long_video"]["approval"]["approval_method"], "automated_quality_gate")
+        self.assertFalse(scripts["long_video"]["approval"]["passed"])
+        self.assertFalse(scripts["short_video"]["approval"]["passed"])
+        self.assertEqual(scripts["long_video"]["approval"]["approval_method"], "human_review_required")
 
 
 if __name__ == "__main__":
