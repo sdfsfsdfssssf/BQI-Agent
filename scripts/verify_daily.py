@@ -49,6 +49,13 @@ def verify_plan(plan_path: str | Path) -> list[str]:
         voice = production / f"{stem}-voice.wav"
         manifest_path = production / f"{stem}-manifest.json"
         qc_path = video.with_suffix(".qc.json")
+        if manifest_path.is_file():
+            early_manifest = _read_json(manifest_path, fmt + " manifest", [])
+            if early_manifest and early_manifest.get("source_download_status") == "blocked":
+                raise RuntimeError(
+                    "BLOCKED: không tải được video nguồn hoặc không có căn cứ quyền sử dụng. "
+                    + str(early_manifest.get("source_download_error") or "")
+                )
         required = (video, voice, manifest_path, qc_path)
         missing = False
         for path in required:
