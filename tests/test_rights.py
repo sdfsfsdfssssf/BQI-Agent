@@ -26,6 +26,11 @@ class RightsReviewTests(unittest.TestCase):
         asset["rights_review"]["reviewed_by"] = ""
         self.assertFalse(asset_rights_review_passed(asset))
 
+    def test_rejects_timezone_free_review_timestamp(self):
+        asset = self.approved_asset()
+        asset["rights_review"]["reviewed_at"] = "2026-12-03T10:00:00"
+        self.assertFalse(asset_rights_review_passed(asset))
+
     def test_rejects_unresolved_likeness_or_trademark(self):
         asset = self.approved_asset()
         asset["rights_review"]["likeness_release"] = "unknown"
