@@ -18,6 +18,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: bqi-daily-production
@@ -30,6 +31,31 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Restore persistent cross-run upload ledger
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p input
+          PREVIOUS_RUN=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/daily.yml/runs?status=completed&per_page=20" --jq ".workflow_runs[] | select(.id != ${GITHUB_RUN_ID}) | .id" | head -n 1)
+          if [ -n "$PREVIOUS_RUN" ]; then
+            echo "Restoring upload ledger from previous daily workflow run $PREVIOUS_RUN"
+            mkdir -p input/ledger-restore
+            gh run download "$PREVIOUS_RUN" --repo "$GITHUB_REPOSITORY" --name bqi-upload-ledger --dir input/ledger-restore
+            test -s input/ledger-restore/upload-ledger.json
+            cp input/ledger-restore/upload-ledger.json input/upload-ledger.json
+          else
+            echo "No previous daily workflow run found; initializing an empty upload ledger."
+            printf '{"version":1,"entries":[]}\n' > input/upload-ledger.json
+          fi
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          value = json.loads(Path("input/upload-ledger.json").read_text(encoding="utf-8"))
+          if not isinstance(value, dict) or value.get("version") != 1 or not isinstance(value.get("entries"), list):
+              raise SystemExit("Persistent upload ledger is invalid; fail closed before publishing.")
+          print(f"Upload ledger restored: {len(value['entries'])} tracked item(s).")
+          PY
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -75,14 +101,13 @@ jobs:
                   value = candidate_value
                   errors = []
                   valid = True
-                  # Persist the exact candidate that passed semantic validation for later steps.
                   selected_path = Path("input/source_evidence.json")
                   selected_path.parent.mkdir(parents=True, exist_ok=True)
                   selected_path.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
                   break
               errors = candidate_errors
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("valid=" + ("true" if valid else "false") + "\n")
+              output.write("valid=" + ("true" if valid else "false") + "\\n")
           print("Source evidence input:", "valid" if valid else "missing/invalid; production blocked")
           for error in errors:
               print(" -", error)
@@ -193,6 +218,7 @@ jobs:
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           BQI_ALLOW_PUBLIC_UPLOAD: "YES"
+          BQI_UPLOAD_LEDGER_PATH: input/upload-ledger.json
         run: python -m scripts.publish_daily
 
       - name: Upload MP4s, reports and diagnostics
@@ -206,3 +232,12 @@ jobs:
             !output/stock-cache/**
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Persist upload ledger for next daily run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bqi-upload-ledger
+          path: input/upload-ledger.json
+          if-no-files-found: error
+          retention-days: 90
