@@ -31,7 +31,7 @@ class ProductionTests(unittest.TestCase):
             paths=prepare_production_package(plan,Path(tmp))
             self.assertEqual(len(paths),4)
             content=Path(tmp,"production","idea-01-long-manifest.json").read_text(encoding="utf-8")
-            self.assertIn("blocked_pending_editorial_approval_and_licensed_assets",content)
+            self.assertIn("blocked_pending_downloaded_source_video_assets",content)
 
 if __name__ == "__main__":
     unittest.main()
