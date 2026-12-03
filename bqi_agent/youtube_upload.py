@@ -11,9 +11,10 @@ from .rights import all_asset_rights_reviews_passed
 UPLOAD_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
 
 
-def _credentials_from_environment():
+def _credentials_from_environment(environ=None):
+    env = os.environ if environ is None else environ
     required = ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN")
-    missing = [name for name in required if not os.environ.get(name)]
+    missing = [name for name in required if not env.get(name)]
     if missing:
         raise RuntimeError("Thiếu GitHub Actions Secrets: " + ", ".join(missing))
     try:
@@ -23,10 +24,10 @@ def _credentials_from_environment():
         raise RuntimeError("Cài dependencies YouTube API từ requirements.txt trước.") from exc
     credentials = Credentials(
         token=None,
-        refresh_token=os.environ["YOUTUBE_REFRESH_TOKEN"],
+        refresh_token=env["YOUTUBE_REFRESH_TOKEN"],
         token_uri="https://oauth2.googleapis.com/token",
-        client_id=os.environ["YOUTUBE_CLIENT_ID"],
-        client_secret=os.environ["YOUTUBE_CLIENT_SECRET"],
+        client_id=env["YOUTUBE_CLIENT_ID"],
+        client_secret=env["YOUTUBE_CLIENT_SECRET"],
         scopes=[UPLOAD_SCOPE],
     )
     credentials.refresh(Request())
@@ -40,8 +41,10 @@ def upload_video(
     tags: list[str] | None = None,
     privacy_status: str = "private",
     credentials=None,
+    environ=None,
 ) -> dict[str, Any]:
     """Upload an approved, rights-cleared MP4. Private is the only default visibility."""
+    env = os.environ if environ is None else environ
     path = Path(video_path)
     if not path.is_file() or path.stat().st_size == 0:
         raise FileNotFoundError(f"Không tìm thấy video MP4 hợp lệ: {path}")
@@ -49,14 +52,14 @@ def upload_video(
         raise ValueError("Tiêu đề YouTube không được để trống.")
     if privacy_status not in {"private", "unlisted", "public"}:
         raise ValueError("privacy_status phải là private, unlisted hoặc public.")
-    if privacy_status == "public" and os.environ.get("BQI_ALLOW_PUBLIC_UPLOAD") != "YES":
+    if privacy_status == "public" and env.get("BQI_ALLOW_PUBLIC_UPLOAD") != "YES":
         raise RuntimeError("Đăng công khai đang khóa. Đặt BQI_ALLOW_PUBLIC_UPLOAD=YES sau khi chủ kênh chủ động cho phép.")
     try:
         from googleapiclient.discovery import build
         from googleapiclient.http import MediaFileUpload
     except ImportError as exc:
         raise RuntimeError("Cài google-api-python-client từ requirements.txt trước.") from exc
-    service = build("youtube", "v3", credentials=credentials or _credentials_from_environment())
+    service = build("youtube", "v3", credentials=credentials or _credentials_from_environment(env))
     request = service.videos().insert(
         part="snippet,status",
         body={
@@ -85,7 +88,8 @@ def upload_video(
 
 
 def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: str,
-                              video_path: str | Path, privacy_status: str = "private") -> dict[str, Any]:
+                              video_path: str | Path, privacy_status: str = "private", environ=None) -> dict[str, Any]:
+    env = os.environ if environ is None else environ
     if video_format not in {"long", "short"}:
         raise ValueError("video_format phải là long hoặc short")
     plan_file = Path(plan_path)
@@ -113,7 +117,7 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
         raise RuntimeError("Chặn upload: rights_preflight chưa passed; cần xác minh giấy phép mọi tài nguyên.")
     if not str(manifest.get("voice_provider", "")).startswith("VieNeu-TTS v3 Turbo"):
         raise RuntimeError("Chặn upload: yêu cầu giọng VieNeu-TTS neural tự nhiên.")
-    if os.environ.get("BQI_STOCK_RIGHTS_CONFIRMED") != "YES":
+    if env.get("BQI_STOCK_RIGHTS_CONFIRMED") != "YES":
         raise RuntimeError("Chặn upload: chủ kênh chưa xác nhận quyền footage qua BQI_STOCK_RIGHTS_CONFIRMED=YES.")
     visuals_path = plan_file.parent / "production" / f"idea-{rank:02d}-{video_format}" / "visuals-manifest.json"
     if not visuals_path.is_file():
@@ -159,7 +163,7 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
     if stock_credits:
         description += "\n\nNguồn footage:\n" + "\n".join(stock_credits)
     result = upload_video(video, script["working_title"], description=description,
-                          privacy_status=privacy_status)
+                          privacy_status=privacy_status, environ=env)
     manifest["publishing_status"] = result["upload_status"]
     manifest["youtube_video_id"] = result.get("video_id")
     manifest["youtube_url"] = result.get("url")
