@@ -52,8 +52,8 @@ def _source_evidence_ready(item: dict[str, Any]) -> bool:
 
 
 
-def _load_external_source_evidence() -> dict[str, Any] | None:
-    """Load source evidence safely; malformed optional secrets degrade to research-only mode."""
+def _load_external_source_evidence() -> list[dict[str, Any]] | None:
+    """Load one or more independently verified source packages; malformed input blocks production."""
     secret_payload = os.environ.get("BQI_SOURCE_EVIDENCE_JSON", "").strip()
     candidates: list[tuple[str, str]] = []
     if secret_payload:
@@ -70,16 +70,16 @@ def _load_external_source_evidence() -> dict[str, Any] | None:
             continue
         try:
             evidence = json.loads(payload)
-            # Support a JSON string containing an escaped JSON object, common when
-            # secrets are copied through an extra quoting layer.
             if isinstance(evidence, str):
                 evidence = json.loads(evidence)
         except json.JSONDecodeError as exc:
             print(f"SOURCE EVIDENCE WARNING: {label} is invalid JSON at line {exc.lineno}, column {exc.colno}; trying fallback.")
             continue
         if isinstance(evidence, dict):
+            return [evidence]
+        if isinstance(evidence, list) and evidence and all(isinstance(item, dict) for item in evidence):
             return evidence
-        print(f"SOURCE EVIDENCE WARNING: {label} must contain a JSON object; trying fallback.")
+        print(f"SOURCE EVIDENCE WARNING: {label} must contain an object or a non-empty array of objects; trying fallback.")
     print("SOURCE EVIDENCE UNAVAILABLE: production is blocked; no synthetic script, illustration video, or substitute content will be generated.")
     return None
 
@@ -159,13 +159,21 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     for index, original_item in enumerate(top, start=1):
         item = dict(original_item)
         if external_evidence:
-            expected_title = str(external_evidence.get("matched_trend_title", "")).strip().casefold()
-            expected_url = str(external_evidence.get("matched_trend_url", "")).strip()
             discovered_title = str(item.get("title", "")).strip().casefold()
             discovered_url = str(item.get("url", "")).strip()
-            if (expected_title and expected_title == discovered_title) or (expected_url and expected_url == discovered_url):
+            matched_evidence = next((
+                package for package in external_evidence
+                if (
+                    str(package.get("matched_trend_title", "")).strip().casefold()
+                    and str(package.get("matched_trend_title", "")).strip().casefold() == discovered_title
+                ) or (
+                    str(package.get("matched_trend_url", "")).strip()
+                    and str(package.get("matched_trend_url", "")).strip() == discovered_url
+                )
+            ), None)
+            if matched_evidence is not None:
                 item["source_evidence"] = {
-                    key: value for key, value in external_evidence.items()
+                    key: value for key, value in matched_evidence.items()
                     if key not in {"matched_trend_title", "matched_trend_url"}
                 }
         evidence_ready = _source_evidence_ready(item)
