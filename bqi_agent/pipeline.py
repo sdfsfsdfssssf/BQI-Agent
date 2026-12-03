@@ -16,6 +16,7 @@ from .media_qc import save_video_qc
 from .voice import synthesize_plan_item
 from .stock_media import create_stock_footage_package
 from .source_adaptation import build_source_led_scripts, SourceAdaptationError
+from .editorial_approval import attach_editorial_approval
 from .render_stock import render_stock_preview
 import os
 import shutil
@@ -56,6 +57,26 @@ def _load_external_source_evidence() -> dict[str, Any] | None:
     return evidence
 
 
+
+def _load_editorial_approval() -> dict[str, Any] | None:
+    secret_payload = os.environ.get("BQI_EDITORIAL_APPROVAL_JSON", "").strip()
+    if secret_payload:
+        try:
+            approval = json.loads(secret_payload)
+        except json.JSONDecodeError as exc:
+            raise ValueError("BQI_EDITORIAL_APPROVAL_JSON không phải JSON hợp lệ.") from exc
+    else:
+        approval_path = Path(os.environ.get("BQI_EDITORIAL_APPROVAL_PATH", ROOT / "input/editorial_approval.json"))
+        if not approval_path.is_file():
+            return None
+        try:
+            approval = json.loads(approval_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ValueError(f"Không đọc được gói duyệt biên tập: {approval_path}: {exc}") from exc
+    if not isinstance(approval, dict):
+        raise ValueError("Gói duyệt biên tập phải là một JSON object.")
+    return approval
+
 def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     raw = collect(config)
     external_evidence = _load_external_source_evidence()
@@ -79,6 +100,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         if evidence_ready:
             try:
                 scripts = build_source_led_scripts(item["source_evidence"])
+                scripts = attach_editorial_approval(scripts, _load_editorial_approval(), item["title"])
             except SourceAdaptationError as exc:
                 adaptation_error = str(exc)
         qc = {
