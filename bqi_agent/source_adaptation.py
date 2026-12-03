@@ -8,21 +8,21 @@ class SourceAdaptationError(ValueError):
 
 
 def build_source_led_scripts(evidence: dict[str, Any]) -> dict[str, Any]:
-    """Build review-only scripts from supplied bilingual source segments.
+    """Build review-only scripts from an owner-supplied source evidence package.
 
-    This module does not scrape platforms, translate automatically, or infer missing
-    dialogue. Every Vietnamese line must be supplied with its matching source text.
+    No separate source-verification pass is required. This validates package shape
+    only; it does not certify transcript accuracy, translation quality, or rights.
     """
-    if not isinstance(evidence, dict) or evidence.get("content_verified") is not True:
-        raise SourceAdaptationError("Source content is not verified.")
+    if not isinstance(evidence, dict):
+        raise SourceAdaptationError("Source evidence package must be an object.")
     source_url = str(evidence.get("source_url", "")).strip()
     platform = str(evidence.get("platform", "")).strip()
-    method = str(evidence.get("verification_method", "")).strip()
     rights = str(evidence.get("rights_status", "")).strip()
-    if not source_url.startswith("https://") or not platform or not method:
-        raise SourceAdaptationError("Missing HTTPS source URL, platform, or verification method.")
-    if rights not in {"owned", "licensed", "public_domain"}:
-        raise SourceAdaptationError("Source usage rights are not documented as owned/licensed/public domain.")
+    rights_basis = str(evidence.get("rights_basis", "")).strip()
+    if not source_url.startswith("https://") or not platform:
+        raise SourceAdaptationError("Missing HTTPS source URL or platform.")
+    if rights not in {"owned", "licensed", "public_domain"} or not rights_basis:
+        raise SourceAdaptationError("A documented rights_status and rights_basis are required.")
     segments = evidence.get("segments")
     if not isinstance(segments, list) or len(segments) < 6:
         raise SourceAdaptationError("At least six bilingual source segments are required.")
@@ -93,8 +93,9 @@ def build_source_led_scripts(evidence: dict[str, Any]) -> dict[str, Any]:
     source_metadata = {
         "source_url": source_url,
         "platform": platform,
-        "verification_method": method,
+        "source_content_status": "owner_supplied_not_independently_verified",
         "rights_status": rights,
+        "rights_basis": rights_basis,
         "adaptation_method": "local_machine_translation_then_human_review" if machine_translated else "human_supplied_bilingual_segments",
         "translation_metadata": translation_meta,
         "requires_human_semantic_review": True,
@@ -128,6 +129,6 @@ def build_source_led_scripts(evidence: dict[str, Any]) -> dict[str, Any]:
         "approval": {
             "passed": False,
             "approval_method": "human_review_required",
-            "notice": "Có dữ liệu song ngữ không đồng nghĩa bản dịch đã chính xác hoặc được duyệt phát hành.",
+            "notice": "Gói nguồn do chủ kênh cung cấp chưa được xác minh độc lập; bản dịch và hình ảnh cần biên tập đối chiếu trước phát hành.",
         },
     }

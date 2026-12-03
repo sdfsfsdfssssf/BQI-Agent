@@ -30,9 +30,9 @@ class PipelineSourceGuardTests(unittest.TestCase):
         }
         plan = pipeline.build_plan(config)
         self.assertEqual(len(plan["ideas"]), 1)
-        self.assertFalse(plan["ideas"][0]["source_content_verified"])
+        self.assertFalse(plan["ideas"][0]["source_evidence_supplied"])
         self.assertEqual(plan["ideas"][0]["scripts"], {})
-        self.assertEqual(plan["verified_source_count"], 0)
+        self.assertEqual(plan["source_evidence_count"], 0)
 
     @patch("bqi_agent.pipeline.collect")
     @patch("bqi_agent.pipeline.rank_items")
@@ -52,7 +52,7 @@ class PipelineSourceGuardTests(unittest.TestCase):
             "daily_targets": {"long_video": 1, "short_video": 1},
         }
         plan = pipeline.build_plan(config)
-        self.assertEqual(plan["verified_source_count"], 0)
+        self.assertEqual(plan["source_evidence_count"], 0)
         self.assertEqual(plan["ideas"][0]["scripts"], {})
 
     @patch("bqi_agent.pipeline.collect")
@@ -73,7 +73,7 @@ class PipelineSourceGuardTests(unittest.TestCase):
             "daily_targets": {"long_video": 1, "short_video": 1},
         }
         plan = pipeline.build_plan(config)
-        self.assertTrue(plan["ideas"][0]["source_content_verified"])
+        self.assertTrue(plan["ideas"][0]["source_evidence_supplied"])
         self.assertEqual(plan["ideas"][0]["scripts"], {})
         self.assertFalse(plan["source_led_script_engine_ready"])
 
@@ -90,9 +90,8 @@ class PipelineSourceGuardTests(unittest.TestCase):
             "matched_trend_title": title,
             "source_url": "https://authorized.example/video/123",
             "platform": "Douyin",
-            "verification_method": "Owner reviewed original video and transcript",
             "rights_status": "licensed",
-            "content_verified": True,
+            "rights_basis": "License from original rights holder; permission record retained by channel owner",
             "summary": "Verified source summary. " * 8,
             "working_title_vi": "Cú đảo chiều không ai ngờ tới",
             "segments": [{
@@ -136,9 +135,8 @@ class PipelineSourceGuardTests(unittest.TestCase):
             "matched_trend_title": title,
             "source_url": "https://authorized.example/video/123",
             "platform": "Douyin",
-            "verification_method": "Owner reviewed original video and transcript",
             "rights_status": "licensed",
-            "content_verified": True,
+            "rights_basis": "Licensed source footage with written permission",
             "summary": "Verified source summary. " * 8,
             "working_title_vi": "Câu chuyện có cú đảo chiều bất ngờ",
             "segments": [{
@@ -183,9 +181,8 @@ class PipelineSourceGuardTests(unittest.TestCase):
             "matched_trend_title": "A different title",
             "source_url": "https://authorized.example/video/123",
             "platform": "Douyin",
-            "verification_method": "reviewed",
             "rights_status": "licensed",
-            "content_verified": True,
+            "rights_basis": "Licensed by the rights holder",
             "summary": "Verified summary " * 20,
             "working_title_vi": "Tiêu đề video đã được kiểm tra",
             "segments": [],
@@ -272,11 +269,11 @@ class PipelineSourceGuardTests(unittest.TestCase):
             "daily_targets": {"long_video": 1, "short_video": 1},
         }
         plan = pipeline.build_plan(config)
-        self.assertEqual(fetch_subtitles.call_count, 3)
+        self.assertEqual(fetch_subtitles.call_count, 0)
         self.assertEqual(len(plan["ideas"]), 4)
         self.assertEqual(
             [idea["public_subtitle_check"].get("status") for idea in plan["ideas"]],
-            ["no_public_subtitles"] * 3 + [None],
+            ["not_checked_source_inbox_mode"] * 4,
         )
         self.assertEqual(plan["verified_source_count"], 0)
 
@@ -313,12 +310,9 @@ class PipelineSourceGuardTests(unittest.TestCase):
             "daily_targets": {"long_video": 1, "short_video": 1},
         }
         plan = pipeline.build_plan(config)
-        self.assertEqual(fetch_subtitles.call_count, 1)
+        self.assertEqual(fetch_subtitles.call_count, 0)
         statuses = [idea["public_subtitle_check"]["status"] for idea in plan["ideas"]]
-        self.assertEqual(
-            statuses,
-            ["endpoint_blocked_http_412"] + ["skipped_after_provider_block"] * 3,
-        )
+        self.assertEqual(statuses, ["not_checked_source_inbox_mode"] * 4)
 
 
 if __name__ == "__main__":

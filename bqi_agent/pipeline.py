@@ -24,18 +24,31 @@ import os
 import shutil
 
 
-def _verified_source_evidence(item: dict[str, Any]) -> bool:
+def _source_evidence_ready(item: dict[str, Any]) -> bool:
+    """Accept a supplied source package without a separate content-verification flag.
+
+    This checks package completeness only. It does not claim that the transcript,
+    translation, visuals, or rights have been independently verified.
+    """
     evidence = item.get("source_evidence")
     if not isinstance(evidence, dict):
         return False
-    source_url = str(evidence.get("source_url", "")).strip()
-    platform = str(evidence.get("platform", "")).strip()
-    content = str(evidence.get("transcript") or evidence.get("summary") or "").strip()
-    return (
-        source_url.startswith("https://")
-        and bool(platform)
-        and len(content) >= 120
-        and evidence.get("content_verified") is True
+    segments = evidence.get("segments")
+    if not (
+        str(evidence.get("source_url", "")).strip().startswith("https://")
+        and bool(str(evidence.get("platform", "")).strip())
+        and evidence.get("rights_status") in {"owned", "licensed", "public_domain"}
+        and bool(str(evidence.get("rights_basis", "")).strip())
+        and 10 <= len(str(evidence.get("working_title_vi", "")).strip()) <= 90
+        and isinstance(segments, list)
+        and len(segments) >= 6
+    ):
+        return False
+    return all(
+        isinstance(segment, dict)
+        and bool(str(segment.get("source_text", "")).strip())
+        and bool(str(segment.get("visual_description", "")).strip())
+        for segment in segments
     )
 
 
@@ -86,42 +99,28 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     ranked = rank_items(raw, config)
     accepted = [item for item in ranked if item["accepted"]]
     top = accepted[:8]
-    # Inspect only public subtitle availability for the first three Bilibili leads.
-    # This never authenticates, downloads audiovisual streams, or grants reuse rights.
-    subtitle_checks = 0
-    subtitle_provider_blocked = False
-    blocked_statuses = {"endpoint_blocked_http_412", "rate_limited", "access_denied"}
+    # Source verification/subtitle probing is intentionally removed from the daily
+    # discovery pass. A separately supplied BQI_SOURCE_EVIDENCE_JSON package is
+    # used for script drafting; package completeness is not proof of accuracy or rights.
     for candidate in top:
-        is_bilibili = candidate.get("platform") == "Bilibili" or "bilibili.com/video/" in str(candidate.get("url", ""))
-        if not is_bilibili:
-            continue
-        if subtitle_provider_blocked:
-            candidate["public_subtitle_check"] = {
-                "status": "skipped_after_provider_block",
-                "content_verified": False,
-                "rights_verified": False,
-                "notice": "Đã dừng kiểm tra tiếp sau khi API từ chối hoặc giới hạn truy cập.",
-            }
-            continue
-        if subtitle_checks >= 3:
-            break
-        result = fetch_bilibili_public_subtitles(str(candidate.get("url", "")))
-        candidate["public_subtitle_check"] = result
-        subtitle_checks += 1
-        if result.get("status") in blocked_statuses:
-            subtitle_provider_blocked = True
+        candidate["public_subtitle_check"] = {
+            "status": "not_checked_source_inbox_mode",
+            "notice": "Không chạy lượt xác minh/phụ đề tự động; nội dung đầu vào do chủ kênh cung cấp.",
+        }
     ideas = []
     for index, original_item in enumerate(top, start=1):
         item = dict(original_item)
         if external_evidence:
             expected_title = str(external_evidence.get("matched_trend_title", "")).strip().casefold()
+            expected_url = str(external_evidence.get("matched_trend_url", "")).strip()
             discovered_title = str(item.get("title", "")).strip().casefold()
-            if expected_title and expected_title == discovered_title:
+            discovered_url = str(item.get("url", "")).strip()
+            if (expected_title and expected_title == discovered_title) or (expected_url and expected_url == discovered_url):
                 item["source_evidence"] = {
                     key: value for key, value in external_evidence.items()
-                    if key != "matched_trend_title"
+                    if key not in {"matched_trend_title", "matched_trend_url"}
                 }
-        evidence_ready = _verified_source_evidence(item)
+        evidence_ready = _source_evidence_ready(item)
         scripts = {}
         adaptation_error = None
         if evidence_ready:
@@ -149,7 +148,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
                 "blocked_waiting_for_source_led_script_engine"
             ),
             "global_checks": [
-                "Nguồn và phân đoạn song ngữ phải khớp chính xác chủ đề được chọn.",
+                "Đối chiếu nội dung nguồn, phân đoạn, hình ảnh và chủ đề trước khi duyệt biên tập.",
                 "Đối chiếu bản dịch, sắc thái, tên riêng và người nói với nội dung gốc.",
                 "Xác minh giấy phép và quyền sử dụng riêng cho từng tư liệu hình ảnh/âm thanh.",
                 "Dựng thử, đồng bộ giọng đọc-phụ đề và chạy technical QC trước khi xuất bản.",
@@ -157,7 +156,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         }
         long_angle = (
             f"Bản nháp từ nguồn đã xác minh: {len(scripts['long_video']['sections'])} phân đoạn; cần duyệt biên tập"
-            if has_long_draft else "Chờ nội dung nguồn được xác minh"
+            if has_long_draft else "Chờ gói BQI_SOURCE_EVIDENCE_JSON hợp lệ"
         )
         short_angle = (
             f"Bản nháp Short từ {len(scripts['short_video']['beats'])} nhịp; cần duyệt biên tập"
@@ -177,7 +176,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
                 key: value for key, value in (item.get("public_subtitle_check") or {}).items()
                 if key != "tracks"
             },
-            "source_content_verified": evidence_ready,
+            "source_evidence_supplied": evidence_ready,
             "source_adaptation_error": adaptation_error,
             "score": item["score"],
             "reasons": item["reasons"],
@@ -196,11 +195,11 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         "collected_count": len(raw),
         "research_diagnostics": research_diagnostics,
         "accepted_count": len(accepted),
-        "verified_source_count": sum(1 for item in ideas if item["source_content_verified"]),
+        "source_evidence_count": sum(1 for item in ideas if item["source_evidence_supplied"]),
         "source_led_script_engine_ready": any(bool(idea.get("scripts")) for idea in ideas),
         "ideas": ideas,
         "publishing_enabled": bool(config.get("publishing", {}).get("enabled", False)),
-        "notice": "RSS chỉ phát hiện chủ đề. Không tạo kịch bản/video từ headline nếu chưa có transcript hoặc tóm tắt nguồn đã xác minh.",
+        "notice": "RSS chỉ phát hiện chủ đề. Source inbox do chủ kênh cung cấp tạo bản nháp; không tự chứng minh độ chính xác, quyền sử dụng hoặc quyền phát hành.",
     }
 
 
@@ -217,7 +216,7 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
         "",
         f"- Kênh: {plan['channel']} ({plan['handle']})",
         f"- Thu thập: {plan['collected_count']} mục | Đạt tiêu chí chủ đề: {plan['accepted_count']}",
-        f"- Có nội dung nguồn đã xác minh: {plan.get('verified_source_count', 0)}",
+        f"- Gói nội dung nguồn đã cung cấp: {plan.get('source_evidence_count', 0)}",
         "",
         "## Chẩn đoán nguồn thu thập",
         *[f"- {name}: {stats.get('items', 0)} mục từ {stats.get('queries', 0)} truy vấn" for name, stats in plan.get("research_diagnostics", {}).get("providers", {}).items()],
@@ -236,7 +235,7 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
             f"- Nguồn tham khảo: {idea['source']} – {idea['source_url']}",
             f"- Ngôn ngữ/khu vực: {idea['source_language']} / {idea['source_region']}",
             f"- Loại dữ liệu: {idea['discovery_type']}",
-            f"- Nội dung nguồn xác minh: {'Có' if idea['source_content_verified'] else 'Chưa'}",
+            f"- Gói nội dung nguồn: {'Đã nhận' if idea['source_evidence_supplied'] else 'Chưa có'}",
             f"- Phụ đề Bilibili công khai: {(idea.get('public_subtitle_check') or {}).get('status', 'không áp dụng')}",
             f"- Điểm: {idea['score']}",
             f"- Góc video dài: {idea['long_video_angle']}",
@@ -247,7 +246,7 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
         if not idea["scripts"]:
             lines += [
                 "### Trạng thái biên tập",
-                "Chưa viết lời thoại. Cần transcript hoặc tóm tắt nội dung gốc có nguồn, được xác minh trước khi chuyển ngữ và dựng video.",
+                "Chưa viết lời thoại. Cần gói BQI_SOURCE_EVIDENCE_JSON đủ trường, tối thiểu 6 phân đoạn và căn cứ quyền sử dụng.",
                 "",
             ]
             continue
@@ -273,7 +272,7 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
         )
         if not scripts_approved:
             print(
-                "PRODUCTION BLOCKED: chưa có transcript/tóm tắt nguồn được xác minh và kịch bản được duyệt. "
+                "PRODUCTION BLOCKED: chưa có gói source evidence hợp lệ và kịch bản được duyệt. "
                 "Không tạo lời thoại giả lập, giọng đọc hoặc MP4."
             )
         else:

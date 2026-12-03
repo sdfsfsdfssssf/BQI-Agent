@@ -1,42 +1,50 @@
 {
-  "matched_trend_title": "PASTE THE EXACT RSS TREND TITLE HERE",
-  "source_url": "https://example.com/original-authorized-source",
-  "platform": "Douyin / Kuaishou / Xiaohongshu / Bilibili / other",
-  "verification_method": "Describe how the original video and transcript were checked",
+  "schema_version": 1,
+  "matched_trend_title": "PASTE THE EXACT DISCOVERED RSS OR BILIBILI TITLE",
+  "matched_trend_url": "",
+  "source_url": "https://example.com/your-owned-or-licensed-original-video",
+  "platform": "Douyin",
+  "source_language": "zh-CN",
   "rights_status": "licensed",
-  "content_verified": false,
-  "summary": "Replace with a factual source summary of at least 120 characters. Do not invent dialogue or details.",
-  "working_title_vi": "Tiêu đề tiếng Việt đã được kiểm chứng",
+  "rights_basis": "Describe the actual license/permission or ownership basis; do not claim a license without evidence.",
+  "permission_reference": "Optional license URL or internal permission record ID",
+  "working_title_vi": "Tiêu đề tiếng Việt từ nội dung nguồn",
   "segments": [
     {
-      "source_text": "Chinese source transcript segment 1",
-      "visual_description": "Mô tả chính xác hình ảnh ở đoạn 1",
-      "speaker": "Tên hoặc mô tả người nói"
+      "source_text": "DÁN NGUYÊN VĂN TIẾNG TRUNG PHÂN ĐOẠN 1",
+      "vietnamese_translation": "",
+      "visual_description": "MÔ TẢ CỤ THỂ CẢNH 1 TRONG VIDEO",
+      "speaker": "Người dẫn"
     },
     {
-      "source_text": "Chinese source transcript segment 2",
-      "visual_description": "Mô tả chính xác hình ảnh ở đoạn 2",
-      "speaker": "Tên hoặc mô tả người nói"
+      "source_text": "DÁN NGUYÊN VĂN TIẾNG TRUNG PHÂN ĐOẠN 2",
+      "vietnamese_translation": "",
+      "visual_description": "MÔ TẢ CỤ THỂ CẢNH 2 TRONG VIDEO",
+      "speaker": "Người dẫn"
     },
     {
-      "source_text": "Chinese source transcript segment 3",
-      "visual_description": "Mô tả chính xác hình ảnh ở đoạn 3",
-      "speaker": "Tên hoặc mô tả người nói"
+      "source_text": "DÁN NGUYÊN VĂN TIẾNG TRUNG PHÂN ĐOẠN 3",
+      "vietnamese_translation": "",
+      "visual_description": "MÔ TẢ CỤ THỂ CẢNH 3 TRONG VIDEO",
+      "speaker": "Người dẫn"
     },
     {
-      "source_text": "Chinese source transcript segment 4",
-      "visual_description": "Mô tả chính xác hình ảnh ở đoạn 4",
-      "speaker": "Tên hoặc mô tả người nói"
+      "source_text": "DÁN NGUYÊN VĂN TIẾNG TRUNG PHÂN ĐOẠN 4",
+      "vietnamese_translation": "",
+      "visual_description": "MÔ TẢ CỤ THỂ CẢNH 4 TRONG VIDEO",
+      "speaker": "Người dẫn"
     },
     {
-      "source_text": "Chinese source transcript segment 5",
-      "visual_description": "Mô tả chính xác hình ảnh ở đoạn 5",
-      "speaker": "Tên hoặc mô tả người nói"
+      "source_text": "DÁN NGUYÊN VĂN TIẾNG TRUNG PHÂN ĐOẠN 5",
+      "vietnamese_translation": "",
+      "visual_description": "MÔ TẢ CỤ THỂ CẢNH 5 TRONG VIDEO",
+      "speaker": "Người dẫn"
     },
     {
-      "source_text": "Chinese source transcript segment 6",
-      "visual_description": "Mô tả chính xác hình ảnh ở đoạn 6",
-      "speaker": "Tên hoặc mô tả người nói"
+      "source_text": "DÁN NGUYÊN VĂN TIẾNG TRUNG PHÂN ĐOẠN 6",
+      "vietnamese_translation": "",
+      "visual_description": "MÔ TẢ CỤ THỂ CẢNH 6 TRONG VIDEO",
+      "speaker": "Người dẫn"
     }
   ]
 }
