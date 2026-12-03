@@ -11,7 +11,7 @@ Workflow `.github/workflows/daily.yml` nối research → xác minh nguồn → 
 - Thiếu video nguồn thực tế, không tải được, hoặc footage không khớp cảnh sẽ BLOCK; không tạo thẻ minh họa, stock thay thế, slideshow hay video tự dựng.
 - Bản dịch máy chưa được người kiểm tra sẽ không qua automated quality gate. Kịch bản dùng bản dịch do người cung cấp/đã rà soát có thể qua cổng tự động theo tiêu chí cấu trúc và đối chiếu nguồn; không được ghi nhận là người duyệt thủ công.
 - Source RSS/Bilibili metadata chỉ để phát hiện trend; source evidence phải được xác minh riêng.
-- Upload có trạng thái idempotency để tránh tự đăng trùng sau lỗi mạng.
+- Upload dùng sổ `bqi-upload-ledger` được khôi phục từ workflow run trước và lưu lại thành artifact 90 ngày; khóa theo nguồn + định dạng (long/short), ghi intent trước khi gọi YouTube API và chặn retry nếu trạng thái không rõ. Đây là chống đăng trùng xuyên các lần chạy, không chỉ trong một runner.
 
 ## Required GitHub Actions secrets
 See [docs/SETUP_CHECKLIST.md](docs/SETUP_CHECKLIST.md) for setup:
