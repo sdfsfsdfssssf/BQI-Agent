@@ -17,6 +17,7 @@ Workflow `.github/workflows/daily.yml` nối research → xác minh nguồn → 
 See [docs/SETUP_CHECKLIST.md](docs/SETUP_CHECKLIST.md) for setup:
 - `BQI_SOURCE_EVIDENCE_JSON`
 - `BQI_TTS_SPEAKER_MAP_JSON`
+- `BQI_EDITORIAL_APPROVAL_JSON` (must match the exact generated script hash and trend; a reusable static approval cannot approve future scripts)
 - `YOUTUBE_CLIENT_ID`
 - `YOUTUBE_CLIENT_SECRET`
 - `YOUTUBE_REFRESH_TOKEN`
