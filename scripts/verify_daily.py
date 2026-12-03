@@ -35,11 +35,10 @@ def verify_plan(plan_path: str | Path) -> list[str]:
         for key in ("long_video", "short_video")
     ]
     if not all(item.get("passed") is True for item in approvals):
-        print(
-            "Daily production blocked safely: source-led editorial approval is missing. "
+        raise RuntimeError(
+            "BLOCKED: source-led editorial approval is missing. "
             "No video deliverable is claimed; see the plan and release audit."
         )
-        return []
     errors: list[str] = []
     production = plan_file.parent / "production"
 
@@ -89,13 +88,11 @@ def main() -> int:
         if not plans:
             raise SystemExit("Không tìm thấy output/plan-*.json")
         plan_path = plans[-1]
-    outputs = verify_plan(plan_path)
-    if not outputs:
-        print(
-            "Daily deliverable status: BLOCKED (no approved video outputs). "
-            "Workflow completed safely; this is not a production success."
-        )
-        return 0
+    try:
+        outputs = verify_plan(plan_path)
+    except RuntimeError as exc:
+        print(f"DAILY DELIVERABLES BLOCKED: {exc}")
+        return 2
     print(f"Daily deliverables verified: {len(outputs)} video(s)")
     for path in outputs:
         print(f" - {path}")
