@@ -231,7 +231,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
                 subtitle_check=item.get("public_subtitle_check") or {},
                 platform=str(item.get("platform") or ("Bilibili" if "bilibili.com" in str(item.get("url", "")) else "Public video platform")),
             ),
-            "production_mode": production_mode if scripts else "research_only",
+            "production_mode": production_mode,
             "source_evidence_supplied": evidence_ready,
             "source_content_verified": evidence_ready,
             "source_adaptation_error": adaptation_error,
