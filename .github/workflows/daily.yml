@@ -39,7 +39,7 @@ jobs:
       - name: Check source evidence (invalid input blocks production)
         id: source_evidence
         env:
-          BQI_SOURCE_EVIDENCE_JSON: ""
+          BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
           BQI_SOURCE_EVIDENCE_PATH: input/source_evidence.json
         run: |
           python - <<'PY'
