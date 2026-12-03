@@ -16,7 +16,7 @@ Mở repository `BQI-Agent` → Settings → Secrets and variables → Actions �
 | `YOUTUBE_CLIENT_SECRET` | OAuth YouTube |
 | `YOUTUBE_REFRESH_TOKEN` | OAuth YouTube |
 
-`BQI_EDITORIAL_APPROVAL_JSON` vẫn được hỗ trợ như lựa chọn duyệt hash-bound thủ công; workflow tự động dùng deterministic quality gate khi được chủ kênh bật. Bản dịch máy Argos chưa qua người kiểm tra sẽ không được tự động duyệt.
+`BQI_EDITORIAL_APPROVAL_JSON` là gói duyệt biên tập bắt buộc cho cả video dài và Short. Gói duyệt phải gắn với hash chính xác của kịch bản, có người duyệt, thời điểm duyệt ISO-8601 và xác nhận cả hai định dạng. Pipeline không tự duyệt bằng biến môi trường. Bản dịch máy chưa được người rà soát sẽ bị chặn.
 
 ## 2. Source evidence
 
