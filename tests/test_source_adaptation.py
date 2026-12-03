@@ -6,10 +6,10 @@ from bqi_agent.production import script_to_srt
 
 def evidence():
     return {
-        "rights_basis": "Giấy phép sử dụng nội dung do chủ sở hữu cấp",
+        "content_verified": True,
+        "verification_method": "Đối chiếu video gốc và transcript từng phân đoạn",
         "source_url": "https://source.example/video/123",
         "platform": "authorized source",
-        "rights_status": "licensed",
         "working_title_vi": "Câu chuyện bất ngờ phía sau đoạn video",
         "segments": [
             {
@@ -39,26 +39,24 @@ class SourceAdaptationTests(unittest.TestCase):
         self.assertFalse(result["approval"]["passed"])
         self.assertTrue(result["source_metadata"]["requires_human_semantic_review"])
 
-    def test_does_not_require_a_separate_source_verification_flag(self):
+    def test_requires_source_content_verification(self):
         item = evidence()
-        self.assertNotIn("content_verified", item)
+        item["content_verified"] = False
+        with self.assertRaises(SourceAdaptationError):
+            build_source_led_scripts(item)
+
+    def test_requires_verification_method(self):
+        item = evidence()
+        item["verification_method"] = ""
+        with self.assertRaises(SourceAdaptationError):
+            build_source_led_scripts(item)
+
+    def test_does_not_require_copyright_confirmation_fields(self):
+        item = evidence()
+        self.assertNotIn("rights_status", item)
+        self.assertNotIn("rights_basis", item)
         result = build_source_led_scripts(item)
-        self.assertEqual(
-            result["source_metadata"]["source_content_status"],
-            "owner_supplied_not_independently_verified",
-        )
-
-    def test_rejects_missing_rights_basis(self):
-        item = evidence()
-        item["rights_basis"] = ""
-        with self.assertRaises(SourceAdaptationError):
-            build_source_led_scripts(item)
-
-    def test_rejects_missing_rights_status(self):
-        item = evidence()
-        item["rights_status"] = "unknown"
-        with self.assertRaises(SourceAdaptationError):
-            build_source_led_scripts(item)
+        self.assertEqual(result["source_metadata"]["copyright_confirmation"], "disabled_by_owner_configuration")
 
     def test_rejects_missing_translation_or_visual(self):
         item = evidence()

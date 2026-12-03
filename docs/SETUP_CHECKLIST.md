@@ -35,10 +35,10 @@ RSS/Bilibili chỉ phát hiện ứng viên; chúng không tự lấy transcript
 1. Sao chép `input/source_evidence.example.json` thành `input/source_evidence.json` khi chạy local; hoặc dùng JSON làm giá trị của Repository Secret `BQI_SOURCE_EVIDENCE_JSON` trên GitHub Actions.
 2. Điền `matched_trend_title` đúng nguyên văn tiêu đề trend; hoặc `matched_trend_url` đúng URL của mục trend. Một trong hai phải khớp chính xác để gắn gói vào trend.
 3. Điền URL video gốc HTTPS, `platform`, `source_language` và `working_title_vi` (10–90 ký tự).
-4. Điền `rights_status` là `owned`, `licensed` hoặc `public_domain` cùng `rights_basis` mô tả căn cứ quyền sử dụng thực tế. Không khai báo được cấp phép nếu không có bằng chứng.
+4. Bắt buộc đặt `content_verified: true` chỉ sau khi đã đối chiếu video gốc và transcript; ghi rõ `verification_method`. Pipeline vẫn giữ bước kiểm tra nội dung nguồn.
 5. Điền ít nhất 6 phân đoạn gồm `source_text` tiếng Trung và `visual_description` mô tả đúng cảnh. `vietnamese_translation` có thể để trống để Argos Translate tạo bản nháp; bản dịch người cung cấp sẽ được giữ nguyên.
-6. Không còn yêu cầu `content_verified` hoặc `verification_method`. Bước xác minh nguồn/phụ đề tự động đã được bỏ khỏi lượt chạy hằng ngày; gói này chỉ được xem là dữ liệu đầu vào do chủ kênh cung cấp, không phải xác minh độc lập.
-7. Bản dịch máy vẫn cần duyệt ngữ nghĩa, tên riêng, sắc thái, người nói và sự khớp giữa lời thoại với cảnh. Gói source evidence không tự duyệt kịch bản hay quyền dùng từng clip.
+6. Bước xác nhận bản quyền thủ công, xác nhận theo từng clip và biến `BQI_STOCK_RIGHTS_CONFIRMED` đã được loại khỏi cổng phát hành. Việc tắt bước xác nhận không phải kết luận rằng nội dung không có bản quyền hoặc được phép sử dụng.
+7. Bản dịch máy vẫn cần duyệt ngữ nghĩa, tên riêng, sắc thái, người nói và sự khớp giữa lời thoại với cảnh. Duyệt biên tập vẫn bắt buộc.
 8. Không đưa transcript hoặc dữ liệu có bản quyền vào repository công khai. Dùng `BQI_SOURCE_EVIDENCE_JSON` secret nếu nội dung không được phép công khai; workflow không in giá trị secret ra log.
 
 Lưu ý: GitHub secret có giới hạn kích thước. Nếu gói nội dung vượt giới hạn, cần dùng kho lưu trữ riêng tư có quyền truy cập giới hạn. Chỉ đưa vào secret nội dung mà chủ kênh có quyền xử lý.
@@ -51,7 +51,7 @@ Source inbox chỉ tạo bản nháp. Sau khi có `source_evidence` hợp lệ v
 
 Mở `output/editorial-approval-template.json`, đối chiếu transcript tiếng Trung, bản dịch, sắc thái, lời thoại và hình ảnh ở cả hai định dạng. Chỉ sau khi người biên tập thực sự duyệt, điền `decision: approved`, `reviewer`, `approved_at` theo ISO-8601 có múi giờ, `approved_formats: ["long", "short"]`. Không sửa `script_sha256` hoặc tự tạo quyết định duyệt. Thêm toàn bộ JSON vào GitHub Actions Secret `BQI_EDITORIAL_APPROVAL_JSON`. Pipeline so sánh hash với đúng nội dung kịch bản; nếu tiêu đề hoặc lời thoại thay đổi, gói duyệt bị từ chối. Có thể dùng `input/editorial_approval.json` khi chạy local.
 
-Duyệt kịch bản không đồng nghĩa duyệt quyền footage. Mỗi clip vẫn cần rights review riêng, gồm căn cứ quyền sử dụng, người duyệt, thời điểm, hình ảnh cá nhân, tài sản và nhãn hiệu. Source inbox và approval secret không thay thế giấy phép hoặc xác nhận của chủ kênh.
+Cổng xác nhận bản quyền riêng đã được tắt theo yêu cầu. Pipeline vẫn lưu metadata nhà cung cấp/giấy phép nếu có, nhưng không đánh giá hay xác nhận tình trạng pháp lý của từng clip. Người vận hành chịu trách nhiệm về quyền sử dụng và tuân thủ điều khoản nền tảng.
 
 ## 6. Kiểm tra tình trạng
 
@@ -68,6 +68,6 @@ Các phần có thể tự chuẩn bị trong repository đã được thêm. Kh
 ## 7. Cài phụ thuộc production
 
 - Research/CI cơ bản chỉ cài `requirements.txt`.
-- Khi có `BQI_SOURCE_EVIDENCE_JSON`, workflow cài `requirements-translation.txt` và tải mô hình Argos zh→vi; thư mục mô hình được cache giữa các lượt chạy. Pipeline không chạy bước xác minh nguồn/phụ đề riêng; chỉ kiểm tra cấu trúc gói đầu vào.
+- Khi có `BQI_SOURCE_EVIDENCE_JSON`, workflow cài `requirements-translation.txt` và tải mô hình Argos zh→vi; thư mục mô hình được cache giữa các lượt chạy. Bước xác minh nội dung nguồn vẫn hoạt động; cổng xác nhận bản quyền riêng đã được tắt.
 - Khi cả `BQI_SOURCE_EVIDENCE_JSON` và `BQI_EDITORIAL_APPROVAL_JSON` đã có, workflow mới cài thêm `requirements-production.txt` (VieNeu-TTS).
 - Khi chạy local, cài `python -m pip install -r requirements-translation.txt`, sau đó chạy `python scripts/install_translation_model.py`; TTS production cài riêng bằng `python -m pip install -r requirements-production.txt`.

@@ -5,9 +5,6 @@
   "source_url": "https://example.com/your-owned-or-licensed-original-video",
   "platform": "Douyin",
   "source_language": "zh-CN",
-  "rights_status": "licensed",
-  "rights_basis": "Describe the actual license/permission or ownership basis; do not claim a license without evidence.",
-  "permission_reference": "Optional license URL or internal permission record ID",
   "working_title_vi": "Tiêu đề tiếng Việt từ nội dung nguồn",
   "segments": [
     {
@@ -46,5 +43,7 @@
       "visual_description": "MÔ TẢ CỤ THỂ CẢNH 6 TRONG VIDEO",
       "speaker": "Người dẫn"
     }
-  ]
+  ],
+  "content_verified": true,
+  "verification_method": "Đối chiếu video gốc, transcript và từng phân đoạn"
 }

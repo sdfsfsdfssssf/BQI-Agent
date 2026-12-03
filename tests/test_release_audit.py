@@ -41,7 +41,7 @@ class ReleaseAuditTests(unittest.TestCase):
             folder.mkdir(parents=True)
             (folder / f"preview-{fmt}.mp4").write_bytes(b"video")
             (prod / f"idea-01-{fmt}-manifest.json").write_text(
-                json.dumps({"rights_preflight": {"passed": True}, "voice_provider": "VieNeu-TTS v3 Turbo (Thái Sơn)"}), encoding="utf-8"
+                json.dumps({"copyright_confirmation": "disabled_by_owner_configuration", "voice_provider": "VieNeu-TTS v3 Turbo (Thái Sơn)"}), encoding="utf-8"
             )
             (folder / f"preview-{fmt}.qc.json").write_text(json.dumps({
                 "passed_preview_technical_qc": True,
@@ -57,15 +57,6 @@ class ReleaseAuditTests(unittest.TestCase):
                     "provider": "Pixabay",
                     "license": "Pixabay Content License",
                     "source_url": "https://pixabay.com/videos/test-123/",
-                    "rights_review": {
-                        "decision": "approved",
-                        "reviewed_by": "test reviewer",
-                        "reviewed_at": "2026-12-03T10:00:00+09:00",
-                        "rights_basis": "Provider license checked; no identifiable people, private property, or trademarks.",
-                        "likeness_release": "not_applicable",
-                        "property_release": "not_applicable",
-                        "trademark_review": "not_applicable",
-                    },
                 }],
             }), encoding="utf-8")
         return plan, root / "config.json"
@@ -88,9 +79,9 @@ class ReleaseAuditTests(unittest.TestCase):
             env = {name: "configured" for name in (
                 "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"
             )}
-            env["BQI_STOCK_RIGHTS_CONFIRMED"] = "YES"
             report = build_release_audit(plan, config, env)
             self.assertTrue(report["publish_private_ready"])
+            self.assertFalse(report["formats"]["long"]["copyright_confirmation_required"])
             self.assertFalse(report["publish_public_ready"])
 
     def test_report_files_are_created(self):

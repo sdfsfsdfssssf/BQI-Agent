@@ -57,7 +57,7 @@ class PipelineSourceGuardTests(unittest.TestCase):
 
     @patch("bqi_agent.pipeline.collect")
     @patch("bqi_agent.pipeline.rank_items")
-    def test_transcript_flag_alone_does_not_create_a_source_package(self, rank_items, collect):
+    def test_transcript_flag_without_segments_does_not_create_a_source_package(self, rank_items, collect):
         collect.return_value = [{"title": "Chinese short drama plot", "url": "https://news.example/item"}]
         rank_items.return_value = [{
             **collect.return_value[0], "score": 5, "reasons": ["test"], "accepted": True,
@@ -89,8 +89,8 @@ class PipelineSourceGuardTests(unittest.TestCase):
             "matched_trend_title": title,
             "source_url": "https://authorized.example/video/123",
             "platform": "Douyin",
-            "rights_status": "licensed",
-            "rights_basis": "License from original rights holder; permission record retained by channel owner",
+            "content_verified": True,
+            "verification_method": "Đối chiếu video gốc và transcript",
             "summary": "Verified source summary. " * 8,
             "working_title_vi": "Cú đảo chiều không ai ngờ tới",
             "segments": [{
@@ -134,8 +134,8 @@ class PipelineSourceGuardTests(unittest.TestCase):
             "matched_trend_title": title,
             "source_url": "https://authorized.example/video/123",
             "platform": "Douyin",
-            "rights_status": "licensed",
-            "rights_basis": "Licensed source footage with written permission",
+            "content_verified": True,
+            "verification_method": "Đối chiếu video gốc và transcript",
             "summary": "Verified source summary. " * 8,
             "working_title_vi": "Câu chuyện có cú đảo chiều bất ngờ",
             "segments": [{
@@ -180,8 +180,8 @@ class PipelineSourceGuardTests(unittest.TestCase):
             "matched_trend_title": "A different title",
             "source_url": "https://authorized.example/video/123",
             "platform": "Douyin",
-            "rights_status": "licensed",
-            "rights_basis": "Licensed by the rights holder",
+            "content_verified": True,
+            "verification_method": "Đối chiếu video gốc và transcript",
             "summary": "Verified summary " * 20,
             "working_title_vi": "Tiêu đề video đã được kiểm tra",
             "segments": [],
@@ -267,11 +267,11 @@ class PipelineSourceGuardTests(unittest.TestCase):
             "daily_targets": {"long_video": 1, "short_video": 1},
         }
         plan = pipeline.build_plan(config)
-        self.assertEqual(fetch_subtitles.call_count, 0)
+        self.assertEqual(fetch_subtitles.call_count, 3)
         self.assertEqual(len(plan["ideas"]), 4)
         self.assertEqual(
             [idea["public_subtitle_check"].get("status") for idea in plan["ideas"]],
-            ["not_checked_source_inbox_mode"] * 4,
+            ["no_public_subtitles"] * 3 + ["not_checked_limit_reached"],
         )
         self.assertEqual(plan["source_evidence_count"], 0)
 
@@ -307,9 +307,9 @@ class PipelineSourceGuardTests(unittest.TestCase):
             "daily_targets": {"long_video": 1, "short_video": 1},
         }
         plan = pipeline.build_plan(config)
-        self.assertEqual(fetch_subtitles.call_count, 0)
+        self.assertEqual(fetch_subtitles.call_count, 1)
         statuses = [idea["public_subtitle_check"]["status"] for idea in plan["ideas"]]
-        self.assertEqual(statuses, ["not_checked_source_inbox_mode"] * 4)
+        self.assertEqual(statuses, ["endpoint_blocked_http_412"] + ["skipped_after_provider_block"] * 3)
 
 
 if __name__ == "__main__":
