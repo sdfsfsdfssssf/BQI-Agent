@@ -22,9 +22,9 @@ class ReleaseAuditTests(unittest.TestCase):
         digest = scripts_sha256(scripts)
         for key in ("long_video", "short_video"):
             scripts[key]["approval"] = {
-                "approval_method": "automated_quality_gate" if approved else "human_review_required",
+                "approval_method": "hash_bound_human_editorial_review" if approved else "human_review_required",
                 "passed": approved,
-                "reviewer": "BQI automated quality gate v1" if approved else "",
+                "reviewer": "BQI editorial reviewer" if approved else "",
                 "approved_at": "2026-12-03T10:00:00+09:00" if approved else "",
                 "script_sha256": digest,
                 "checks": {
@@ -93,7 +93,7 @@ class ReleaseAuditTests(unittest.TestCase):
             report = build_release_audit(plan, config, env)
             self.assertFalse(report["publish_private_ready"])
             self.assertFalse(report["publish_public_ready"])
-            self.assertTrue(any("automated quality gate" in x for x in report["reasons"]))
+            self.assertTrue(any("kịch bản chưa vượt qua" in x for x in report["reasons"]))
 
     def test_all_gates_can_pass_for_private_but_public_needs_explicit_flag(self):
         with tempfile.TemporaryDirectory() as tmp:
