@@ -11,6 +11,7 @@ from scripts.validate_production_inputs import _load_input, validate_production_
 class ProductionInputValidationTests(unittest.TestCase):
     def package(self):
         evidence = {
+            "matched_trend_title": "Verified trend",
             "segments": [
                 {"speaker": "Host"},
                 {"speaker": "Character A"},
@@ -75,6 +76,26 @@ class ProductionInputValidationTests(unittest.TestCase):
         )
         self.assertFalse(ready)
         self.assertTrue(any("Character A" in reason for reason in reasons))
+
+    def test_blocks_approval_for_different_source_trend(self):
+        evidence, approval, voices = self.package()
+        value = json.loads(approval)
+        value["matched_trend_title"] = "A different trend"
+        ready, reasons = validate_production_inputs(
+            evidence, json.dumps(value), voices, source_evidence_valid=True
+        )
+        self.assertFalse(ready)
+        self.assertTrue(any("does not match" in reason for reason in reasons))
+
+    def test_blocks_approval_when_formats_are_not_a_list(self):
+        evidence, approval, voices = self.package()
+        value = json.loads(approval)
+        value["approved_formats"] = "long,short"
+        ready, reasons = validate_production_inputs(
+            evidence, json.dumps(value), voices, source_evidence_valid=True
+        )
+        self.assertFalse(ready)
+        self.assertTrue(any("explicitly approved" in reason for reason in reasons))
 
     def test_blocks_approval_without_timezone(self):
         evidence, approval, voices = self.package()
