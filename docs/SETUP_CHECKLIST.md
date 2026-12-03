@@ -22,7 +22,7 @@ Mở repository `BQI-Agent` → Settings → Secrets and variables → Actions �
 
 ## 2. Source evidence
 
-Sao chép `input/source_evidence.example.json` và điền gói nội dung cho trend tương ứng. Bắt buộc:
+Sao chép `input/source_evidence.example.json` thành `input/source_evidence.json` và điền gói nội dung cho trend tương ứng. Trước khi lưu vào GitHub Secrets, chạy `python scripts/validate_source_evidence.py input/source_evidence.json`; chỉ đưa lên khi hiện `VALID SOURCE EVIDENCE`. Bắt buộc:
 - `matched_trend_title` hoặc `matched_trend_url` khớp chính xác mục trend được thu thập.
 - `source_url` HTTPS, `platform`, `working_title_vi`.
 - `content_verified: true` chỉ sau khi đã đối chiếu video gốc và transcript; ghi `verification_method`.

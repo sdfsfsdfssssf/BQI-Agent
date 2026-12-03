@@ -1,0 +1,39 @@
+import unittest
+
+from scripts.validate_source_evidence import validate_source_evidence
+
+
+class SourceEvidenceValidatorTests(unittest.TestCase):
+    def valid_package(self):
+        return {
+            "matched_trend_title": "Trend title",
+            "source_url": "https://source.example/video/1",
+            "platform": "Douyin",
+            "working_title_vi": "Câu chuyện đảo chiều bất ngờ",
+            "content_verified": True,
+            "verification_method": "Đối chiếu video nguồn và transcript",
+            "translation_metadata": {"status": "human_supplied"},
+            "segments": [{
+                "source_text": f"原文 {index}",
+                "vietnamese_translation": f"Bản dịch câu {index}",
+                "visual_description": f"Mô tả cảnh {index}",
+                "speaker": "Nhân vật A",
+            } for index in range(6)],
+        }
+
+    def test_accepts_complete_source_package(self):
+        self.assertEqual(validate_source_evidence(self.valid_package()), [])
+
+    def test_rejects_machine_translation_pending_review(self):
+        package = self.valid_package()
+        package["translation_metadata"] = {"status": "machine_translated_pending_human_review"}
+        self.assertTrue(any("Bản dịch" in error for error in validate_source_evidence(package)))
+
+    def test_rejects_missing_scene_evidence(self):
+        package = self.valid_package()
+        package["segments"] = package["segments"][:2]
+        self.assertTrue(any("tối thiểu 6" in error for error in validate_source_evidence(package)))
+
+
+if __name__ == "__main__":
+    unittest.main()
