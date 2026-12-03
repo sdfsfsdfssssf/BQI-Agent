@@ -1,8 +1,14 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from pathlib import Path
 from typing import Any
+
+
+VALID_FORMATS = {"long", "short"}
+VALID_STATUSES = {"uploading", "uploaded", "reconciliation_required"}
 
 
 def source_key(idea: dict[str, Any], manifest: dict[str, Any]) -> str:
@@ -22,9 +28,21 @@ def load_ledger(path: str | Path) -> dict[str, Any]:
     value = json.loads(file.read_text(encoding="utf-8"))
     if not isinstance(value, dict) or value.get("version") != 1 or not isinstance(value.get("entries"), list):
         raise ValueError("Upload ledger không đúng schema version 1.")
+    seen = set()
     for entry in value["entries"]:
-        if not isinstance(entry, dict) or not entry.get("source_key") or entry.get("format") not in {"long", "short"}:
+        if not isinstance(entry, dict):
             raise ValueError("Upload ledger có entry không hợp lệ.")
+        key = str(entry.get("source_key", "")).strip()
+        fmt = entry.get("format")
+        status = entry.get("status")
+        if not key or fmt not in VALID_FORMATS or status not in VALID_STATUSES:
+            raise ValueError("Upload ledger có source_key, format hoặc status không hợp lệ.")
+        identity = (key, fmt)
+        if identity in seen:
+            raise ValueError("Upload ledger có entry trùng source_key + format.")
+        seen.add(identity)
+        if status == "uploaded" and not str(entry.get("video_id", "")).strip():
+            raise ValueError("Entry uploaded phải có YouTube video_id.")
     return value
 
 
@@ -35,6 +53,8 @@ def find_entry(ledger: dict[str, Any], key: str, video_format: str) -> dict[str,
 
 def record_entry(ledger: dict[str, Any], key: str, video_format: str, status: str,
                  video_id: str | None = None, url: str | None = None) -> None:
+    if not str(key).strip() or video_format not in VALID_FORMATS or status not in VALID_STATUSES:
+        raise ValueError("Không thể ghi upload ledger với source key, format hoặc status không hợp lệ.")
     entry = find_entry(ledger, key, video_format)
     if entry is None:
         entry = {"source_key": key, "format": video_format}
@@ -44,9 +64,26 @@ def record_entry(ledger: dict[str, Any], key: str, video_format: str, status: st
         entry["video_id"] = video_id
     if url:
         entry["url"] = url
+    if status == "uploaded" and not str(entry.get("video_id", "")).strip():
+        raise ValueError("Không thể đánh dấu uploaded khi thiếu YouTube video_id.")
 
 
 def save_ledger(ledger: dict[str, Any], path: str | Path) -> None:
     file = Path(path)
     file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(json.dumps(ledger, ensure_ascii=False, indent=2), encoding="utf-8")
+    # Validate before writing, then atomically replace the prior ledger.
+    temp_name = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=file.parent,
+            prefix=file.name + ".", suffix=".tmp", delete=False,
+        ) as handle:
+            temp_name = handle.name
+            json.dump(ledger, handle, ensure_ascii=False, indent=2)
+            handle.flush()
+            os.fsync(handle.fileno())
+        load_ledger(temp_name)
+        os.replace(temp_name, file)
+    finally:
+        if temp_name and os.path.exists(temp_name):
+            os.unlink(temp_name)
