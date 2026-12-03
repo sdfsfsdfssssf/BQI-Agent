@@ -95,14 +95,8 @@ class VoiceTests(unittest.TestCase):
 
 
     @patch("bqi_agent.voice.subprocess.run")
-    def test_invalid_speaker_map_uses_espeak_fallback(self, run):
+    def test_invalid_speaker_map_blocks_instead_of_using_espeak_fallback(self, run):
         import json
-        def fake_run(args, **kwargs):
-            output = Path(args[args.index("-w") + 1])
-            output.parent.mkdir(parents=True, exist_ok=True)
-            output.write_bytes(b"RIFF-espeak-fallback")
-            return SimpleNamespace(returncode=0, stderr="", stdout="")
-        run.side_effect = fake_run
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             plan_path = root / "plan.json"
@@ -123,11 +117,12 @@ class VoiceTests(unittest.TestCase):
                 "BQI_TTS_PROVIDER": "vieneu",
                 "BQI_TTS_SPEAKER_MAP_JSON": "{invalid",
             }, clear=False):
-                output = synthesize_plan_item(plan_path, 1, "long")
-            self.assertTrue(output.is_file())
+                with self.assertRaisesRegex(RuntimeError, "production is blocked"):
+                    synthesize_plan_item(plan_path, 1, "long")
+            run.assert_not_called()
+            self.assertFalse((root / "production" / "idea-01-long-voice.wav").exists())
             data = json.loads(manifest.read_text(encoding="utf-8"))
-            self.assertIn("eSpeak NG Vietnamese fallback", data["voice_provider"])
-            self.assertEqual(data["voice_render"]["mode"], "single_fallback")
+            self.assertNotIn("voice_provider", data)
 
     @patch("bqi_agent.voice.subprocess.run")
     def test_writes_and_verifies_wav(self, run):
