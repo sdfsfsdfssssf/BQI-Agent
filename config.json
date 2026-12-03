@@ -31,7 +31,14 @@
   ],
   "rss_queries": [],
   "max_items_per_feed": 15,
+  "max_items_per_platform_query": 10,
   "minimum_score": 2,
+  "bilibili_queries": [
+    "搞笑短剧",
+    "反转剧情",
+    "生活搞笑",
+    "中国微短剧"
+  ],
   "publishing": {
     "enabled": true,
     "reason": "Tự động upload chỉ khi release audit xác nhận đủ OAuth, kịch bản vượt automated_quality_gate, quyền sử dụng và technical QC."
@@ -68,5 +75,5 @@
       "ceid": "CN:zh-Hans"
     }
   ],
-  "research_scope": "Chinese-language discovery metadata only; Google News RSS is not a direct Douyin/Kuaishou/Xiaohongshu/Bilibili trending API and does not verify original video content."
+  "research_scope": "Chinese-language discovery metadata from Google News RSS and Bilibili public search. Neither source verifies original video content, current viral ranking, transcript accuracy, or reuse rights."
 }

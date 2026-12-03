@@ -9,8 +9,8 @@ Nền tảng tự động hóa sản xuất nội dung cho kênh **CHUYỆN SAU 
 - Loại trừ chính trị, tôn giáo, công nghệ và thời trang.
 
 ## Trạng thái hiện tại
-- Research & planning: thu thập metadata RSS tiếng Trung/Việt để phát hiện chủ đề; metadata không được xem là nội dung video đã xác minh.
-- Editorial gate: không viết lời thoại, không tạo giọng đọc/MP4 từ headline RSS đơn lẻ; cần transcript hoặc tóm tắt nội dung nguồn được xác minh.
+- Research & planning: thu thập metadata RSS tiếng Trung/Việt và metadata tìm kiếm công khai từ Bilibili để phát hiện ứng viên chủ đề; các metadata này không được xem là nội dung video đã xác minh hoặc bảng xếp hạng xu hướng chính thức.
+- Editorial gate: không viết lời thoại, không tạo giọng đọc/MP4 từ headline hoặc metadata đơn lẻ; cần transcript hoặc tóm tắt nội dung nguồn được xác minh.
 - Script studio: chỉ mở khi có bằng chứng nội dung nguồn; bản dịch phải được đối chiếu ngữ nghĩa và người biên tập kiểm tra trước phát hành.
 - Production: hỗ trợ footage thật từ Pixabay API, dựng MP4 ngang/dọc bằng FFmpeg; thẻ minh họa chỉ là phương án preview khi chưa có API footage.
 - Voice-over: ưu tiên VieNeu-TTS v3 Turbo (giọng preset tiếng Việt tự nhiên, Apache-2.0); Piper chỉ là fallback.
@@ -48,6 +48,7 @@ Có thể cung cấp gói nội dung nguồn đã xác minh qua `input/source_ev
 ## Chạy thử trên máy
 Yêu cầu Python 3.11+.
 ```bash
+python -m pip install -r requirements.txt
 python -m bqi_agent.cli run
 ```
 
@@ -58,7 +59,7 @@ GitHub Actions workflow `.github/workflows/daily.yml` chạy lúc 01:00 UTC mỗ
 GitHub Actions tạo báo cáo nghiên cứu và chẩn đoán thành artifact. Chỉ có video preview khi nội dung nguồn, kịch bản, giọng đọc và tư liệu vượt qua các cổng kiểm tra. Xem [Actions](https://github.com/sdfsfsdfssssf/BQI-Agent/actions).
 
 ## Bảo vệ bản quyền và tài khoản
-- RSS chỉ dùng để phát hiện chủ đề và đọc metadata; không tải hoặc tái sử dụng video của bên thứ ba.
+- RSS và kết quả Bilibili chỉ dùng để phát hiện ứng viên; không tải hoặc tái sử dụng video của bên thứ ba.
 - Chỉ sử dụng video, hình ảnh, nhạc và giọng đọc do chúng ta sở hữu hoặc có giấy phép phù hợp.
 - Không né Content ID bằng cách lật hình, đổi tốc độ, đổi cao độ hoặc cắt watermark.
 - Không bật tự động xuất bản công khai. Upload adapter chỉ hoạt động khi OAuth Secrets, trạng thái duyệt kịch bản, rights preflight và technical QC đều đạt; mặc định private.

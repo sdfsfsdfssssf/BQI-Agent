@@ -1,3 +1,4 @@
+import json
 import unittest
 from unittest.mock import patch
 
@@ -37,6 +38,51 @@ class ResearchTests(unittest.TestCase):
         self.assertFalse(items[0]["content_verified"])
         self.assertEqual(items[0]["discovery_type"], "news_rss_metadata")
         self.assertEqual(items[0]["language"], "zh-CN")
+
+    @patch("bqi_agent.research.urllib.request.urlopen")
+    def test_bilibili_search_returns_metadata_only_and_strips_markup(self, urlopen):
+        class Response:
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self, _limit):
+                return json.dumps({
+                    "code": 0,
+                    "data": {"result": [{
+                        "bvid": "BV1test",
+                        "title": '<em class="keyword">搞笑短剧</em> 反转',
+                        "arcurl": "https://www.bilibili.com/video/BV1test",
+                        "author": "Creator",
+                        "play": 12345,
+                        "duration": "02:10",
+                        "pubdate": 1764700000,
+                    }]},
+                }).encode("utf-8")
+        urlopen.return_value = Response()
+        items = research.bilibili_search("搞笑短剧", limit=5)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["title"], "搞笑短剧 反转")
+        self.assertEqual(items[0]["platform"], "Bilibili")
+        self.assertFalse(items[0]["content_verified"])
+        self.assertFalse(items[0]["rights_verified"])
+        self.assertEqual(items[0]["views"], 12345)
+
+    @patch("bqi_agent.research.bilibili_search")
+    @patch("bqi_agent.research.google_news_rss")
+    def test_collect_merges_bilibili_results_without_duplicate_urls(self, rss, bili):
+        rss.return_value = [{"title": "News result", "url": "https://www.bilibili.com/video/BV1x"}]
+        bili.return_value = [
+            {"title": "Duplicate", "url": "https://www.bilibili.com/video/BV1x"},
+            {"title": "New Bilibili", "url": "https://www.bilibili.com/video/BV2y"},
+        ]
+        config = {
+            "rss_feeds": [{"query": "搞笑", "hl": "zh-CN", "gl": "CN", "ceid": "CN:zh-Hans"}],
+            "bilibili_queries": ["搞笑短剧"],
+        }
+        items = research.collect(config)
+        self.assertEqual([item["title"] for item in items], ["News result", "New Bilibili"])
+        bili.assert_called_once_with("搞笑短剧", 10)
 
 
 if __name__ == "__main__":

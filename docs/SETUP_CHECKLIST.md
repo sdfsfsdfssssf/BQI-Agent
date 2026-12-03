@@ -21,21 +21,28 @@ Mã nguồn có thể chuẩn bị tự động, nhưng các thông tin xác th�
 2. Thêm GitHub Actions Secret `PIXABAY_API_KEY`.
 3. Pixabay footage không phải video gốc viral Trung Quốc. Phải kiểm tra quyền từng clip, người xuất hiện, tài sản, nhãn hiệu và điều khoản hiện hành. Không tự đánh dấu quyền đã được duyệt.
 
-## 3. Nội dung nguồn Trung Quốc (điều kiện để viết đúng nội dung)
+## 3. Khám phá chủ đề video Trung Quốc
 
-Hiện tại RSS chỉ phát hiện tiêu đề/chủ đề; nó không lấy transcript video từ Douyin/Kuaishou/Xiaohongshu và không tự dịch nội dung đó. Để tránh bịa lời thoại, pipeline có source inbox:
+- Pipeline tìm kiếm metadata qua Google News RSS tiếng Trung và endpoint tìm kiếm công khai của Bilibili.
+- Cấu hình các từ khóa trong `bilibili_queries` ở `config.json`; có thể thay đổi theo hướng nội dung của kênh.
+- Kết quả Bilibili gồm tiêu đề, tác giả, URL, lượt xem hiển thị và thời lượng khi API cung cấp. Đây chỉ là metadata tìm kiếm, không chứng minh video đang viral, không cung cấp transcript và không cấp quyền tải/dùng lại.
+- Endpoint công khai có thể thay đổi hoặc giới hạn truy cập; nếu bị từ chối, RSS vẫn chạy và pipeline không tự coi lỗi truy vấn là bằng chứng nội dung.
+
+## 4. Nội dung nguồn và bản dịch
+
+Hiện tại RSS/Bilibili chỉ phát hiện ứng viên; chúng không tự lấy transcript video từ Douyin/Kuaishou/Xiaohongshu/Bilibili và không tự dịch nội dung đó. Để tránh bịa lời thoại, pipeline có source inbox:
 
 1. Sao chép `input/source_evidence.example.json` thành `input/source_evidence.json` trên máy chạy agent.
-2. Điền đúng tiêu đề RSS cần khớp vào `matched_trend_title`.
+2. Điền đúng tiêu đề RSS hoặc Bilibili cần khớp vào `matched_trend_title`.
 3. Điền URL video gốc, nền tảng, cách xác minh, tóm tắt nguồn tối thiểu 120 ký tự.
 4. Chỉ dùng `rights_status` là `owned`, `licensed` hoặc `public_domain` khi có căn cứ thực tế.
 5. Điền tối thiểu 6 cặp `source_text` / `vietnamese_translation` và mô tả hình ảnh tương ứng.
 6. Chỉ đặt `content_verified: true` sau khi đã kiểm tra nguồn và transcript.
-7. Để chạy trên GitHub Actions mà không commit transcript, thêm toàn bộ nội dung JSON vào Repository Secret tên `BQI_SOURCE_EVIDENCE_JSON`. Workflow đã truyền secret này vào pipeline mà không in giá trị ra log. Có thể dùng `input/source_evidence.json` khi chạy local; file này đã nằm trong `.gitignore`.
+7. Để chạy trên GitHub Actions mà không commit transcript, thêm toàn bộ nội dung JSON vào Repository Secret `BQI_SOURCE_EVIDENCE_JSON`. Workflow đã truyền secret này vào pipeline mà không in giá trị ra log. Có thể dùng `input/source_evidence.json` khi chạy local; file này đã nằm trong `.gitignore`.
 
 Lưu ý: GitHub secret có giới hạn kích thước. Nếu gói nội dung vượt giới hạn, cần dùng kho lưu trữ riêng tư có quyền truy cập giới hạn. Chỉ đưa vào secret nội dung mà chủ kênh có quyền xử lý.
 
-## 4. Duyệt biên tập có ràng buộc hash và quyền footage
+## 5. Duyệt biên tập có ràng buộc hash và quyền footage
 
 Source inbox chỉ tạo bản nháp. Sau khi có `source_evidence` hợp lệ và bản nháp long/short, tạo mẫu duyệt:
 
@@ -45,7 +52,7 @@ Mở `output/editorial-approval-template.json`, đối chiếu transcript tiến
 
 Duyệt kịch bản không đồng nghĩa duyệt quyền footage. Mỗi clip vẫn cần rights review riêng, gồm căn cứ quyền sử dụng, người duyệt, thời điểm, hình ảnh cá nhân, tài sản và nhãn hiệu. Source inbox và approval secret không thay thế giấy phép hoặc xác nhận của chủ kênh.
 
-## 5. Kiểm tra tình trạng
+## 6. Kiểm tra tình trạng
 
 - GitHub Actions chạy kiểm thử trước research/production.
 - Nếu chưa có nội dung nguồn/kịch bản/video đạt QC, bước kiểm tra deliverables phải báo BLOCKED và workflow không được coi là đã sản xuất thành công.
