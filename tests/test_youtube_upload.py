@@ -18,44 +18,49 @@ class YouTubeUploadGateTests(unittest.TestCase):
             "status": "approved",
             "working_title": "Test video",
             "beats": [{"time": "00:00-00:05"}],
-            "approval": {
-                "approval_method": "automated_quality_gate",
-                "passed": True,
-                "checks": {"title": True, "content": True},
-            },
+        }
+        scripts = {"short_video": script}
+        digest = scripts_sha256(scripts)
+        script["approval"] = {
+            "approval_method": "hash_bound_human_editorial_review",
+            "passed": True,
+            "reviewer": "BQI reviewer",
+            "approved_at": "2026-12-03T10:00:00+07:00",
+            "script_sha256": digest,
+            "checks": {"source_verified": True, "translation_checked": True},
         }
         plan = root / "plan.json"
-        plan_data = {"ideas": [{"rank": 1, "scripts": {"short_video": script}}]}
+        plan_data = {"ideas": [{"rank": 1, "scripts": scripts}]}
         plan.write_text(json.dumps(plan_data), encoding="utf-8")
         manifest = production / "idea-01-short-manifest.json"
-        # Deliberately no rights_preflight, rights_review, or owner confirmation flag.
+        source = production / "source" / "source.mp4"
+        source.parent.mkdir(parents=True, exist_ok=True)
+        if include_footage:
+            source.write_bytes(b"authorized source video")
+        source_metadata = ({
+            "status": "downloaded",
+            "source_url": "https://www.bilibili.com/video/BV123",
+            "local_path": str(source),
+            "authorization_basis": "Creator written permission",
+        } if include_footage else {})
         manifest.write_text(json.dumps({
+            "source_video_metadata": source_metadata,
             "voice_provider": "VieNeu-TTS v3 Turbo (Thái Sơn)",
-            "attributions": [],
-            "voice_render": {"mode": "speaker_mapped", "speaker_voice_map": {"Nhân vật A": "Mai Anh"}, "unmapped_speakers_using_default_voice": []},
-            "script_sha256": scripts_sha256(plan_data["ideas"][0]["scripts"]),
+            "voice_render": {
+                "mode": "speaker_mapped",
+                "speaker_voice_map": {"Nhân vật A": "Mai Anh"},
+                "unmapped_speakers_using_default_voice": [],
+            },
+            "script_sha256": digest,
             "publishing_status": "disabled",
         }), encoding="utf-8")
         video = production / "idea-01-short" / "preview-short.mp4"
         video.parent.mkdir(parents=True, exist_ok=True)
         video.write_bytes(b"mp4")
-        video.with_suffix(".qc.json").write_text(
-            json.dumps({"passed_preview_technical_qc": True}), encoding="utf-8"
-        )
-        if include_footage:
-            clip = video.parent / "footage-01.mp4"
-            clip.write_bytes(b"clip")
-            (video.parent / "stock-footage-manifest.json").write_text(json.dumps({
-                "asset_origin": "licensed_stock_video_api",
-                "downloaded_count": 1,
-                "files": [str(clip)],
-                "assets": [{
-                    "provider": "Pixabay",
-                    "license": "Pixabay Content License",
-                    "source_url": "https://pixabay.com/videos/example/",
-                    "creator": "Contributor",
-                }],
-            }), encoding="utf-8")
+        video.with_suffix(".qc.json").write_text(json.dumps({
+            "passed_preview_technical_qc": True,
+            "checks": {"has_audio": True, "has_embedded_subtitles": True},
+        }), encoding="utf-8")
         return plan, video, manifest
 
     def test_blocks_unapproved_script_before_network(self):
@@ -66,13 +71,22 @@ class YouTubeUploadGateTests(unittest.TestCase):
                 "rank": 1,
                 "scripts": {"short_video": {"status": "draft_needs_editorial_review", "working_title": "Test"}}
             }]}), encoding="utf-8")
-            with self.assertRaisesRegex(RuntimeError, "automated_quality_gate"):
+            with self.assertRaisesRegex(RuntimeError, "phê duyệt biên tập"):
                 upload_approved_plan_item(plan, 1, "short", root / "video.mp4")
 
-    def test_blocks_missing_real_footage_even_if_script_is_approved(self):
+    def test_blocks_missing_original_source_even_if_script_is_approved(self):
         with tempfile.TemporaryDirectory() as tmp:
             plan, video, _ = self._approved_package(Path(tmp), include_footage=False)
-            with self.assertRaisesRegex(RuntimeError, "footage thật"):
+            with self.assertRaisesRegex(RuntimeError, "video nguồn thực tế"):
+                upload_approved_plan_item(plan, 1, "short", video, environ={})
+
+    def test_blocks_missing_source_authorization_basis(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan, video, manifest = self._approved_package(Path(tmp))
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            data["source_video_metadata"]["authorization_basis"] = ""
+            manifest.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "căn cứ quyền tải/sử dụng"):
                 upload_approved_plan_item(plan, 1, "short", video, environ={})
 
     def test_blocks_upload_without_character_specific_voice_map(self):
@@ -84,7 +98,7 @@ class YouTubeUploadGateTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "voice preset riêng"):
                 upload_approved_plan_item(plan, 1, "short", video, environ={})
 
-    def test_upload_does_not_require_copyright_confirmation_or_rights_preflight(self):
+    def test_upload_uses_same_human_approval_and_original_source_as_release_audit(self):
         with tempfile.TemporaryDirectory() as tmp:
             plan, video, manifest = self._approved_package(Path(tmp))
             expected = {
