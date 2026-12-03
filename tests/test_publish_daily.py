@@ -66,7 +66,7 @@ class PublishDailyTests(unittest.TestCase):
             self._ready(root)
             self._approved_plan(root)
             env = self._env()
-            with patch("scripts.publish_daily.upload_approved_plan_item", return_value={"upload_status": "uploaded"}) as upload:
+            with patch("scripts.publish_daily.upload_approved_plan_item", return_value={"upload_status": "uploaded", "video_id": "mock123"}) as upload:
                 result = publish_daily(root, env)
             self.assertEqual(result["status"], "uploaded")
             self.assertEqual(upload.call_count, 2)
