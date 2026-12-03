@@ -25,6 +25,11 @@ def validate_production_inputs(
 ) -> tuple[bool, list[str]]:
     reasons: list[str] = []
     ready = source_evidence_valid
+    if not source_evidence_valid:
+        reasons.append(
+            "source evidence failed validation; check the source-evidence step above "
+            "for the exact field-level errors"
+        )
 
     try:
         evidence = _json_object(source_evidence_raw, "source evidence")
