@@ -51,6 +51,17 @@ jobs:
             if [ "$attempt" = "3" ]; then exit 1; fi
           done
 
+      - name: Install production TTS only when source and editorial approval packages are configured
+        env:
+          BQI_SOURCE_EVIDENCE_JSON: ${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
+          BQI_EDITORIAL_APPROVAL_JSON: ${{ secrets.BQI_EDITORIAL_APPROVAL_JSON }}
+        run: |
+          if [ -n "${BQI_SOURCE_EVIDENCE_JSON:-}" ] && [ -n "${BQI_EDITORIAL_APPROVAL_JSON:-}" ]; then
+            python -m pip install -r requirements-production.txt
+          else
+            echo "Skipping heavy TTS dependencies: source evidence and hash-bound editorial approval are not both configured."
+          fi
+
       - name: Run tests
         run: python -m unittest discover -s tests -v
 

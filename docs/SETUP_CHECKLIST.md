@@ -62,3 +62,10 @@ Duyệt kịch bản không đồng nghĩa duyệt quyền footage. Mỗi clip v
 ## Trạng thái giới hạn hiện tại
 
 Các phần có thể tự chuẩn bị trong repository đã được thêm. Không thể tự tạo thay chủ sở hữu: OAuth credentials, API key, quyền sử dụng footage và nội dung/transcript nguồn hợp pháp. Không có cách an toàn để bỏ qua các điều kiện này.
+
+
+## 7. Cài phụ thuộc production
+
+- Research/CI cơ bản chỉ cài `requirements.txt`, không tải mô hình/phụ thuộc TTS nặng.
+- Khi cả `BQI_SOURCE_EVIDENCE_JSON` và `BQI_EDITORIAL_APPROVAL_JSON` đã có, workflow mới cài thêm `requirements-production.txt` (VieNeu-TTS).
+- Khi chạy production local, cài thêm bằng `python -m pip install -r requirements-production.txt`.
