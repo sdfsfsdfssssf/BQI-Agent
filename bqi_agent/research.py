@@ -14,7 +14,7 @@ def google_news_rss(
     hl: str = "vi",
     gl: str = "VN",
     ceid: str = "VN:vi",
-) -> list[dict[str, str]]:
+) -> list[dict[str, Any]]:
     """Read public Google News RSS metadata only; this is discovery, not source-video verification."""
     params = urllib.parse.urlencode({"q": query, "hl": hl, "gl": gl, "ceid": ceid})
     url = f"https://news.google.com/rss/search?{params}"
@@ -46,7 +46,7 @@ def google_news_rss(
                 "language": hl,
                 "region": gl,
                 "discovery_type": "news_rss_metadata",
-                "content_verified": "false",
+                "content_verified": False,
                 "collected_at": datetime.now(timezone.utc).isoformat(),
             })
     return items
