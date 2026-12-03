@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from bqi_agent.release_selection import select_release_candidate
+
 
 def _read_json(path: Path, label: str, errors: list[str]) -> dict[str, Any] | None:
     try:
@@ -28,7 +30,11 @@ def verify_plan(plan_path: str | Path) -> list[str]:
     if not ideas:
         raise RuntimeError("NO_CANDIDATE: Không có ý tưởng đủ điều kiện cho ngày này.")
 
-    idea = ideas[0]
+    idea = select_release_candidate(ideas)
+    if idea is None:
+        raise RuntimeError(
+            "BLOCKED: không có ý tưởng nguồn đã xác minh và được người duyệt khớp hash cho cả video dài và Short."
+        )
     rank = int(idea["rank"])
     scripts = idea.get("scripts") or {}
     approvals = [
