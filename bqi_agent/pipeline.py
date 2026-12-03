@@ -217,9 +217,14 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
             f"Bản nháp Short từ {len(scripts['short_video']['beats'])} nhịp"
             if has_short_draft else "Chờ nội dung nguồn được xác minh"
         )
+        # Expose the canonical, approval-independent digest in the review plan.
+        # This lets a reviewer create the exact per-run approval package without
+        # guessing which serialization or fields are covered by the hash.
+        script_digest = scripts_sha256(scripts) if scripts else ""
         ideas.append({
             "rank": index,
             "trend_title": item["title"],
+            "script_sha256": script_digest,
             "source": item.get("source", ""),
             "source_url": item["url"],
             "source_language": item.get("language", "unknown"),
@@ -308,6 +313,7 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
             f"- Điểm: {idea['score']}",
             f"- Góc video dài: {idea['long_video_angle']}",
             f"- Góc Short: {idea['short_video_angle']}",
+            f"- SHA-256 kịch bản (dùng cho gói duyệt theo lần chạy): {idea.get('script_sha256') or 'Chưa có kịch bản nguồn hợp lệ'}",
             f"- Xác nhận bản quyền: {idea['copyright_confirmation']}", "",
         ]
         if not idea["scripts"]:
