@@ -114,8 +114,8 @@ def _load_input(raw_name: str, path_name: str, default_path: str,
 def main() -> int:
     ready, reasons = validate_production_inputs(
         _load_input("BQI_SOURCE_EVIDENCE_JSON", "BQI_SOURCE_EVIDENCE_PATH", "input/source_evidence.json", fallback_on_invalid_json_object=True),
-        _load_input("BQI_EDITORIAL_APPROVAL_JSON", "BQI_EDITORIAL_APPROVAL_PATH", "input/editorial_approval.json"),
-        _load_input("BQI_TTS_SPEAKER_MAP_JSON", "BQI_TTS_SPEAKER_MAP_PATH", "input/speaker_voice_map.json"),
+        _load_input("BQI_EDITORIAL_APPROVAL_JSON", "BQI_EDITORIAL_APPROVAL_PATH", "input/editorial_approval.json", fallback_on_invalid_json_object=True),
+        _load_input("BQI_TTS_SPEAKER_MAP_JSON", "BQI_TTS_SPEAKER_MAP_PATH", "input/speaker_voice_map.json", fallback_on_invalid_json_object=True),
         source_evidence_valid=os.environ.get("SOURCE_EVIDENCE_VALID") == "true",
     )
     output_path = os.environ.get("GITHUB_OUTPUT")
