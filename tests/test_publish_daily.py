@@ -28,6 +28,7 @@ class PublishDailyTests(unittest.TestCase):
             }
         candidate = {
             "rank": rank,
+            "source_url": "https://www.douyin.com/video/source-123",
             "source_content_verified": True,
             "production_mode": "source_led_verified",
             "scripts": scripts,
@@ -107,6 +108,43 @@ class PublishDailyTests(unittest.TestCase):
             self.assertEqual(result["videos"][0]["upload_status"], "already_uploaded")
             self.assertEqual(upload.call_args.args[1], 3)
             self.assertIn("idea-03-short", str(upload.call_args.args[3]))
+
+    def test_persistent_ledger_prevents_duplicate_across_invocations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._ready(root)
+            self._approved_plan(root)
+            env = self._env()
+            ledger_path = root / "shared" / "upload-ledger.json"
+            env["BQI_UPLOAD_LEDGER_PATH"] = str(ledger_path)
+            with patch("scripts.publish_daily.upload_approved_plan_item", side_effect=[
+                {"upload_status": "uploaded", "video_id": "long123", "url": "https://youtube.com/watch?v=long123"},
+                {"upload_status": "uploaded", "video_id": "short123", "url": "https://youtube.com/watch?v=short123"},
+            ]) as upload:
+                first = publish_daily(root, env)
+                second = publish_daily(root, env)
+            self.assertEqual(first["status"], "uploaded")
+            self.assertEqual(second["status"], "uploaded")
+            self.assertEqual(upload.call_count, 2)
+            self.assertEqual([item["upload_status"] for item in second["videos"]],
+                             ["already_uploaded", "already_uploaded"])
+            ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+            self.assertEqual(len(ledger["entries"]), 2)
+
+    def test_uncertain_upload_is_persisted_and_blocks_retry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._ready(root)
+            self._approved_plan(root)
+            env = self._env()
+            env["BQI_UPLOAD_LEDGER_PATH"] = str(root / "upload-ledger.json")
+            with patch("scripts.publish_daily.upload_approved_plan_item", side_effect=RuntimeError("network timeout")) as upload:
+                first = publish_daily(root, env)
+                second = publish_daily(root, env)
+            self.assertEqual(first["status"], "blocked")
+            self.assertEqual(second["status"], "blocked")
+            self.assertEqual(upload.call_count, 1)
+            self.assertEqual(second["videos"][0]["upload_status"], "reconciliation_required")
 
     def test_blocks_when_no_hash_approved_source_candidate_exists(self):
         with tempfile.TemporaryDirectory() as tmp:
