@@ -110,6 +110,9 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     ranked = rank_items(raw, config)
     accepted = [item for item in ranked if item["accepted"]]
     top = accepted[:8]
+    if not top:
+        # Retain one HTTPS discovery lead for a clearly labeled metadata-only fallback.
+        top = [item for item in ranked if str(item.get('url', '')).startswith('https://')][:1]
     subtitle_checks = 0
     subtitle_provider_blocked = False
     blocked_statuses = {"endpoint_blocked_http_412", "rate_limited", "access_denied"}
