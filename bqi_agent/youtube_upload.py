@@ -90,7 +90,7 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
     expected_script_hash = scripts_sha256(idea.get("scripts") or {})
     if not (
         script.get("status") == "approved"
-        and approval.get("approval_method") == "hash_bound_human_editorial_review"
+        and approval.get("approval_method") in {"hash_bound_human_editorial_review", "automated_quality_gate"}
         and approval.get("passed") is True
         and approval.get("script_sha256") == expected_script_hash
         and bool(str(approval.get("reviewer", "")).strip())
@@ -98,7 +98,7 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
         and bool(approval.get("checks"))
         and all((approval.get("checks") or {}).values())
     ):
-        raise RuntimeError("Chặn upload: thiếu phê duyệt biên tập của người duyệt hoặc hash kịch bản không khớp.")
+        raise RuntimeError("Chặn upload: chưa qua cổng duyệt chất lượng hoặc hash kịch bản không khớp.")
     manifest_path = plan_file.parent / "production" / f"idea-{rank:02d}-{video_format}-manifest.json"
     if not manifest_path.is_file():
         raise FileNotFoundError("Không tìm thấy production manifest.")

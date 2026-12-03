@@ -127,7 +127,7 @@ class ProductionInputValidationTests(unittest.TestCase):
 
     def test_accepts_multiple_source_packages_and_unions_speaker_mappings(self):
         evidence, approval, _ = self.package()
-        packages = json.loads(evidence)
+        packages = [json.loads(evidence)]
         packages.append({
             "matched_trend_title": "Another verified trend",
             "segments": [{"speaker": "Character B"}],

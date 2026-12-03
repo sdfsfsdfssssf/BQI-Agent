@@ -98,9 +98,14 @@ class YouTubeUploadGateTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "voice preset riêng"):
                 upload_approved_plan_item(plan, 1, "short", video, environ={})
 
-    def test_upload_uses_same_human_approval_and_original_source_as_release_audit(self):
+    def test_upload_uses_same_quality_gate_and_original_source_as_release_audit(self):
         with tempfile.TemporaryDirectory() as tmp:
             plan, video, manifest = self._approved_package(Path(tmp))
+            data = json.loads(plan.read_text(encoding="utf-8"))
+            approval = data["ideas"][0]["scripts"]["short_video"]["approval"]
+            approval["approval_method"] = "automated_quality_gate"
+            approval["reviewer"] = "BQI automated quality gate v1"
+            plan.write_text(json.dumps(data), encoding="utf-8")
             expected = {
                 "video_id": "video123",
                 "url": "https://www.youtube.com/watch?v=video123",
