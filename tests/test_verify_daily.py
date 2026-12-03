@@ -8,22 +8,31 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.verify_daily import verify_plan, main, _is_expected_block, _set_github_output
+from bqi_agent.editorial_approval import scripts_sha256
 
 
 class VerifyDailyTests(unittest.TestCase):
     def _make_package(self, root: Path, *, audio: bool = True, subtitles: bool = True):
         plan = root / "plan-2026-12-02.json"
-        approved = {
-            "status": "approved",
-            "approval": {
-                "approval_method": "automated_quality_gate",
-                "passed": True,
-                "checks": {"source_evidence_verified": True, "script_uses_source_terms": True},
-            },
+        scripts = {
+            "long_video": {"status": "approved"},
+            "short_video": {"status": "approved"},
         }
+        digest = scripts_sha256(scripts)
+        for key in ("long_video", "short_video"):
+            scripts[key]["approval"] = {
+                "approval_method": "hash_bound_human_editorial_review",
+                "passed": True,
+                "reviewer": "BQI reviewer",
+                "approved_at": "2026-12-03T10:00:00+07:00",
+                "script_sha256": digest,
+                "checks": {"source_evidence_verified": True, "script_reviewed": True},
+            }
         plan.write_text(json.dumps({"ideas": [{
             "rank": 1,
-            "scripts": {"long_video": approved, "short_video": approved},
+            "source_content_verified": True,
+            "production_mode": "source_led_verified",
+            "scripts": scripts,
         }]}), encoding="utf-8")
         production = root / "production"
         for fmt in ("long", "short"):
