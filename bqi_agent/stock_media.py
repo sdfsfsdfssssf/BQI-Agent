@@ -130,9 +130,7 @@ def search_stock_videos(
             found = searcher()
             if found:
                 results.extend(found)
-                # Keep a second provider's candidates available if the first returns too few.
-                if len(results) >= 3:
-                    break
+                # Query both providers so backup clips remain available after primary results are exhausted.
         except Exception as exc:
             errors.append(f"{name}: {type(exc).__name__}: {exc}")
     return results, errors

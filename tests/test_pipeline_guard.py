@@ -218,12 +218,14 @@ class PipelineSourceGuardTests(unittest.TestCase):
         with patch.dict(os.environ, {"BQI_SOURCE_EVIDENCE_JSON": json.dumps(payload)}):
             self.assertEqual(pipeline._load_external_source_evidence(), payload)
 
-    def test_invalid_source_evidence_secret_fails_closed(self):
+    def test_invalid_source_evidence_secret_degrades_to_research_only(self):
         import os
         from unittest.mock import patch
-        with patch.dict(os.environ, {"BQI_SOURCE_EVIDENCE_JSON": "{not-json"}):
-            with self.assertRaisesRegex(ValueError, "không phải JSON hợp lệ"):
-                pipeline._load_external_source_evidence()
+        with patch.dict(os.environ, {
+            "BQI_SOURCE_EVIDENCE_JSON": "{not-json",
+            "BQI_SOURCE_EVIDENCE_PATH": "/tmp/bqi-source-evidence-not-present.json",
+        }):
+            self.assertIsNone(pipeline._load_external_source_evidence())
 
 
     @patch("bqi_agent.pipeline.prepare_production_package")
