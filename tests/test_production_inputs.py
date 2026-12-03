@@ -31,13 +31,13 @@ class ProductionInputValidationTests(unittest.TestCase):
         self.assertTrue(ready)
         self.assertEqual(reasons, [])
 
-    def test_blocks_when_source_evidence_validator_failed(self):
+    def test_blocks_when_source_evidence_validator_failed_with_actionable_reason(self):
         evidence, approval, voices = self.package()
         ready, reasons = validate_production_inputs(
             evidence, approval, voices, source_evidence_valid=False
         )
         self.assertFalse(ready)
-        self.assertEqual(reasons, [])
+        self.assertTrue(any("source evidence failed validation" in reason for reason in reasons))
 
     def test_blocks_when_any_character_has_no_voice_mapping(self):
         evidence, approval, _ = self.package()
