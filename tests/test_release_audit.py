@@ -47,12 +47,12 @@ class ReleaseAuditTests(unittest.TestCase):
             (prod / f"idea-01-{fmt}-manifest.json").write_text(
                 json.dumps({
                     "copyright_confirmation": "disabled_by_owner_configuration",
-                    "source_video_metadata": {
+                    **({"source_video_metadata": {
                         "status": "downloaded",
                         "source_url": "https://www.bilibili.com/video/BV123",
                         "local_path": str(source_clip),
                         "authorization_basis": "Creator written permission",
-                    },
+                    }} if include_footage else {}),
                     "voice_provider": "VieNeu-TTS v3 Turbo (Thái Sơn)",
                     "voice_render": {
                         "mode": "speaker_mapped",
