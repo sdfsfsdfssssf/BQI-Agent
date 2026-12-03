@@ -42,6 +42,22 @@ class SourceEvidenceValidatorTests(unittest.TestCase):
         package["segments"] = package["segments"][:2]
         self.assertTrue(any("tối thiểu 6" in error for error in validate_source_evidence(package)))
 
+    def test_accepts_multiple_independent_source_packages(self):
+        first = self.valid_package()
+        second = self.valid_package()
+        second["matched_trend_title"] = "A second verified trend"
+        self.assertEqual(validate_source_evidence([first, second]), [])
+
+    def test_reports_invalid_package_index_in_source_array(self):
+        first = self.valid_package()
+        second = self.valid_package()
+        second["download_authorized"] = False
+        errors = validate_source_evidence([first, second])
+        self.assertTrue(any("Gói nguồn 2" in error and "download_authorized" in error for error in errors))
+
+    def test_rejects_empty_source_array(self):
+        self.assertTrue(any("không được rỗng" in error for error in validate_source_evidence([])))
+
 
 if __name__ == "__main__":
     unittest.main()
