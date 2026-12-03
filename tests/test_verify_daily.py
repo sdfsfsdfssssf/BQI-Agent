@@ -87,7 +87,7 @@ class VerifyDailyTests(unittest.TestCase):
 
 
     def test_main_returns_nonzero_when_no_plan_exists(self):
-        with patch("scripts.verify_daily.Path.glob", return_value=[]):
+        with patch("scripts.verify_daily.Path.glob", return_value=[]), patch("sys.argv", ["verify_daily"]):
             self.assertEqual(main(), 1)
 
     def test_main_returns_nonzero_for_expected_production_block(self):
@@ -97,7 +97,7 @@ class VerifyDailyTests(unittest.TestCase):
                 "rank": 1,
                 "scripts": {},
             }]}), encoding="utf-8")
-            with patch("scripts.verify_daily.Path.glob", return_value=[plan]):
+            with patch("scripts.verify_daily.Path.glob", return_value=[plan]), patch("sys.argv", ["verify_daily"]):
                 self.assertEqual(main(), 1)
 
 
