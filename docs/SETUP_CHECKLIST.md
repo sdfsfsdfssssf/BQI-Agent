@@ -1,6 +1,6 @@
 # BQI-Agent – cấu hình để tự động tạo video dài, Short và đăng YouTube
 
-Workflow đã được nối thành một luồng có dự phòng nghiên cứu (Google News → Bing News → GDELT) và footage (Pixabay → Pexels): nghiên cứu → lấy video nguồn bằng phương thức chính thức/được phép → tải video nguồn → xác minh transcript và từng cảnh → viết/dịch lời thuyết minh → lồng tiếng → dựng từ video nguồn → phụ đề → technical QC → release audit → upload YouTube. Hiện adapter tải video nguồn gốc chưa được hoàn thiện; pipeline sẽ BLOCK và không dựng video thay thế.
+Workflow đã được nối thành một luồng có dự phòng nghiên cứu (Google News → Bing News → GDELT) và footage (Pixabay → Pexels): nghiên cứu → lấy video nguồn bằng phương thức chính thức/được phép → tải video nguồn → xác minh transcript và từng cảnh → viết/dịch lời thuyết minh → lồng tiếng → dựng từ video nguồn → phụ đề → technical QC → release audit → upload YouTube. Module tải nguồn dùng yt-dlp đã được nối vào pipeline. Chỉ tải URL công khai và khi gói evidence có `download_authorized: true` cùng `download_authorization_basis`; không dùng cookie/proxy hoặc vượt chặn nền tảng. Sau khi tải, pipeline tạo lời đọc, phụ đề và dựng từ video nguồn.
 
 Các thông tin xác thực thuộc chủ tài khoản không thể tự sinh hoặc tự cấp quyền thay chủ sở hữu. Không gửi khóa trong ChatGPT, issue, commit hoặc log.
 
@@ -24,6 +24,7 @@ Sao chép `input/source_evidence.example.json` thành `input/source_evidence.jso
 - `matched_trend_title` hoặc `matched_trend_url` khớp chính xác mục trend được thu thập.
 - `source_url` HTTPS, `platform`, `working_title_vi`.
 - `content_verified: true` chỉ sau khi đã đối chiếu video gốc và transcript; ghi `verification_method`.
+- `download_authorized: true` và `download_authorization_basis` ghi căn cứ sử dụng: ví dụ video của BQI, giấy phép cho phép chỉnh sửa/tái sử dụng, hoặc chấp thuận của chủ sở hữu.
 - Ít nhất 6 phân đoạn, mỗi đoạn có `source_text`, `vietnamese_translation` do người cung cấp, `visual_description` đúng cảnh và `speaker`.
 - Bản dịch máy được đánh dấu `machine_translated_pending_human_review` và chặn tự đăng cho đến khi được người kiểm tra.
 - Nếu Bilibili cung cấp phụ đề công khai đủ dữ liệu, workflow xuất `output/source-review-draft-YYYY-MM-DD-rank-XX.json` trong artifact. Đây chỉ là phiếu rà soát: các trường bản dịch, mô tả cảnh, người nói và xác minh vẫn để trống; không thể dùng trực tiếp làm source evidence cho sản xuất.
@@ -50,7 +51,7 @@ Workflow đã được cấu hình đăng public sau khi release audit đạt v�
 
 ## 5. Video nguồn gốc
 
-Mục tiêu của BQI là tải video nguồn thực tế từ nền tảng/nhà cung cấp có phương thức truy cập hợp lệ, sau đó cắt dựng chính video đó và lồng tiếng Việt. RSS headline, metadata, Pixabay/Pexels stock clip và thẻ minh họa không được coi là video nguồn. Không vượt DRM, anti-bot, paywall hoặc hạn chế nền tảng. Hiện pipeline chưa có adapter tải video gốc hoàn chỉnh; vì vậy nó phải dừng trước bước tạo voice/MP4 thay vì tự dựng nội dung khác.
+Mục tiêu của BQI là tải video nguồn thực tế từ nền tảng/nhà cung cấp có phương thức truy cập hợp lệ, sau đó cắt dựng chính video đó và lồng tiếng Việt. RSS headline, metadata, Pixabay/Pexels stock clip và thẻ minh họa không được coi là video nguồn. Không vượt DRM, anti-bot, paywall hoặc hạn chế nền tảng. Pipeline dùng yt-dlp để tải URL công khai được hỗ trợ, không dùng cookie/proxy hoặc né cơ chế chặn. Nếu tải không được hoặc thiếu căn cứ quyền sử dụng, pipeline BLOCKED; không thay bằng stock hay hình minh họa.
 
 ## 6. Lịch và kiểm tra
 
