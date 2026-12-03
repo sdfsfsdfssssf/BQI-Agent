@@ -8,6 +8,11 @@ on:
         required: false
         type: boolean
         default: false
+      editorial_approval_json:
+        description: "Gói phê duyệt JSON theo đúng SHA-256 của kịch bản trong artifact rà soát (chỉ dùng cho lần chạy thủ công)"
+        required: false
+        type: string
+        default: ""
   schedule:
     - cron: "0 1 * * *"
 
@@ -87,7 +92,7 @@ jobs:
         id: production_inputs
         env:
           BQI_SOURCE_EVIDENCE_JSON: ""
-          BQI_EDITORIAL_APPROVAL_JSON: ${{ secrets.BQI_EDITORIAL_APPROVAL_JSON }}
+          BQI_EDITORIAL_APPROVAL_JSON: ${{ github.event_name == 'workflow_dispatch' && inputs.editorial_approval_json || '' }}
           BQI_TTS_SPEAKER_MAP_JSON: ${{ secrets.BQI_TTS_SPEAKER_MAP_JSON }}
           BQI_SOURCE_EVIDENCE_PATH: input/source_evidence.json
           BQI_EDITORIAL_APPROVAL_PATH: input/editorial_approval.json
@@ -133,7 +138,7 @@ jobs:
       - name: Research daily trends and prepare review drafts or produce authorized videos
         env:
           BQI_SOURCE_EVIDENCE_JSON: ""
-          BQI_EDITORIAL_APPROVAL_JSON: ${{ steps.production_inputs.outputs.ready == 'true' && secrets.BQI_EDITORIAL_APPROVAL_JSON || '' }}
+          BQI_EDITORIAL_APPROVAL_JSON: ${{ steps.production_inputs.outputs.ready == 'true' && github.event_name == 'workflow_dispatch' && inputs.editorial_approval_json || '' }}
           BQI_SOURCE_EVIDENCE_PATH: input/source_evidence.json
           BQI_EDITORIAL_APPROVAL_PATH: input/editorial_approval.json
           BQI_TTS_SPEAKER_MAP_PATH: input/speaker_voice_map.json
