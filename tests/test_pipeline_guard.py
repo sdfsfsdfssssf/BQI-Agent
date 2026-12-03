@@ -227,7 +227,7 @@ class PipelineSourceGuardTests(unittest.TestCase):
         from unittest.mock import patch
         payload = {"matched_trend_title": "A supplied title", "content_verified": True}
         with patch.dict(os.environ, {"BQI_SOURCE_EVIDENCE_JSON": json.dumps(payload)}):
-            self.assertEqual(pipeline._load_external_source_evidence(), payload)
+            self.assertEqual(pipeline._load_external_source_evidence(), [payload])
 
     def test_invalid_source_evidence_secret_degrades_to_research_only(self):
         import os
@@ -237,6 +237,65 @@ class PipelineSourceGuardTests(unittest.TestCase):
             "BQI_SOURCE_EVIDENCE_PATH": "/tmp/bqi-source-evidence-not-present.json",
         }):
             self.assertIsNone(pipeline._load_external_source_evidence())
+
+    def test_multiple_source_evidence_packages_are_loaded_without_merging(self):
+        import json
+        import os
+        from unittest.mock import patch
+        packages = [
+            {"matched_trend_title": "Trend one", "source_url": "https://www.douyin.com/video/1"},
+            {"matched_trend_title": "Trend two", "source_url": "https://www.bilibili.com/video/BV1"},
+        ]
+        with patch.dict(os.environ, {"BQI_SOURCE_EVIDENCE_JSON": json.dumps(packages)}):
+            self.assertEqual(pipeline._load_external_source_evidence(), packages)
+
+    @patch("bqi_agent.pipeline._load_editorial_approval", return_value=None)
+    @patch("bqi_agent.pipeline.collect")
+    @patch("bqi_agent.pipeline.rank_items")
+    def test_multi_source_registry_attaches_only_matching_package(self, rank_items, collect, _approval):
+        title_one = "中国搞笑短剧：第一个主题"
+        title_two = "中国搞笑短剧：第二个主题"
+        discovered = [
+            {"title": title_one, "url": "https://news.example/1"},
+            {"title": title_two, "url": "https://news.example/2"},
+        ]
+        collect.return_value = discovered
+        rank_items.return_value = [
+            {**item, "score": 5, "reasons": ["test"], "accepted": True}
+            for item in discovered
+        ]
+        def package(title, url, speaker):
+            return {
+                "matched_trend_title": title,
+                "source_url": url,
+                "platform": "Douyin",
+                "content_verified": True,
+                "verification_method": "Owner checked source video and transcript",
+                "download_authorized": True,
+                "download_authorization_basis": "Written permission from source owner",
+                "working_title_vi": "Câu chuyện có tình tiết bất ngờ",
+                "segments": [{
+                    "source_text": f"Source line {i}",
+                    "vietnamese_translation": f"Bản dịch câu {i}",
+                    "visual_description": f"Mô tả cảnh {i}",
+                    "speaker": speaker,
+                } for i in range(1, 7)],
+                "translation_metadata": {"status": "human_supplied", "engine": "human"},
+            }
+        with patch.object(pipeline, "_load_external_source_evidence", return_value=[
+            package(title_one, "https://www.douyin.com/video/1", "Character A"),
+            package(title_two, "https://www.bilibili.com/video/BV1", "Character B"),
+        ]):
+            plan = pipeline.build_plan({
+                "channel_name": "BQI", "channel_handle": "@bqi",
+                "daily_targets": {"long_video": 1, "short_video": 1},
+            })
+        self.assertEqual(len(plan["ideas"]), 2)
+        self.assertEqual(plan["source_evidence_count"], 2)
+        self.assertEqual(
+            [idea["scripts"]["source_metadata"]["source_url"] for idea in plan["ideas"]],
+            ["https://www.douyin.com/video/1", "https://www.bilibili.com/video/BV1"],
+        )
 
 
     @patch("bqi_agent.pipeline.prepare_production_package")
