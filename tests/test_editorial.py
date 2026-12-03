@@ -44,7 +44,8 @@ class EditorialGateTests(unittest.TestCase):
             }
             path = Path(folder) / "plan.json"
             path.write_text(json.dumps(plan), encoding="utf-8")
-            self.assertEqual(verify_plan(path), [])
+            with self.assertRaisesRegex(RuntimeError, "BLOCKED: source-led editorial approval"):
+                verify_plan(path)
 
 
 if __name__ == "__main__":
