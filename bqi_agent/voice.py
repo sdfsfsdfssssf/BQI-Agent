@@ -209,28 +209,12 @@ def synthesize_plan_item(
             )
             provider_label = f"VieNeu-TTS v3 Turbo ({voice_name}; speaker-aware)"
         except Exception as exc:
-            # Keep daily MP4 production alive with an explicitly labeled local speech fallback.
-            fallback_text = script_text(script)
-            if not fallback_text:
-                raise
-            try:
-                subprocess.run(
-                    ["espeak-ng", "-v", "vi", "-s", "150", "-w", str(output_path), fallback_text],
-                    capture_output=True, text=True, timeout=300, check=True,
-                )
-            except (FileNotFoundError, subprocess.SubprocessError) as fallback_exc:
-                raise RuntimeError(f"VieNeu failed ({exc}); espeak-ng fallback failed ({fallback_exc}).") from fallback_exc
-            if not output_path.is_file() or output_path.stat().st_size == 0:
-                raise RuntimeError("espeak-ng fallback did not create a valid WAV.")
-            result = output_path
-            provider = "espeak"
-            provider_label = "eSpeak NG Vietnamese fallback (lower naturalness; not release-approved)"
-            voice_report = {
-                "mode": "single_fallback",
-                "fallback_reason": f"{type(exc).__name__}: {exc}",
-                "speaker_voice_map": {},
-                "unmapped_speakers_using_default_voice": ["Người dẫn"],
-            }
+            # Never silently degrade character-mapped natural narration to a generic fallback.
+            # A low-quality voice would violate the channel's production specification.
+            raise RuntimeError(
+                f"VieNeu TTS or character voice mapping failed; production is blocked instead of "
+                f"using a generic fallback: {type(exc).__name__}: {exc}"
+            ) from exc
     elif provider == "piper":
         selected_model = model_path or os.environ.get("PIPER_MODEL_PATH")
         if not selected_model:
