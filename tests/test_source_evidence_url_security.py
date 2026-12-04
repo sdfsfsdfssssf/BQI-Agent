@@ -5,21 +5,26 @@ from scripts.validate_source_evidence import validate_source_evidence
 
 class SourceEvidenceURLSecurityTests(unittest.TestCase):
     def package(self, source_url):
+        def source(url):
+            return {
+                "source_url": url,
+                "platform": "Douyin",
+                "working_title_vi": "Câu chuyện giải trí bất ngờ",
+                "content_verified": True,
+                "verification_method": "Đối chiếu video và phụ đề gốc",
+                "download_authorized": True,
+                "download_authorization_basis": "Video do BQI sở hữu",
+                "segments": [
+                    {"source_text": f"source {i}", "vietnamese_translation": f"dịch {i}",
+                     "visual_description": f"cảnh {i}", "speaker": "Người dẫn"}
+                    for i in range(1, 7)
+                ],
+                "translation_metadata": {"status": "human_reviewed"},
+            }
         return {
             "matched_trend_title": "Một câu chuyện giải trí đang thịnh hành",
-            "source_url": source_url,
-            "platform": "Douyin",
-            "working_title_vi": "Câu chuyện giải trí bất ngờ",
-            "content_verified": True,
-            "verification_method": "Đối chiếu video và phụ đề gốc",
-            "download_authorized": True,
-            "download_authorization_basis": "Video do BQI sở hữu",
-            "segments": [
-                {"source_text": f"source {i}", "vietnamese_translation": f"dịch {i}",
-                 "visual_description": f"cảnh {i}", "speaker": "Người dẫn"}
-                for i in range(1, 7)
-            ],
-            "translation_metadata": {"status": "human_reviewed"},
+            "long_video_source": source(source_url),
+            "short_video_source": source("https://www.douyin.com/video/9876543210"),
         }
 
     def test_accepts_supported_https_url(self):
