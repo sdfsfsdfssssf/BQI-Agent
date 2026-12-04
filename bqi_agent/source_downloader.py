@@ -8,9 +8,24 @@ SUPPORTED_HOSTS = {"bilibili.com","www.bilibili.com","m.bilibili.com","youtube.c
 
 def _validate_evidence(evidence: dict[str, Any]) -> str:
     url = str(evidence.get("source_url") or "").strip()
-    parsed = urlsplit(url)
-    if parsed.scheme != "https" or (parsed.hostname or "").lower() not in SUPPORTED_HOSTS:
-        raise ValueError("Chỉ hỗ trợ URL HTTPS từ Bilibili, YouTube hoặc Douyin.")
+    try:
+        parsed = urlsplit(url)
+        hostname = (parsed.hostname or "").lower()
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("URL nguồn không hợp lệ.") from exc
+    if (
+        parsed.scheme.lower() != "https"
+        or hostname not in SUPPORTED_HOSTS
+        or parsed.username is not None
+        or parsed.password is not None
+        or port is not None
+        or parsed.fragment
+    ):
+        raise ValueError(
+            "URL nguồn phải là HTTPS từ host hỗ trợ, không có thông tin đăng nhập, "
+            "cổng tùy chỉnh hoặc fragment."
+        )
     if evidence.get("download_authorized") is not True:
         raise ValueError("BLOCKED: nguồn chưa có xác nhận quyền tải/sử dụng.")
     if len(str(evidence.get("download_authorization_basis") or "").strip()) < 8:
