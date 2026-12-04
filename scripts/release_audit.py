@@ -46,6 +46,11 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
     production = plan_file.parent / "production"
     formats: dict[str, Any] = {}
     reasons: list[str] = []
+    source_pair = (idea.get("scripts") or {}).get("source_evidence") or {}
+    expected_source_urls = {
+        "long": str((source_pair.get("long_video_source") or {}).get("source_url", "")).strip().rstrip("/"),
+        "short": str((source_pair.get("short_video_source") or {}).get("source_url", "")).strip().rstrip("/"),
+    }
 
     for fmt in ("long", "short"):
         script_key = "long_video" if fmt == "long" else "short_video"
@@ -59,14 +64,12 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         source_url = str(source_media.get("source_url", "")).strip()
         source_host = (urlsplit(source_url).hostname or "").lower()
         source_path = Path(str(source_media.get("local_path", "")))
+        expected_source_url = expected_source_urls[fmt]
         original_source_present = (
             source_media.get("status") == "downloaded"
             and urlsplit(source_url).scheme == "https"
-            and source_host in {
-                "bilibili.com", "www.bilibili.com", "m.bilibili.com",
-                "youtube.com", "www.youtube.com", "youtu.be",
-                "douyin.com", "www.douyin.com", "v.douyin.com",
-            }
+            and source_host in {"douyin.com", "www.douyin.com", "v.douyin.com"}
+            and source_url.rstrip("/").casefold() == expected_source_url.casefold()
             and len(str(source_media.get("authorization_basis", "")).strip()) >= 8
             and source_path.is_file()
             and source_path.stat().st_size > 0
@@ -121,6 +124,8 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
             if not formats[fmt][key]:
                 reasons.append(label)
 
+    if not expected_source_urls["long"] or not expected_source_urls["short"] or expected_source_urls["long"].casefold() == expected_source_urls["short"].casefold():
+        reasons.append("Hai định dạng chưa được gắn với hai URL Douyin khác nhau.")
     oauth_configured = all(bool(env.get(name)) for name in SECRET_NAMES)
     publishing_enabled = bool(config.get("publishing", {}).get("enabled", False))
     public_upload_allowed = env.get("BQI_ALLOW_PUBLIC_UPLOAD") == "YES"
