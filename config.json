@@ -13,7 +13,22 @@
     "tình huống đời sống",
     "giải trí",
     "hoạt hình",
-    "câu chuyện bất ngờ"
+    "câu chuyện bất ngờ",
+    "phim ngắn Trung Quốc",
+    "phim ngắn hiện đại",
+    "hài tình huống",
+    "phim ngắn đô thị",
+    "中国微短剧",
+    "现代短剧",
+    "都市短剧",
+    "反转短剧",
+    "喜剧短剧",
+    "家庭短剧",
+    "职场短剧",
+    "悬疑短剧",
+    "甜宠短剧",
+    "生活喜剧",
+    "动画短片"
   ],
   "excluded_topics": [
     "chính trị",
@@ -34,10 +49,16 @@
   "max_items_per_platform_query": 10,
   "minimum_score": 2,
   "bilibili_queries": [
-    "搞笑短剧",
-    "反转剧情",
-    "生活搞笑",
-    "中国微短剧"
+    "中国微短剧 热门 现代",
+    "现代都市短剧 完整版",
+    "搞笑短剧 反转剧情",
+    "家庭短剧 生活喜剧",
+    "职场短剧 都市情感",
+    "悬疑短剧 反转",
+    "甜宠短剧 现代爱情",
+    "中国短剧 爆款 2026",
+    "微短剧 现实题材",
+    "动画短片 中国原创"
   ],
   "publishing": {
     "enabled": true,
@@ -73,7 +94,31 @@
       "hl": "zh-CN",
       "gl": "CN",
       "ceid": "CN:zh-Hans"
+    },
+    {
+      "query": "2026 中国 微短剧 热门 现代 都市 喜剧",
+      "hl": "zh-CN",
+      "gl": "CN",
+      "ceid": "CN:zh-Hans"
+    },
+    {
+      "query": "2026 中国 微短剧 爆款 反转 家庭 职场",
+      "hl": "zh-CN",
+      "gl": "CN",
+      "ceid": "CN:zh-Hans"
+    },
+    {
+      "query": "中国 短剧 海外 版权 授权 开放许可",
+      "hl": "zh-CN",
+      "gl": "CN",
+      "ceid": "CN:zh-Hans"
+    },
+    {
+      "query": "Vietnam giới trẻ phim ngắn Trung Quốc viral",
+      "hl": "vi",
+      "gl": "VN",
+      "ceid": "VN:vi"
     }
   ],
-  "research_scope": "RSS và Bilibili public search chỉ dùng khám phá metadata. Chúng không tự xác minh transcript, nội dung clip, quyền sử dụng hoặc thứ hạng viral."
+  "research_scope": "Mở rộng khám phá metadata công khai trên nhiều nền tảng và ngôn ngữ; ưu tiên phim ngắn Trung Quốc hiện đại, hài, đô thị, gia đình, công sở, tình cảm, trinh thám và hoạt hình. Metadata không xác minh nội dung, quyền tải hoặc quyền tái sử dụng."
 }
