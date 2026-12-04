@@ -43,6 +43,8 @@ def load_ledger(path: str | Path) -> dict[str, Any]:
         seen.add(identity)
         if status == "uploaded" and not str(entry.get("video_id", "")).strip():
             raise ValueError("Entry uploaded phải có YouTube video_id.")
+        if "source_url" in entry and not isinstance(entry.get("source_url"), str):
+            raise ValueError("Entry source_url phải là chuỗi nếu được cung cấp.")
     return value
 
 
@@ -52,7 +54,8 @@ def find_entry(ledger: dict[str, Any], key: str, video_format: str) -> dict[str,
 
 
 def record_entry(ledger: dict[str, Any], key: str, video_format: str, status: str,
-                 video_id: str | None = None, url: str | None = None) -> None:
+                 video_id: str | None = None, url: str | None = None,
+                 source_url: str | None = None) -> None:
     if not str(key).strip() or video_format not in VALID_FORMATS or status not in VALID_STATUSES:
         raise ValueError("Không thể ghi upload ledger với source key, format hoặc status không hợp lệ.")
     entry = find_entry(ledger, key, video_format)
@@ -64,6 +67,8 @@ def record_entry(ledger: dict[str, Any], key: str, video_format: str, status: st
         entry["video_id"] = video_id
     if url:
         entry["url"] = url
+    if source_url:
+        entry["source_url"] = source_url
     if status == "uploaded" and not str(entry.get("video_id", "")).strip():
         raise ValueError("Không thể đánh dấu uploaded khi thiếu YouTube video_id.")
 
