@@ -11,30 +11,28 @@ SUPPORTED_SOURCE_HOSTS = {"douyin.com", "www.douyin.com", "v.douyin.com"}
 
 
 def validate_source_evidence(value: Any) -> list[str]:
-    """Validate one evidence object or a non-empty collection of independent packages."""
-    if isinstance(value, list):
-        if not value:
-            return ["Danh sách source evidence không được rỗng."]
-        errors: list[str] = []
-        seen_titles: set[str] = set()
-        seen_urls: set[str] = set()
-        for index, package in enumerate(value, start=1):
-            package_errors = _validate_source_evidence_object(package)
-            errors.extend(f"Gói nguồn {index}: {error}" for error in package_errors)
-            if isinstance(package, dict):
-                title = str(package.get("matched_trend_title", "")).strip().casefold()
-                trend_url = str(package.get("matched_trend_url", "")).strip()
-                if title and title in seen_titles:
-                    errors.append(f"Gói nguồn {index}: matched_trend_title bị trùng với gói khác.")
-                if trend_url and trend_url in seen_urls:
-                    errors.append(f"Gói nguồn {index}: matched_trend_url bị trùng với gói khác.")
-                if title:
-                    seen_titles.add(title)
-                if trend_url:
-                    seen_urls.add(trend_url)
-        return errors
-    return _validate_source_evidence_object(value)
-
+    """Require two independent, fully verified Douyin assets for long and short."""
+    if not isinstance(value, dict):
+        return ["Source evidence phải là JSON object chứa long_video_source và short_video_source."]
+    title = str(value.get("matched_trend_title", "")).strip()
+    trend_url = str(value.get("matched_trend_url", "")).strip()
+    if not title and not trend_url:
+        return ["Cần matched_trend_title hoặc matched_trend_url để ghép đúng trend."]
+    long_source = value.get("long_video_source")
+    short_source = value.get("short_video_source")
+    if not isinstance(long_source, dict) or not isinstance(short_source, dict):
+        return ["Cần hai object long_video_source và short_video_source độc lập."]
+    errors = []
+    for label, source in (("Video dài", long_source), ("Short", short_source)):
+        package = dict(source)
+        package.setdefault("matched_trend_title", title)
+        package.setdefault("matched_trend_url", trend_url)
+        errors.extend(f"{label}: {error}" for error in _validate_source_evidence_object(package))
+    long_url = str(long_source.get("source_url", "")).strip().rstrip("/")
+    short_url = str(short_source.get("source_url", "")).strip().rstrip("/")
+    if not long_url or not short_url or long_url.casefold() == short_url.casefold():
+        errors.append("Video dài và Short phải có hai source_url Douyin khác nhau.")
+    return errors
 
 def _validate_source_evidence_object(value: Any) -> list[str]:
     errors: list[str] = []
