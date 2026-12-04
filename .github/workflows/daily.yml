@@ -207,7 +207,7 @@ jobs:
           if [ "${BQI_SOURCE_EVIDENCE_VALID:-false}" != "true" ]; then
             echo "No valid source evidence. Run daily research only and export unverified source-review drafts."
             python -m bqi_agent.cli run --dry-run
-            python scripts/create_original_visual_draft.py
+            echo "No verified real-footage source is configured. Synthetic visual fallback is disabled; do not render AI-generated scenes."
             exit 0
           fi
           echo "Source evidence valid. Download only authorized public source URLs; do not substitute stock footage or synthetic cards."
@@ -229,10 +229,10 @@ jobs:
           {
             echo "## BQI daily workflow: RESEARCH ONLY"
             echo ""
-            echo "Daily trend research ran. An original illustrated long + Short visual draft was generated because source evidence or character voice mappings were missing."
-            echo "Drafts have no voice audio; use the included narration scripts to record voice before review. No public upload will occur."
+            echo "Daily trend research ran. No MP4 was generated because no verified real-footage source was configured. Synthetic visual fallback is disabled."
+            echo "No synthetic scenes or placeholder videos were generated. Add two distinct real-footage sources with documented reuse rights before rendering. No public upload will occur."
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "DAILY STATUS: ORIGINAL_DRAFTS_READY — original illustrated MP4s with neural Vietnamese narration when the free TTS service is reachable; public upload remains blocked."
+          echo "DAILY STATUS: SOURCE_REQUIRED — synthetic visual fallback disabled; no MP4 is produced until distinct reusable real-footage sources are configured. Public upload remains blocked."
 
       - name: Audit release readiness
         id: release_audit
