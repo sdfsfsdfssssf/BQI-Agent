@@ -84,6 +84,37 @@ class SourceDownloaderTests(unittest.TestCase):
                     download_source_video(self.evidence(), tmp)
             self.assertFalse(stale.exists())
 
+    def test_uses_owner_supplied_media_before_extractor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path.cwd()
+            supplied_dir = workspace / "input" / "source_media"
+            supplied_dir.mkdir(parents=True, exist_ok=True)
+            supplied = supplied_dir / "123456789.mp4"
+            supplied.write_bytes(b"owner-supplied-video")
+            try:
+                evidence = self.evidence(provided_media_path="input/source_media/123456789.mp4")
+                with patch.dict(sys.modules, {"yt_dlp": None}):
+                    result = download_source_video(evidence, Path(tmp) / "out")
+                self.assertEqual(result["download_method"], "owner_supplied_media_file")
+                self.assertEqual(result["video_id"], "123456789")
+                self.assertEqual(Path(result["local_path"]).read_bytes(), b"owner-supplied-video")
+                self.assertEqual(len(result["sha256"]), 64)
+            finally:
+                supplied.unlink(missing_ok=True)
+                try:
+                    supplied_dir.rmdir()
+                    supplied_dir.parent.rmdir()
+                except OSError:
+                    pass
+
+    def test_rejects_owner_supplied_path_outside_workspace(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "đường dẫn tương đối"):
+                download_source_video(
+                    self.evidence(provided_media_path=tmp + "/outside.mp4"),
+                    Path(tmp) / "out",
+                )
+
     def test_downloads_and_writes_metadata_using_extractor(self):
         with tempfile.TemporaryDirectory() as tmp:
             class FakeYDL:
