@@ -55,7 +55,10 @@ class DailyWorkflowConfigurationTests(unittest.TestCase):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("steps.deliverables.outputs.ready == 'true'", workflow)
         self.assertIn("steps.release_audit.outputs.public_ready == 'true'", workflow)
-        self.assertIn("github.event_name == 'schedule'", workflow)
+        self.assertIn("github.event_name == 'workflow_dispatch'", workflow)
+        self.assertIn("inputs.publish == true", workflow)
+        self.assertIn("default: false", workflow)
+        self.assertNotIn("github.event_name == 'schedule' && inputs.publish == true", workflow)
 
 
 if __name__ == "__main__":
