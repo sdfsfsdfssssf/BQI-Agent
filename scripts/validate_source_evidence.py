@@ -14,14 +14,14 @@ def validate_source_evidence(value: Any) -> list[str]:
     """Require two independent, fully verified Douyin assets for long and short."""
     if not isinstance(value, dict):
         return ["Source evidence phải là JSON object chứa long_video_source và short_video_source."]
-    title = str(value.get("matched_trend_title", "")).strip()
-    trend_url = str(value.get("matched_trend_url", "")).strip()
-    if not title and not trend_url:
-        return ["Cần matched_trend_title hoặc matched_trend_url để ghép đúng trend."]
     long_source = value.get("long_video_source")
     short_source = value.get("short_video_source")
     if not isinstance(long_source, dict) or not isinstance(short_source, dict):
         return ["Cần hai object long_video_source và short_video_source độc lập."]
+    title = str(value.get("matched_trend_title", "")).strip()
+    trend_url = str(value.get("matched_trend_url", "")).strip()
+    if not title and not trend_url:
+        return ["Cần matched_trend_title hoặc matched_trend_url để ghép đúng trend."]
     errors = []
     for label, source in (("Video dài", long_source), ("Short", short_source)):
         package = dict(source)
