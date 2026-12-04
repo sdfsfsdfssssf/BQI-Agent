@@ -67,6 +67,13 @@ jobs:
             requirements-production.txt
             requirements-translation.txt
 
+      - name: Refresh daily authorized source evidence feed
+        continue-on-error: true
+        env:
+          BQI_SOURCE_EVIDENCE_FEED_URL: ${{ secrets.BQI_SOURCE_EVIDENCE_FEED_URL }}
+          BQI_SOURCE_EVIDENCE_PATH: input/source_evidence.json
+        run: python scripts/fetch_source_evidence_feed.py
+
       - name: Check source evidence (invalid input blocks production)
         id: source_evidence
         env:
@@ -79,10 +86,12 @@ jobs:
           sys.path.insert(0, ".")
           from scripts.validate_source_evidence import validate_source_evidence
           raw = os.environ.get("BQI_SOURCE_EVIDENCE_JSON", "").strip()
-          candidates = [raw] if raw else []
+          candidates = []
           fallback = Path(os.environ.get("BQI_SOURCE_EVIDENCE_PATH", "input/source_evidence.json"))
           if fallback.is_file():
               candidates.append(fallback.read_text(encoding="utf-8").strip())
+          if raw:
+              candidates.append(raw)
           value = None
           errors = ["Source evidence is missing."]
           valid = False
