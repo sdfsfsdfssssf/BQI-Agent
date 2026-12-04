@@ -64,7 +64,7 @@ def _copy_owner_supplied_media(evidence: dict[str, Any], folder: Path, max_files
     shutil.copy2(source, target)
     digest = hashlib.sha256(target.read_bytes()).hexdigest()
     parsed = urlsplit(str(evidence["source_url"]))
-    match = re.search(r"/video/(\\d+)", parsed.path)
+    match = re.search(r"/video/(\d+)", parsed.path)
     video_id = str(evidence.get("source_video_id") or (match.group(1) if match else "")).strip()
     metadata = {
         "status": "downloaded",
