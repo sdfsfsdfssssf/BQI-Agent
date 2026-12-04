@@ -10,7 +10,8 @@ Mở repository `BQI-Agent` → Settings → Secrets and variables → Actions �
 
 | Secret | Dùng để |
 |---|---|
-| `BQI_SOURCE_EVIDENCE_JSON` | Một JSON object hoặc mảng JSON gồm nhiều gói nguồn độc lập; mỗi gói có transcript, bản dịch tiếng Việt do người cung cấp, mô tả cảnh, URL và phương pháp xác minh |
+| `BQI_SOURCE_EVIDENCE_FEED_URL` (khuyến nghị) | URL HTTPS tới JSON feed được cập nhật hằng ngày trên raw.githubusercontent.com, gist.githubusercontent.com hoặc gitlab.com; feed được kiểm tra schema trước khi dùng. Không chấp nhận redirect hoặc host khác. |
+| `BQI_SOURCE_EVIDENCE_JSON` (fallback) | Một JSON object hoặc mảng JSON gồm nhiều gói nguồn độc lập; mỗi gói có transcript, bản dịch tiếng Việt do người cung cấp, mô tả cảnh, URL và phương pháp xác minh. Dùng khi feed không cấu hình hoặc không khả dụng. |
 | `BQI_TTS_SPEAKER_MAP_JSON` | Ánh xạ mỗi nhãn nhân vật sang preset VieNeu riêng |
 | `YOUTUBE_CLIENT_ID` | OAuth YouTube |
 | `YOUTUBE_CLIENT_SECRET` | OAuth YouTube |
@@ -19,6 +20,8 @@ Mở repository `BQI-Agent` → Settings → Secrets and variables → Actions �
 **Cổng duyệt tự động cho lịch hằng ngày:** không cần secret `BQI_EDITORIAL_APPROVAL_JSON`. Khi bỏ trống input `editorial_approval_json`, pipeline tự chạy `automated_quality_gate`: chỉ đạt nếu nguồn đã xác minh, có căn cứ quyền tải/sử dụng, đủ phân đoạn, bản dịch do người cung cấp/đã rà soát, kịch bản long + short đầy đủ và tiêu đề hợp lệ. Đây là kiểm tra tự động, không phải xác nhận của con người hoặc bảo đảm tuyệt đối về ngữ nghĩa. Nếu chủ kênh muốn duyệt thủ công, có thể nhập JSON hash-bound trong lần chạy thủ công; JSON sai vẫn bị chặn. Bản dịch máy chưa được rà soát sẽ không qua cổng.
 
 ## 2. Source evidence
+
+**Cách khuyến nghị để không phải thay secret mỗi ngày:** tạo một file JSON feed trên GitHub/GitLab do bạn kiểm soát, cập nhật gói nguồn đã được xác minh và cấp quyền mỗi ngày, rồi thêm URL raw của file đó thành secret `BQI_SOURCE_EVIDENCE_FEED_URL`. Workflow tải feed trước mỗi lần chạy, kiểm tra JSON và schema, sau đó mới đưa vào pipeline. Feed chỉ chấp nhận HTTPS từ `raw.githubusercontent.com`, `gist.githubusercontent.com` hoặc `gitlab.com`; redirect, host khác, cổng tùy chỉnh và file lớn hơn 2 MB bị từ chối. Nếu feed lỗi, workflow dùng `BQI_SOURCE_EVIDENCE_JSON` làm nguồn dự phòng. Feed tự cập nhật chỉ giúp tự động làm mới đầu vào; nó không tự xác minh quyền sử dụng, nội dung, bản dịch hoặc người nói. Mỗi gói vẫn phải có căn cứ thật.
 
 Sao chép `input/source_evidence.example.json` thành `input/source_evidence.json` và điền gói nội dung cho trend tương ứng. Nếu có nhiều nguồn, tạo một JSON array gồm các object theo cùng schema; mỗi object là một nguồn độc lập. Chạy validator trên cả file array để kiểm tra từng gói. Trước khi lưu vào GitHub Secrets, chạy `python scripts/validate_source_evidence.py input/source_evidence.json`; chỉ đưa lên khi hiện `VALID SOURCE EVIDENCE`. Khi tạo secret, dán nguyên JSON: một gói là object `{...}`; nhiều gói là array `[{...}, {...}]`. Mỗi gói phải có `matched_trend_title` hoặc `matched_trend_url` trùng với một trend được khám phá. Không thêm dấu nháy bao ngoài, không dán dấu ``` và không dán đường dẫn file. Pipeline chỉ gắn gói khớp tiêu đề/URL; không trộn các phân đoạn của các nguồn khác nhau. Bắt buộc:
 - `matched_trend_title` hoặc `matched_trend_url` khớp chính xác mục trend được thu thập.
