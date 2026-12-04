@@ -60,6 +60,8 @@ Mục tiêu của BQI là tải video nguồn thực tế từ nền tảng/nhà
 - Nếu thiếu video nguồn đã tải hợp lệ, source evidence khớp video, bản dịch do người cung cấp/đã rà soát, footage, speaker map, MP4/QC hoặc OAuth, hệ thống sẽ báo BLOCKED và không đăng.
 - Xem MP4 và báo cáo tại Actions → run mới nhất → Artifacts.
 - Upload dùng artifact `bqi-upload-ledger` để khôi phục sổ trạng thái từ workflow run trước và lưu lại sau mỗi lần chạy (retention 90 ngày). Khóa theo video nguồn + định dạng; ghi trạng thái `uploading` trước API call và cập nhật `uploaded` khi có video ID xác nhận. Nếu runner dừng hoặc API trả kết quả không rõ, ledger giữ `reconciliation_required` và chặn tự thử lại. Workflow cần quyền Actions read để tải artifact; đã khai báo trong `permissions`. Nếu artifact của lần chạy trước bị thiếu/hỏng, bước khôi phục thất bại và job dừng, không tự tạo ledger rỗng để đăng tiếp.
+- Sổ upload chỉ được khôi phục từ lần chạy workflow cùng nhánh Git hiện tại; nhánh thử nghiệm không dùng chung trạng thái upload với `main`. Bước kiểm tra source evidence ghi output theo đúng định dạng GitHub Actions `GITHUB_OUTPUT`.
+
 
 Không có cách hợp lệ để tự tạo thay chủ sở hữu OAuth token, API key hoặc bằng chứng nội dung nguồn.
 
