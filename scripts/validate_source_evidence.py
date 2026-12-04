@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -32,6 +33,16 @@ def validate_source_evidence(value: Any) -> list[str]:
     short_url = str(short_source.get("source_url", "")).strip().rstrip("/")
     if not long_url or not short_url or long_url.casefold() == short_url.casefold():
         errors.append("Video dài và Short phải có hai source_url Douyin khác nhau.")
+    long_asset = long_source.get("github_release_asset")
+    short_asset = short_source.get("github_release_asset")
+    if long_asset is not None and short_asset is not None:
+        if (
+            isinstance(long_asset, dict)
+            and isinstance(short_asset, dict)
+            and str(long_asset.get("tag_name", "")).strip() == str(short_asset.get("tag_name", "")).strip()
+            and str(long_asset.get("asset_name", "")).strip() == str(short_asset.get("asset_name", "")).strip()
+        ):
+            errors.append("Video dài và Short không được trỏ tới cùng một GitHub Release asset.")
     return errors
 
 def _validate_source_evidence_object(value: Any) -> list[str]:
@@ -84,6 +95,24 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
         for field in ("source_text", "vietnamese_translation", "visual_description", "speaker"):
             if not str(segment.get(field, "")).strip():
                 errors.append(f"Segment {index} thiếu {field}.")
+    release_asset = value.get("github_release_asset")
+    if release_asset is not None:
+        if not isinstance(release_asset, dict):
+            errors.append("github_release_asset phải là JSON object.")
+        else:
+            tag = str(release_asset.get("tag_name") or "").strip()
+            asset_name = str(release_asset.get("asset_name") or "").strip()
+            checksum = str(release_asset.get("sha256") or "").strip().lower()
+            if not re.fullmatch(r"[A-Za-z0-9._-]{1,100}", tag):
+                errors.append("github_release_asset.tag_name không hợp lệ.")
+            if (
+                not asset_name
+                or asset_name != Path(asset_name).name
+                or Path(asset_name).suffix.lower() not in {".mp4", ".mov", ".mkv", ".webm"}
+            ):
+                errors.append("github_release_asset.asset_name phải là tên tệp video đơn, không chứa đường dẫn.")
+            if not re.fullmatch(r"[a-f0-9]{64}", checksum):
+                errors.append("github_release_asset.sha256 phải là SHA-256 gồm 64 ký tự hex.")
     metadata = value.get("translation_metadata") or {}
     if not isinstance(metadata, dict) or metadata.get("status") not in {"human_supplied", "human_reviewed"}:
         errors.append("Bản dịch phải được cung cấp hoặc rà soát bởi người; bản dịch máy chưa duyệt không đủ điều kiện đăng.")
