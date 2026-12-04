@@ -164,6 +164,16 @@ jobs:
             if [ "$attempt" = "3" ]; then exit 1; fi
           done
 
+      - name: Install free Vietnamese neural TTS fallback
+        if: steps.production_inputs.outputs.ready != 'true'
+        run: |
+          for attempt in 1 2 3; do
+            python -m pip install "edge-tts>=7,<8" && break
+            echo "Edge TTS install attempt $attempt failed."
+            sleep $((attempt * 10))
+            if [ "$attempt" = "3" ]; then echo "TTS unavailable; visual fallback may be silent."; fi
+          done
+
       - name: Cache local translation model
         if: steps.production_inputs.outputs.ready == 'true'
         uses: actions/cache@v4
@@ -222,7 +232,7 @@ jobs:
             echo "Daily trend research ran. An original illustrated long + Short visual draft was generated because source evidence or character voice mappings were missing."
             echo "Drafts have no voice audio; use the included narration scripts to record voice before review. No public upload will occur."
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "DAILY STATUS: VISUAL_DRAFTS_READY — original illustrated MP4s only; voice recording and release gates remain required."
+          echo "DAILY STATUS: ORIGINAL_DRAFTS_READY — original illustrated MP4s with neural Vietnamese narration when the free TTS service is reachable; public upload remains blocked."
 
       - name: Audit release readiness
         id: release_audit
