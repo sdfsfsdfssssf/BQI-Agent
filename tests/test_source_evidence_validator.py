@@ -42,6 +42,12 @@ class SourceEvidenceValidatorTests(unittest.TestCase):
         pair["short_video_source"]["source_url"] = pair["long_video_source"]["source_url"]
         self.assertTrue(any("hai source_url" in error for error in validate_source_evidence(pair)))
 
+    def test_rejects_malformed_source_url_without_crashing(self):
+        pair = self.valid_pair()
+        pair["long_video_source"]["source_url"] = "https://[invalid"
+        errors = validate_source_evidence(pair)
+        self.assertTrue(any("source_url phải là HTTPS từ Douyin" in error for error in errors))
+
     def test_rejects_non_douyin_host(self):
         pair = self.valid_pair()
         pair["long_video_source"]["source_url"] = "https://example.com/video/1"
