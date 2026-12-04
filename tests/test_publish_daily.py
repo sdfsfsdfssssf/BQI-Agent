@@ -130,6 +130,10 @@ class PublishDailyTests(unittest.TestCase):
                              ["already_uploaded", "already_uploaded"])
             ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
             self.assertEqual(len(ledger["entries"]), 2)
+            self.assertTrue(all(
+                entry.get("source_url") == "https://www.douyin.com/video/source-123"
+                for entry in ledger["entries"]
+            ))
 
     def test_uncertain_upload_is_persisted_and_blocks_retry(self):
         with tempfile.TemporaryDirectory() as tmp:
