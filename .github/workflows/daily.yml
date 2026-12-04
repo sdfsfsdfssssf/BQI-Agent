@@ -167,6 +167,7 @@ jobs:
           BQI_SOURCE_EVIDENCE_PATH: input/source_evidence.json
           BQI_EDITORIAL_APPROVAL_PATH: input/editorial_approval.json
           BQI_TTS_SPEAKER_MAP_PATH: input/speaker_voice_map.json
+          BQI_UPLOAD_LEDGER_PATH: input/upload-ledger.json
           BQI_TTS_PROVIDER: vieneu
           BQI_TTS_VOICE: Thái Sơn
           BQI_TTS_SPEAKER_MAP_JSON: ${{ secrets.BQI_TTS_SPEAKER_MAP_JSON }}
