@@ -46,9 +46,22 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
     if not (str(value.get("matched_trend_title", "")).strip() or str(value.get("matched_trend_url", "")).strip()):
         errors.append("Cần matched_trend_title hoặc matched_trend_url để ghép đúng trend.")
     source_url = str(value.get("source_url", "")).strip()
-    parsed_source_url = urlsplit(source_url)
-    if parsed_source_url.scheme != "https" or (parsed_source_url.hostname or "").lower() not in SUPPORTED_SOURCE_HOSTS:
-        errors.append("source_url phải là HTTPS từ Bilibili, YouTube hoặc Douyin (đúng host được downloader hỗ trợ).")
+    try:
+        parsed_source_url = urlsplit(source_url)
+        source_host = (parsed_source_url.hostname or "").lower()
+        source_port = parsed_source_url.port
+        invalid_source_url = (
+            parsed_source_url.scheme.lower() != "https"
+            or source_host not in SUPPORTED_SOURCE_HOSTS
+            or parsed_source_url.username is not None
+            or parsed_source_url.password is not None
+            or source_port is not None
+            or bool(parsed_source_url.fragment)
+        )
+    except ValueError:
+        invalid_source_url = True
+    if invalid_source_url:
+        errors.append("source_url phải là HTTPS từ host hỗ trợ, không có thông tin đăng nhập, cổng tùy chỉnh hoặc fragment.")
     if not str(value.get("platform", "")).strip():
         errors.append("Thiếu platform.")
     title = str(value.get("working_title_vi", "")).strip()
