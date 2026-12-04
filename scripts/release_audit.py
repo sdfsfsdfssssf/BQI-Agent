@@ -64,12 +64,14 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         source_url = str(source_media.get("source_url", "")).strip()
         source_host = (urlsplit(source_url).hostname or "").lower()
         source_path = Path(str(source_media.get("local_path", "")))
+        source_video_id = str(source_media.get("video_id", "")).strip()
         expected_source_url = expected_source_urls[fmt]
         original_source_present = (
             source_media.get("status") == "downloaded"
             and urlsplit(source_url).scheme == "https"
             and source_host in {"douyin.com", "www.douyin.com", "v.douyin.com"}
             and source_url.rstrip("/").casefold() == expected_source_url.casefold()
+            and bool(source_video_id)
             and len(str(source_media.get("authorization_basis", "")).strip()) >= 8
             and source_path.is_file()
             and source_path.stat().st_size > 0
@@ -104,6 +106,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
             "script_approved": script_approved,
             "copyright_confirmation_required": False,
             "real_footage_present": real_footage_present,
+            "source_video_id": source_video_id,
             "natural_voice_passed": natural_voice_passed,
             "speaker_mapping_passed": speaker_mapping_passed,
             "technical_qc_passed": technical_qc_passed,
@@ -126,6 +129,10 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
 
     if not expected_source_urls["long"] or not expected_source_urls["short"] or expected_source_urls["long"].casefold() == expected_source_urls["short"].casefold():
         reasons.append("Hai định dạng chưa được gắn với hai URL Douyin khác nhau.")
+    long_video_id = formats.get("long", {}).get("source_video_id", "")
+    short_video_id = formats.get("short", {}).get("source_video_id", "")
+    if not long_video_id or not short_video_id or long_video_id == short_video_id:
+        reasons.append("Hai định dạng phải tải được hai video_id Douyin khác nhau; link rút gọn trỏ cùng video cũng bị chặn.")
     oauth_configured = all(bool(env.get(name)) for name in SECRET_NAMES)
     publishing_enabled = bool(config.get("publishing", {}).get("enabled", False))
     public_upload_allowed = env.get("BQI_ALLOW_PUBLIC_UPLOAD") == "YES"
