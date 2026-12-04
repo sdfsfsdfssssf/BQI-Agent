@@ -28,30 +28,27 @@ from .source_dedupe import filter_reusable_source_ideas
 
 
 def _source_evidence_ready(item: dict[str, Any]) -> bool:
-    """Require source-content verification, but not a separate copyright confirmation step."""
+    """Accept only verified, authorized public Douyin evidence."""
     evidence = item.get("source_evidence")
     if not isinstance(evidence, dict):
         return False
+    try:
+        parsed = urllib.parse.urlsplit(str(evidence.get("source_url", "")).strip())
+        host = (parsed.hostname or "").lower()
+        safe_url = (parsed.scheme.lower() == "https" and host in {"douyin.com", "www.douyin.com", "v.douyin.com"}
+                    and parsed.username is None and parsed.password is None and parsed.port is None and not parsed.fragment)
+    except ValueError:
+        safe_url = False
     segments = evidence.get("segments")
-    if not (
-        str(evidence.get("source_url", "")).strip().startswith("https://")
-        and bool(str(evidence.get("platform", "")).strip())
-        and evidence.get("content_verified") is True
-        and bool(str(evidence.get("verification_method", "")).strip())
-        and evidence.get("download_authorized") is True
-        and len(str(evidence.get("download_authorization_basis", "")).strip()) >= 8
+    return bool(safe_url and str(evidence.get("platform", "")).strip().casefold() == "douyin"
+        and evidence.get("content_verified") is True and bool(str(evidence.get("verification_method", "")).strip())
+        and evidence.get("download_authorized") is True and len(str(evidence.get("download_authorization_basis", "")).strip()) >= 8
         and 10 <= len(str(evidence.get("working_title_vi", "")).strip()) <= 90
-        and isinstance(segments, list)
-        and len(segments) >= 6
-    ):
-        return False
-    return all(
-        isinstance(segment, dict)
-        and bool(str(segment.get("source_text", "")).strip())
-        and bool(str(segment.get("visual_description", "")).strip())
-        for segment in segments
-    )
-
+        and isinstance(segments, list) and len(segments) >= 6
+        and all(isinstance(segment, dict) and all(bool(str(segment.get(field, "")).strip())
+            for field in ("source_text", "vietnamese_translation", "visual_description", "speaker")) for segment in segments)
+        and isinstance(evidence.get("translation_metadata"), dict)
+        and evidence["translation_metadata"].get("status") in {"human_supplied", "human_reviewed"})
 
 
 def _load_external_source_evidence() -> list[dict[str, Any]] | None:
@@ -115,48 +112,12 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     ranked = rank_items(raw, config)
     accepted = [item for item in ranked if item["accepted"]]
     top = accepted[:8]
-    # Never invent a topic when discovery is empty. An empty research result stays empty.
-    subtitle_checks = 0
-    subtitle_provider_blocked = False
-    blocked_statuses = {"endpoint_blocked_http_412", "rate_limited", "access_denied"}
+    # Production discovery is restricted to Douyin URLs only. Other discovery providers may return metadata, but those records are excluded.
+    top = [item for item in top if str(item.get("platform", "")).strip().casefold() == "douyin"
+           and (urllib.parse.urlsplit(str(item.get("url", ""))).hostname or "").lower() in {"douyin.com", "www.douyin.com", "v.douyin.com"}]
     for candidate in top:
-        source_host = (urllib.parse.urlsplit(str(candidate.get("url", ""))).hostname or "").lower()
-        is_bilibili = candidate.get("platform") == "Bilibili" or source_host.endswith("bilibili.com")
-        supported_video_hosts = {
-            "bilibili.com", "www.bilibili.com", "m.bilibili.com",
-            "youtube.com", "www.youtube.com", "youtu.be",
-            "douyin.com", "www.douyin.com", "v.douyin.com",
-        }
-        if source_host not in supported_video_hosts:
-            continue
-        if subtitle_provider_blocked:
-            candidate["public_subtitle_check"] = {
-                "status": "skipped_after_provider_block",
-                "content_verified": False,
-                "notice": "Đã dừng kiểm tra tiếp sau khi API từ chối hoặc giới hạn truy cập.",
-            }
-            continue
-        if subtitle_checks >= 3:
-            candidate["public_subtitle_check"] = {"status": "not_checked_limit_reached", "content_verified": False}
-            continue
-        result = fetch_bilibili_public_subtitles(str(candidate.get("url", "")))
-        if result.get("status") != "public_subtitles_retrieved":
-            # One independent public-caption fallback. It skips video download,
-            # sends no cookies and does not retry or bypass a platform refusal.
-            fallback = fetch_public_subtitles(str(candidate.get("url", "")))
-            if fallback.get("status") == "public_subtitles_retrieved":
-                fallback["fallback_provider"] = "yt-dlp public subtitles"
-                fallback["primary_provider_status"] = result.get("status")
-                result = fallback
-            else:
-                result["fallback_attempt"] = {
-                    "status": fallback.get("status"),
-                    "error": fallback.get("error", ""),
-                }
-        candidate["public_subtitle_check"] = result
-        subtitle_checks += 1
-        if result.get("status") in blocked_statuses:
-            subtitle_provider_blocked = True
+        candidate["public_subtitle_check"] = {"status": "not_used_douyin_only", "content_verified": False,
+            "notice": "Không gọi bộ lấy phụ đề Bilibili/YouTube; xác minh nội dung phải dựa trên gói Douyin độc lập."}
     ideas = []
     evidence_packages = [external_evidence] if isinstance(external_evidence, dict) else (external_evidence or [])
     for index, original_item in enumerate(top, start=1):
@@ -384,6 +345,16 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
         top_idea = production_plan["ideas"][0]
         evidence = top_idea.get("scripts", {}).get("source_evidence") or {}
         try:
+            # Fail closed until the renderer supports separately bound long/short source assets.
+            long_evidence = evidence.get("long_video_source") if isinstance(evidence, dict) else None
+            short_evidence = evidence.get("short_video_source") if isinstance(evidence, dict) else None
+            if not isinstance(long_evidence, dict) or not isinstance(short_evidence, dict):
+                raise RuntimeError("Cần hai gói source evidence Douyin độc lập: long_video_source và short_video_source.")
+            long_url = str(long_evidence.get("source_url", "")).strip()
+            short_url = str(short_evidence.get("source_url", "")).strip()
+            if not long_url or not short_url or long_url == short_url:
+                raise RuntimeError("Video dài và Short phải dùng hai URL Douyin khác nhau.")
+            raise RuntimeError("Bộ dựng chưa hỗ trợ ánh xạ hai gói evidence độc lập; đã chặn để không tái sử dụng footage.")
             source_meta = download_source_video(
                 evidence, output_dir / "production" / f"idea-{int(top_idea['rank']):02d}" / "source"
             )
