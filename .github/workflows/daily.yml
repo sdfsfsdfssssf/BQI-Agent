@@ -147,7 +147,7 @@ jobs:
         run: python scripts/validate_production_inputs.py
 
       - name: Install FFmpeg
-        if: steps.production_inputs.outputs.ready == 'true'
+        if: steps.production_inputs.outcome == 'success'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
@@ -197,6 +197,7 @@ jobs:
           if [ "${BQI_SOURCE_EVIDENCE_VALID:-false}" != "true" ]; then
             echo "No valid source evidence. Run daily research only and export unverified source-review drafts."
             python -m bqi_agent.cli run --dry-run
+            python scripts/create_original_visual_draft.py
             exit 0
           fi
           echo "Source evidence valid. Download only authorized public source URLs; do not substitute stock footage or synthetic cards."
@@ -218,10 +219,10 @@ jobs:
           {
             echo "## BQI daily workflow: RESEARCH ONLY"
             echo ""
-            echo "Daily trend research ran, but production was skipped because source evidence or character voice mappings are missing or invalid."
-            echo "No MP4 deliverables are claimed and no upload will occur."
+            echo "Daily trend research ran. An original illustrated long + Short visual draft was generated because source evidence or character voice mappings were missing."
+            echo "Drafts have no voice audio; use the included narration scripts to record voice before review. No public upload will occur."
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "DAILY STATUS: RESEARCH_ONLY — production gates not satisfied."
+          echo "DAILY STATUS: VISUAL_DRAFTS_READY — original illustrated MP4s only; voice recording and release gates remain required."
 
       - name: Audit release readiness
         id: release_audit
