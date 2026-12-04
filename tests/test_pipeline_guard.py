@@ -134,10 +134,9 @@ class PipelineSourceGuardTests(unittest.TestCase):
         self.assertFalse(plan["ideas"][0]["source_evidence_supplied"])
         self.assertEqual(plan["ideas"][0]["scripts"], {})
 
-    @patch("bqi_agent.pipeline.fetch_bilibili_public_subtitles")
     @patch("bqi_agent.pipeline.collect")
     @patch("bqi_agent.pipeline.rank_items")
-    def test_bilibili_subtitle_provider_is_never_called(self, rank_items, collect, fetch_subtitles):
+    def test_bilibili_candidate_is_excluded_without_other_platform_provider(self, rank_items, collect):
         candidate = {"title": "Bilibili candidate", "url": "https://www.bilibili.com/video/BV123",
                      "platform": "Bilibili", "source": "Bilibili"}
         collect.return_value = [candidate]
@@ -146,8 +145,9 @@ class PipelineSourceGuardTests(unittest.TestCase):
             "channel_name": "BQI", "channel_handle": "@bqi",
             "daily_targets": {"long_video": 1, "short_video": 1},
         })
-        fetch_subtitles.assert_not_called()
         self.assertEqual(plan["ideas"], [])
+        self.assertEqual(plan["source_evidence_count"], 0)
+
 
 
 if __name__ == "__main__":
