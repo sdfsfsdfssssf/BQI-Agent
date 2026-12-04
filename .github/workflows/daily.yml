@@ -37,7 +37,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p input
-          PREVIOUS_RUN=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/daily.yml/runs?status=completed&per_page=20" --jq ".workflow_runs[] | select(.id != ${GITHUB_RUN_ID}) | .id" | head -n 1)
+          PREVIOUS_RUN=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/daily.yml/runs?status=completed&per_page=20" --jq ".workflow_runs[] | select(.id != ${GITHUB_RUN_ID} and .head_branch == \"${GITHUB_REF_NAME}\") | .id" | head -n 1)
           if [ -n "$PREVIOUS_RUN" ]; then
             echo "Restoring upload ledger from previous daily workflow run $PREVIOUS_RUN"
             mkdir -p input/ledger-restore
