@@ -21,7 +21,7 @@ class ProductionInputValidationTests(unittest.TestCase):
                 "download_authorization_basis": "Video do BQI sở hữu",
                 "translation_metadata": {"status": "human_supplied"},
                 "segments": [
-                    {"speaker": "Host", "source_text": f"原文 {i}",
+                    {"speaker": "Host" if i % 2 else "Character A", "source_text": f"原文 {i}",
                      "vietnamese_translation": f"Bản dịch {i}",
                      "visual_description": f"Cảnh {i}"}
                     for i in range(6)
@@ -40,7 +40,7 @@ class ProductionInputValidationTests(unittest.TestCase):
             "matched_trend_title": "Verified trend",
             "approved_at": "2026-12-03T10:00:00+07:00",
         }
-        voices = {"Host": "Thái Sơn"}
+        voices = {"Host": "Thái Sơn", "Character A": "Mai Anh"}
         return json.dumps(evidence), json.dumps(approval), json.dumps(voices)
 
     def test_load_input_uses_file_when_secret_is_malformed_json(self):
