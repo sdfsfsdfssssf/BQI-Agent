@@ -2,8 +2,15 @@ from __future__ import annotations
 
 import json
 import shutil
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+# When executed as "python scripts/...", Python places scripts/ rather than
+# the repository root at sys.path[0]. Add the checkout root for package imports.
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 from bqi_agent.production import script_to_srt
 from bqi_agent.render import render_preview
