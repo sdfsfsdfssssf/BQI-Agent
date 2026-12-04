@@ -32,6 +32,12 @@ class DailyWorkflowConfigurationTests(unittest.TestCase):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn(".head_branch == \\\"${GITHUB_REF_NAME}\\\"", workflow)
 
+    def test_production_filters_sources_using_restored_upload_ledger(self):
+        pipeline = (ROOT / "bqi_agent" / "pipeline.py").read_text(encoding="utf-8")
+        self.assertIn("filter_reusable_source_ideas", pipeline)
+        self.assertIn("BQI_UPLOAD_LEDGER_PATH", pipeline)
+        self.assertIn("production_source_dedupe", pipeline)
+
     def test_public_upload_requires_release_gates(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("steps.deliverables.outputs.ready == 'true'", workflow)
