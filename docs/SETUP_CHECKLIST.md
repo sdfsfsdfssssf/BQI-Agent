@@ -1,6 +1,6 @@
 # BQI-Agent – cấu hình để tự động tạo video dài, Short và đăng YouTube
 
-Workflow đã được nối thành một luồng có dự phòng nghiên cứu (Google News → Bing News → GDELT) và nguồn video gốc: nghiên cứu → lấy video nguồn bằng phương thức chính thức/được phép → tải video nguồn → xác minh transcript và từng cảnh → viết/dịch lời thuyết minh → lồng tiếng → dựng từ video nguồn → phụ đề → technical QC → release audit → upload YouTube. Module tải nguồn dùng yt-dlp đã được nối vào pipeline. Chỉ tải URL HTTPS công khai từ Bilibili, YouTube, Douyin, Kuaishou, Vimeo, Dailymotion, Archive.org hoặc Wikimedia Commons và khi gói evidence có `download_authorized: true` cùng `download_authorization_basis`; không dùng cookie/proxy hoặc vượt chặn nền tảng. Sau khi tải, pipeline tạo lời đọc, phụ đề và dựng từ video nguồn.
+Workflow sản xuất footage chỉ nhận Douyin. Khâu media có hai phương thức: (1) tệp do chủ sở hữu cung cấp qua `provided_media_path`; (2) yt-dlp với extractor Douyin công khai. Cả hai đều yêu cầu `download_authorized: true` và `download_authorization_basis`; không dùng cookie/proxy, downloader private API hoặc vượt kiểm soát truy cập. Tệp do chủ sở hữu cung cấp phải nằm trong workspace của runner, có đường dẫn tương đối an toàn và định dạng video hỗ trợ. Khi dùng GitHub Actions, tệp phải được đưa vào workspace của lần chạy đó; chỉ khai báo đường dẫn trong JSON secret không thể tự tải tệp lên runner.
 
 Các thông tin xác thực thuộc chủ tài khoản không thể tự sinh hoặc tự cấp quyền thay chủ sở hữu. Không gửi khóa trong ChatGPT, issue, commit hoặc log.
 
@@ -30,7 +30,7 @@ Sao chép `input/source_evidence.example.json` thành `input/source_evidence.jso
 - `download_authorized: true` và `download_authorization_basis` ghi căn cứ sử dụng: ví dụ video của BQI, giấy phép cho phép chỉnh sửa/tái sử dụng, hoặc chấp thuận của chủ sở hữu.
 - Ít nhất 6 phân đoạn, mỗi đoạn có `source_text`, `vietnamese_translation` do người cung cấp, `visual_description` đúng cảnh và `speaker`.
 - Bản dịch máy được đánh dấu `machine_translated_pending_human_review` và chặn tự đăng cho đến khi được người kiểm tra.
-- Nếu Bilibili cung cấp phụ đề công khai đủ dữ liệu, workflow xuất `output/source-review-draft-YYYY-MM-DD-rank-XX.json` trong artifact. Đây chỉ là phiếu rà soát: các trường bản dịch, mô tả cảnh, người nói và xác minh vẫn để trống; không thể dùng trực tiếp làm source evidence cho sản xuất.
+- Phiếu rà soát nguồn chỉ là bản nháp; các trường bản dịch, mô tả cảnh, người nói và xác minh phải được hoàn thiện trước khi dùng làm source evidence cho sản xuất.
 
 Không dùng RSS headline làm transcript. Không tự lấy hoặc tái sử dụng clip từ Douyin/Bilibili nếu không có quyền truy cập và sử dụng phù hợp.
 
@@ -54,7 +54,7 @@ Workflow hằng ngày chỉ nghiên cứu và chuẩn bị bản nháp; không t
 
 ## 5. Video nguồn gốc
 
-Mục tiêu của BQI là tải video nguồn thực tế từ nền tảng/nhà cung cấp có phương thức truy cập hợp lệ, sau đó cắt dựng chính video đó và lồng tiếng Việt. RSS headline, metadata, Pixabay/Pexels stock clip và thẻ minh họa không được coi là video nguồn. Không vượt DRM, anti-bot, paywall hoặc hạn chế nền tảng. Pipeline dùng yt-dlp để tải URL công khai được hỗ trợ, không dùng cookie/proxy hoặc né cơ chế chặn. Nếu tải không được hoặc thiếu căn cứ quyền sử dụng, pipeline BLOCKED; không thay bằng stock hay hình minh họa.
+Mục tiêu của BQI là tải video nguồn thực tế từ nền tảng/nhà cung cấp có phương thức truy cập hợp lệ, sau đó cắt dựng chính video đó và lồng tiếng Việt. RSS headline, metadata, Pixabay/Pexels stock clip và thẻ minh họa không được coi là video nguồn. Không vượt DRM, anti-bot, paywall hoặc hạn chế nền tảng. Pipeline dùng yt-dlp để tải URL công khai được hỗ trợ, không dùng cookie/proxy hoặc né cơ chế chặn. Nếu yt-dlp không tải được và không có tệp `provided_media_path` hợp lệ, pipeline BLOCKED; không thay bằng stock hay hình minh họa. `provided_media_path` là fallback nhận tệp có sẵn, không phải dịch vụ tải tự động.
 
 ## 6. Lịch và kiểm tra
 
