@@ -23,12 +23,16 @@ class UploadLedgerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "ledger.json"
             ledger = load_ledger(path)
-            record_entry(ledger, "douyin:123", "long", "uploaded", "vid1")
-            record_entry(ledger, "douyin:123", "short", "uploading")
+            record_entry(ledger, "douyin:123", "long", "uploaded", "vid1",
+                         source_url="https://www.douyin.com/video/123")
+            record_entry(ledger, "douyin:123", "short", "uploading",
+                         source_url="https://www.douyin.com/video/123")
             save_ledger(ledger, path)
             restored = load_ledger(path)
             self.assertEqual(find_entry(restored, "douyin:123", "long")["video_id"], "vid1")
             self.assertEqual(find_entry(restored, "douyin:123", "short")["status"], "uploading")
+            self.assertEqual(find_entry(restored, "douyin:123", "long")["source_url"],
+                             "https://www.douyin.com/video/123")
 
     def test_uploaded_entry_requires_video_id(self):
         with tempfile.TemporaryDirectory() as folder:
