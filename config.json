@@ -79,7 +79,9 @@
   ],
   "publishing": {
     "enabled": true,
-    "reason": "Tự động sản xuất và đăng 1 video dài + 1 Short từ video nguồn thực tế được phép sử dụng, có lời thuyết minh tiếng Việt, phụ đề, kiểm tra chất lượng và xác thực YouTube OAuth."
+    "reason": "Chỉ chuẩn bị và kiểm tra video; lịch tự động không đăng công khai. Chỉ upload công khai khi chủ kênh chạy workflow thủ công và bật publish sau khi xem xét.",
+    "requires_explicit_manual_approval": true,
+    "automatic_public_upload": false
   },
   "rss_feeds": [
     {
