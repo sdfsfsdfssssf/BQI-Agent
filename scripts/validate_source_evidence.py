@@ -52,8 +52,10 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
     if not (str(value.get("matched_trend_title", "")).strip() or str(value.get("matched_trend_url", "")).strip()):
         errors.append("Cần matched_trend_title hoặc matched_trend_url để ghép đúng trend.")
     source_url = str(value.get("source_url", "")).strip()
+    source_path = ""
     try:
         parsed_source_url = urlsplit(source_url)
+        source_path = parsed_source_url.path
         source_host = (parsed_source_url.hostname or "").lower()
         source_port = parsed_source_url.port
         invalid_source_url = (
@@ -73,7 +75,7 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
         )
     source_video_id = str(value.get("source_video_id") or "").strip()
     if not source_video_id:
-        match = re.search(r"/video/(\\d+)", urlsplit(source_url).path) if source_url else None
+        match = re.search(r"/video/(\\d+)", source_path) if source_path else None
         source_video_id = match.group(1) if match else ""
     if not re.fullmatch(r"\\d{8,30}", source_video_id):
         errors.append("Cần source_video_id dạng số (8–30 chữ số), nhất là khi source_url là link rút gọn v.douyin.com.")
