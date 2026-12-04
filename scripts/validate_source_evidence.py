@@ -10,6 +10,11 @@ SUPPORTED_SOURCE_HOSTS = {
     "bilibili.com", "www.bilibili.com", "m.bilibili.com",
     "youtube.com", "www.youtube.com", "youtu.be",
     "douyin.com", "www.douyin.com", "v.douyin.com",
+    "kuaishou.com", "www.kuaishou.com", "v.kuaishou.com",
+    "vimeo.com", "www.vimeo.com", "player.vimeo.com",
+    "dailymotion.com", "www.dailymotion.com", "dai.ly",
+    "archive.org", "www.archive.org",
+    "commons.wikimedia.org",
 }
 
 
@@ -62,7 +67,7 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
         invalid_source_url = True
     if invalid_source_url:
         errors.append(
-            "source_url phải dùng HTTPS và host được downloader hỗ trợ; "
+            "source_url phải dùng HTTPS và host công khai được downloader hỗ trợ; "
             "không chấp nhận thông tin đăng nhập, cổng tùy chỉnh hoặc fragment."
         )
     if not str(value.get("platform", "")).strip():
@@ -77,7 +82,7 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
     if value.get("download_authorized") is not True:
         errors.append("download_authorized phải là true cho video nguồn được phép tải và biên tập.")
     if len(str(value.get("download_authorization_basis", "")).strip()) < 8:
-        errors.append("Cần download_authorization_basis (ví dụ: video do BQI sở hữu, giấy phép phù hợp hoặc văn bản cho phép từ chủ sở hữu).")
+        errors.append("Cần download_authorization_basis ghi căn cứ thật cho quyền tải và tái sử dụng.")
     segments = value.get("segments")
     if not isinstance(segments, list) or len(segments) < 6:
         errors.append("Cần tối thiểu 6 segments.")
@@ -113,7 +118,7 @@ def main() -> int:
         return 1
     count = len(value) if isinstance(value, list) else 1
     print(f"VALID SOURCE EVIDENCE: {count} independent package(s) passed.")
-    print("Each package is matched to its own discovered trend; metadata discovery is not source authorization.")
+    print("Discovery metadata is never treated as proof of source content or reuse authorization.")
     return 0
 
 
