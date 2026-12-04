@@ -29,7 +29,7 @@ class SourceEvidenceValidatorTests(unittest.TestCase):
     def test_rejects_host_not_supported_by_downloader(self):
         package = self.valid_package()
         package["source_url"] = "https://example.com/video/1"
-        self.assertTrue(any("host được downloader hỗ trợ" in error
+        self.assertTrue(any("source_url phải là HTTPS từ Douyin" in error
                             for error in validate_source_evidence(package)))
 
     def test_rejects_machine_translation_pending_review(self):
