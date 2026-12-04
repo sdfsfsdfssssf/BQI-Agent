@@ -25,6 +25,8 @@ class DailyWorkflowConfigurationTests(unittest.TestCase):
         self.assertIn("name: bqi-upload-ledger", workflow)
         self.assertIn("BQI_UPLOAD_LEDGER_PATH: input/upload-ledger.json", workflow)
         self.assertIn("retention-days: 90", workflow)
+        production_step = workflow.split("Research daily trends and prepare review drafts or produce authorized videos", 1)[1]
+        self.assertIn("BQI_UPLOAD_LEDGER_PATH: input/upload-ledger.json", production_step)
 
     def test_upload_ledger_restore_is_scoped_to_current_branch(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
