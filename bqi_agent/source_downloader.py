@@ -29,7 +29,7 @@ def _validate_evidence(evidence: dict[str, Any]) -> str:
     ):
         raise ValueError(
             "Nguồn footage sản xuất chỉ chấp nhận link HTTPS Douyin công khai; "
-            "không chấp nhận thông tin đăng nhập, cổng tùy chỉnh hoặc fragment."
+            "không có thông tin đăng nhập; không chấp nhận cổng tùy chỉnh hoặc fragment."
         )
     if evidence.get("download_authorized") is not True:
         raise ValueError("BLOCKED: nguồn chưa có xác nhận quyền tải/sử dụng.")
