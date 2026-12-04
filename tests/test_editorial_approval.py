@@ -9,8 +9,11 @@ from bqi_agent.editorial_approval import (
 class EditorialApprovalTests(unittest.TestCase):
     def scripts(self):
         return {
-            "source_evidence": {"source_url": "https://source.example/video", "transcript": "Nội dung gốc"},
-            "source_metadata": {"platform": "Bilibili", "translation_metadata": {"status": "human_supplied"}},
+            "source_evidence": {
+                "long_video_source": {"source_url": "https://www.douyin.com/video/1111111111"},
+                "short_video_source": {"source_url": "https://www.douyin.com/video/2222222222"},
+            },
+            "source_metadata": {"translation_metadata": {"status": "human_supplied"}},
             "long_video": {"working_title": "Tiêu đề video dài đã kiểm tra", "sections": [{
                 "narration": "Lời thoại đầy đủ", "visual": "Mô tả hình ảnh", "source_text": "原文", "speaker": "Nhân vật A"
             }]},
@@ -65,17 +68,23 @@ class EditorialApprovalTests(unittest.TestCase):
         self.assertFalse(passed)
 
     def test_automated_gate_accepts_complete_human_supplied_bilingual_scripts(self):
+        def source(url):
+            return {
+                "content_verified": True,
+                "verification_method": "Đối chiếu clip gốc và transcript",
+                "source_url": url,
+                "platform": "Douyin",
+                "download_authorized": True,
+                "segments": [{
+                    "source_text": f"原文 {i}",
+                    "vietnamese_translation": f"Bản dịch câu {i}",
+                    "visual_description": f"Mô tả cảnh {i}",
+                    "speaker": "Nhân vật A",
+                } for i in range(1, 7)],
+            }
         evidence = {
-            "content_verified": True,
-            "verification_method": "Đối chiếu clip gốc và transcript",
-            "source_url": "https://source.example/video",
-            "platform": "Douyin",
-            "segments": [{
-                "source_text": f"原文 {i}",
-                "vietnamese_translation": f"Bản dịch câu {i}",
-                "visual_description": f"Mô tả cảnh {i}",
-                "speaker": "Nhân vật A",
-            } for i in range(1, 7)],
+            "long_video_source": source("https://www.douyin.com/video/1111111111"),
+            "short_video_source": source("https://www.douyin.com/video/2222222222"),
         }
         scripts = self.scripts()
         scripts["long_video"]["sections"] = [{
@@ -93,13 +102,18 @@ class EditorialApprovalTests(unittest.TestCase):
         self.assertTrue(result["long_video"]["approval"]["script_sha256"])
 
     def test_automated_gate_blocks_machine_translation_pending_review(self):
+        def source(url):
+            return {
+                "content_verified": True, "verification_method": "Verified",
+                "source_url": url, "platform": "Douyin", "download_authorized": True,
+                "segments": [{
+                    "source_text": f"原文 {i}", "vietnamese_translation": f"Bản dịch {i}",
+                    "visual_description": f"Cảnh {i}", "speaker": "Nhân vật A",
+                } for i in range(1, 7)],
+            }
         evidence = {
-            "content_verified": True, "verification_method": "Verified",
-            "source_url": "https://source.example/video", "platform": "Douyin",
-            "segments": [{
-                "source_text": f"原文 {i}", "vietnamese_translation": f"Bản dịch {i}",
-                "visual_description": f"Cảnh {i}", "speaker": "Nhân vật A",
-            } for i in range(1, 7)],
+            "long_video_source": source("https://www.douyin.com/video/1111111111"),
+            "short_video_source": source("https://www.douyin.com/video/2222222222"),
         }
         scripts = self.scripts()
         scripts["source_metadata"]["translation_metadata"] = {
