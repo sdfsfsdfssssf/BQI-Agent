@@ -1,0 +1,37 @@
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOW = ROOT / ".github" / "workflows" / "daily.yml"
+
+
+class DailyWorkflowConfigurationTests(unittest.TestCase):
+    def test_source_evidence_output_uses_real_newline(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn(
+            'output.write("valid=" + ("true" if valid else "false") + "\\n")',
+            workflow,
+        )
+        self.assertNotIn(
+            'output.write("valid=" + ("true" if valid else "false") + "\\\\n")',
+            workflow,
+        )
+
+    def test_upload_ledger_is_restored_and_persisted(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("Restore persistent cross-run upload ledger", workflow)
+        self.assertIn("gh run download", workflow)
+        self.assertIn("name: bqi-upload-ledger", workflow)
+        self.assertIn("BQI_UPLOAD_LEDGER_PATH: input/upload-ledger.json", workflow)
+        self.assertIn("retention-days: 90", workflow)
+
+    def test_public_upload_requires_release_gates(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("steps.deliverables.outputs.ready == 'true'", workflow)
+        self.assertIn("steps.release_audit.outputs.public_ready == 'true'", workflow)
+        self.assertIn("github.event_name == 'schedule'", workflow)
+
+
+if __name__ == "__main__":
+    unittest.main()
