@@ -78,7 +78,7 @@ def search_pexels_videos(query: str, api_key: str | None = None, per_page: int =
         raise ValueError("Từ khóa tìm video không được để trống.")
     params = urllib.parse.urlencode({"query": query[:100], "per_page": max(3, min(int(per_page), 20))})
     request = urllib.request.Request(
-        f"https://api.pexels.com/videos/search?{params}",
+        f"https://api.pexels.com/v1/videos/search?{params}",
         headers={"Authorization": key, "User-Agent": "BQI-Agent/1.0"},
     )
     with urllib.request.urlopen(request, timeout=30) as response:
