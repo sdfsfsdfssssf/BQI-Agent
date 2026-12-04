@@ -6,8 +6,8 @@ Tự động nghiên cứu và chuẩn bị nội dung cho kênh **BQI.P11** (@B
 Workflow `.github/workflows/daily.yml` nối research → xác minh nội dung nguồn → tải video Douyin được phép sử dụng → tạo lời thuyết minh → lồng tiếng Việt → dựng trực tiếp trên footage nguồn → phụ đề → technical QC → release audit → YouTube upload.
 
 - Nguồn footage sản xuất: **chỉ Douyin** (douyin.com, www.douyin.com, v.douyin.com). Các nền tảng khác bị từ chối ở cả bước kiểm tra evidence và downloader.
-- Video dài: 16:9, H.264, AAC, phụ đề nhúng.
-- Short: 9:16, H.264, AAC, phụ đề nhúng.
+- Video dài: 16:9, H.264, AAC, phụ đề nhúng; chỉ dùng `long_video_source`.
+- Short: 9:16, H.264, AAC, phụ đề nhúng; chỉ dùng `short_video_source`. Pipeline từ chối hai URL trùng nhau và không chia/crop lại cùng một clip.
 - Không tạo cảnh video bằng AI, không thay footage bằng stock, slideshow hoặc thẻ minh họa.
 - Nhân vật phải có preset voice riêng; còn speaker chưa map sẽ chặn upload.
 - Bản dịch máy chưa được người kiểm tra sẽ không qua automated quality gate.
@@ -20,7 +20,7 @@ Workflow `.github/workflows/daily.yml` nối research → xác minh nội dung n
 ## Required GitHub Actions secrets
 See [docs/SETUP_CHECKLIST.md](docs/SETUP_CHECKLIST.md) for setup:
 - `BQI_SOURCE_EVIDENCE_FEED_URL` (nếu dùng): feed chỉ được chứa các gói nguồn Douyin hợp lệ.
-- `BQI_SOURCE_EVIDENCE_JSON`: một JSON object hoặc mảng JSON gồm các gói nguồn Douyin độc lập; mỗi gói phải khớp trend bằng `matched_trend_title` hoặc `matched_trend_url`.
+- `BQI_SOURCE_EVIDENCE_JSON`: một JSON object schema v2, có `matched_trend_title`/`matched_trend_url` ở cấp ngoài và hai object `long_video_source`, `short_video_source`. Mỗi object phải có link Douyin khác nhau, tối thiểu 6 phân đoạn, bản dịch do người cung cấp/kiểm tra và căn cứ quyền tải-biên tập-tái sử dụng.
 - `BQI_TTS_SPEAKER_MAP_JSON`
 - `YOUTUBE_CLIENT_ID`
 - `YOUTUBE_CLIENT_SECRET`
