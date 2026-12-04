@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import shutil
 import sys
@@ -72,17 +73,43 @@ def main() -> int:
         images=create_visual_package(plan_path,1,fmt,output)
         thumbnail=output/f"thumbnail-{fmt}-draft.png"
         shutil.copy2(images[0],thumbnail)
-        mp4=render_preview(plan_path,1,fmt)
+        voice_text = " ".join(
+            item.get("narration") or item.get("dialogue") or ""
+            for item in (script.get("sections") or script.get("beats") or [])
+        )
+        voice_path=output/"production"/f"idea-01-{fmt}-voice.mp3"
+        voice_status="not_generated"
+        try:
+            import edge_tts
+            async def synthesize() -> None:
+                communicate=edge_tts.Communicate(
+                    voice_text,
+                    voice="vi-VN-HoaiMyNeural",
+                    rate="+3%",
+                    volume="+0%"
+                )
+                await communicate.save(str(voice_path))
+            asyncio.run(synthesize())
+            if not voice_path.is_file() or voice_path.stat().st_size < 1024:
+                raise RuntimeError("TTS returned an empty audio file")
+            voice_status="generated_vi_VN_HoaiMyNeural"
+            mp4=render_preview(plan_path,1,fmt,voice_path=voice_path)
+        except Exception as exc:
+            voice_status=f"unavailable: {type(exc).__name__}: {exc}"
+            mp4=render_preview(plan_path,1,fmt)
         deliverables.append({
             "format":fmt,"mp4":str(mp4),"size_bytes":mp4.stat().st_size,
             "thumbnail":str(thumbnail),"subtitle":str(subtitle),
-            "audio_included":False,"status":"visual_draft_voice_recording_required_not_publishable"
+            "voice_audio":str(voice_path) if voice_path.is_file() else None,
+            "audio_included":voice_path.is_file() and voice_status.startswith("generated"),
+            "voice_status":voice_status,
+            "status":"narrated_draft_not_publishable" if voice_status.startswith("generated") else "silent_visual_draft_not_publishable"
         })
     report={
-        "status":"visual_drafts_created_voice_recording_required_not_publishable",
-        "reason":"Không có source evidence hợp lệ. Đây là minh họa nguyên bản, không phải footage phim Trung Quốc.",
+        "status":"original_video_drafts_created",
+        "reason":"Không có source evidence hợp lệ. Đây là minh họa nguyên bản, không phải footage phim Trung Quốc. Giọng đọc dùng TTS tiếng Việt miễn phí khi dịch vụ khả dụng.",
         "voice_recording_script":str(plan_path),"deliverables":deliverables,
-        "public_upload":"blocked"
+        "public_upload":"blocked","publishing_note":"Bản nháp minh họa/TTS chưa được xác minh chất lượng cuối và không tự động đăng công khai."
     }
     (output/"original-demo-status.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     print(json.dumps(report,ensure_ascii=False,indent=2))
