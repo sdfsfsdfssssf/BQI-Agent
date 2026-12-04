@@ -12,6 +12,14 @@ SUPPORTED_HOSTS = {"douyin.com", "www.douyin.com", "v.douyin.com"}
 MEDIA_EXTENSIONS = {".mp4", ".mov", ".mkv", ".webm"}
 
 
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def _validate_evidence(evidence: dict[str, Any]) -> str:
     url = str(evidence.get("source_url") or "").strip()
     try:
@@ -62,7 +70,7 @@ def _copy_owner_supplied_media(evidence: dict[str, Any], folder: Path, max_files
             stale.unlink()
     target = folder / ("source" + source.suffix.lower())
     shutil.copy2(source, target)
-    digest = hashlib.sha256(target.read_bytes()).hexdigest()
+    digest = _sha256_file(target)
     parsed = urlsplit(str(evidence["source_url"]))
     match = re.search(r"/video/(\d+)", parsed.path)
     video_id = str(evidence.get("source_video_id") or (match.group(1) if match else "")).strip()
@@ -146,7 +154,7 @@ def download_source_video(
             "video_id": str(info.get("id") or ""),
             "local_path": str(video),
             "file_size_bytes": video.stat().st_size,
-            "sha256": hashlib.sha256(video.read_bytes()).hexdigest(),
+            "sha256": _sha256_file(video),
             "authorization_basis": str(evidence.get("download_authorization_basis")),
             "download_method": "yt-dlp public Douyin extractor; no cookies/proxy/access-control bypass",
             "savetik_used": False,
