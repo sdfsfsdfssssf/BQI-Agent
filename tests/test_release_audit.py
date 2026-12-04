@@ -61,6 +61,7 @@ class ReleaseAuditTests(unittest.TestCase):
                         "source_url": "https://www.douyin.com/video/1111111111" if fmt == "long" else "https://www.douyin.com/video/2222222222",
                         "local_path": str(source_clip),
                         "authorization_basis": "Creator written permission",
+                        "video_id": "1111111111" if fmt == "long" else "2222222222",
                     }} if include_footage else {}),
                     "voice_provider": "VieNeu-TTS v3 Turbo (Thái Sơn)",
                     "voice_render": {
