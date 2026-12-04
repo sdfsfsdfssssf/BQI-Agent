@@ -53,14 +53,20 @@ def validate_production_inputs(
     # this preflight step while trying to enumerate a null or non-list segments field.
     speakers: set[str] = set()
     for package in evidence_items:
-        segments = package.get("segments")
-        if not isinstance(segments, list):
-            continue
-        for segment in segments:
-            if isinstance(segment, dict):
-                speaker = str(segment.get("speaker", "")).strip()
-                if speaker:
-                    speakers.add(speaker)
+        source_packages = [
+            package.get("long_video_source"), package.get("short_video_source")
+        ] if isinstance(package, dict) else []
+        for source in source_packages:
+            if not isinstance(source, dict):
+                continue
+            segments = source.get("segments")
+            if not isinstance(segments, list):
+                continue
+            for segment in segments:
+                if isinstance(segment, dict):
+                    speaker = str(segment.get("speaker", "")).strip()
+                    if speaker:
+                        speakers.add(speaker)
     try:
         mapping = _json_object(speaker_map_raw, "speaker map")
         if not mapping:
