@@ -11,11 +11,14 @@ Workflow `.github/workflows/daily.yml` nối research → xác minh nguồn → 
 - Thiếu video nguồn thực tế, không tải được, hoặc footage không khớp cảnh sẽ BLOCK; không tạo thẻ minh họa, stock thay thế, slideshow hay video tự dựng.
 - Bản dịch máy chưa được người kiểm tra sẽ không qua automated quality gate. Kịch bản dùng bản dịch do người cung cấp/đã rà soát có thể qua cổng tự động theo tiêu chí cấu trúc và đối chiếu nguồn; không được ghi nhận là người duyệt thủ công.
 - Source RSS/Bilibili metadata chỉ để phát hiện trend; source evidence phải được xác minh riêng.
+- Feed nguồn được làm mới trước mỗi lượt chạy; nếu feed không khả dụng, workflow mới dùng source evidence secret dự phòng. Feed không tự cấp quyền hoặc tự xác minh nội dung.
+- Production đọc upload ledger đã khôi phục trước khi chọn nguồn; nguồn đã đăng đủ long + short sẽ bị loại khỏi lượt sản xuất tiếp theo, nguồn có trạng thái upload chưa rõ sẽ bị chặn cho đến khi đối chiếu.
 - Upload dùng sổ `bqi-upload-ledger` được khôi phục từ workflow run trước và lưu lại thành artifact 90 ngày; khóa theo nguồn + định dạng (long/short), ghi intent trước khi gọi YouTube API và chặn retry nếu trạng thái không rõ. Đây là chống đăng trùng xuyên các lần chạy, không chỉ trong một runner.
 
 ## Required GitHub Actions secrets
 See [docs/SETUP_CHECKLIST.md](docs/SETUP_CHECKLIST.md) for setup:
-- `BQI_SOURCE_EVIDENCE_JSON` (một JSON object hoặc mảng JSON gồm nhiều gói nguồn độc lập; mỗi gói phải khớp trend bằng `matched_trend_title` hoặc `matched_trend_url`)
+- `BQI_SOURCE_EVIDENCE_FEED_URL` (khuyến nghị): URL raw JSON feed được cập nhật hằng ngày trên raw.githubusercontent.com, gist.githubusercontent.com hoặc gitlab.com; workflow tải mới mỗi lần chạy và kiểm tra schema trước khi dùng.
+- `BQI_SOURCE_EVIDENCE_JSON` (fallback): một JSON object hoặc mảng JSON gồm nhiều gói nguồn độc lập; mỗi gói phải khớp trend bằng `matched_trend_title` hoặc `matched_trend_url`.
 - `BQI_TTS_SPEAKER_MAP_JSON`
 - `editorial_approval_json` là tùy chọn cho lần chạy thủ công; nếu bỏ trống, pipeline dùng `automated_quality_gate` sau khi xác minh đủ nguồn, bản dịch do người cung cấp/đã rà soát và kịch bản long + short. Đây không phải xác nhận của con người.
 - `YOUTUBE_CLIENT_ID`
