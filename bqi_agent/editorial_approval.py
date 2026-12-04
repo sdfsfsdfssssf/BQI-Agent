@@ -68,16 +68,26 @@ def attach_automated_quality_approval(scripts: dict[str, Any], evidence: dict[st
     metadata = scripts.get("source_metadata") or {}
     translation = metadata.get("translation_metadata") or {}
     translation_status = str(translation.get("status", "human_supplied"))
-    source_verified = (
-        evidence.get("content_verified") is True
-        and bool(str(evidence.get("verification_method", "")).strip())
-        and str(evidence.get("source_url", "")).startswith("https://")
-        and bool(str(evidence.get("platform", "")).strip())
+    source_packages = [
+        evidence.get("long_video_source"), evidence.get("short_video_source")
+    ] if isinstance(evidence, dict) else []
+    source_verified = len(source_packages) == 2 and all(
+        isinstance(source, dict)
+        and source.get("content_verified") is True
+        and bool(str(source.get("verification_method", "")).strip())
+        and str(source.get("source_url", "")).startswith("https://")
+        and str(source.get("platform", "")).strip().casefold() == "douyin"
+        and source.get("download_authorized") is True
+        for source in source_packages
     )
     human_translation = translation_status in {"human_supplied", "human_reviewed", "human_verified"}
     long_sections = (scripts.get("long_video") or {}).get("sections") or []
     short_beats = (scripts.get("short_video") or {}).get("beats") or []
-    source_segments = evidence.get("segments") or []
+    source_segments = [
+        segment
+        for source in source_packages if isinstance(source, dict)
+        for segment in (source.get("segments") or [])
+    ]
     complete_segments = all(
         isinstance(item, dict)
         and bool(str(item.get("source_text", "")).strip())
@@ -110,7 +120,9 @@ def attach_automated_quality_approval(scripts: dict[str, Any], evidence: dict[st
     checks = {
         "source_content_verified": source_verified,
         "human_supplied_translation": human_translation,
-        "source_segments_complete": len(source_segments) >= 6 and complete_segments,
+        "source_segments_complete": len(source_packages) == 2
+            and all(len(source.get("segments") or []) >= 6 for source in source_packages if isinstance(source, dict))
+            and len(source_segments) >= 12 and complete_segments,
         "long_and_short_scripts_complete": complete_scripts,
         "titles_valid": title_ok,
         "both_formats_reviewed_by_automated_gate": True,
