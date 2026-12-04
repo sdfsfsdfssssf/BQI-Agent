@@ -14,7 +14,7 @@ Workflow `.github/workflows/daily.yml` nối research → xác minh nội dung n
 - RSS chỉ dùng làm tín hiệu tìm kiếm. URL nguồn để tải và dựng bắt buộc phải là link Douyin, không được lấy URL từ bài báo hoặc nền tảng khác.
 - Nguồn phải có căn cứ quyền tải, biên tập và tái sử dụng. Link công khai hoặc tải được không tự chứng minh có quyền.
 - SaveTik là công cụ web yêu cầu dán link và bấm tải. Trang công khai không cung cấp API tự động được tài liệu hóa; hệ thống không được gọi endpoint riêng tư, giả lập vượt kiểm soát, hoặc tuyên bố đã tải qua SaveTik khi chưa thực hiện. Tham chiếu: https://savetik.io/vi/douyin-video-downloader
-- Nếu downloader công khai không hoạt động hoặc nguồn bị giới hạn, job phải BLOCK; không chuyển sang nền tảng khác.
+- Thứ tự lấy media: tệp video do chủ sở hữu cung cấp (`provided_media_path`) → yt-dlp với extractor Douyin công khai. Tệp cung cấp được kiểm tra đường dẫn, định dạng, dung lượng và SHA-256; không gọi website downloader tự động hoặc API riêng tư. Nếu cả hai cách đều không có media hợp lệ, job BLOCK.
 - Lịch tự động không đăng công khai. Public upload chỉ khi chủ kênh chủ động chạy workflow thủ công và bật publish sau khi kiểm tra.
 
 ## Required GitHub Actions secrets
@@ -35,6 +35,9 @@ python -m pip install -r requirements-production.txt
 python -m bqi_agent.cli run
 python -m unittest discover -s tests -v
 ```
+
+## Media fallback
+Nếu đã tải video bằng chức năng chính thức của Douyin hoặc nhận tệp trực tiếp từ chủ sở hữu, có thể đặt tệp trong workspace (ví dụ `input/source_media/123456789.mp4`) và thêm `provided_media_path` với đường dẫn tương đối đó vào object nguồn tương ứng. Adapter sẽ dùng tệp này trước yt-dlp, sao chép vào thư mục sản xuất, ghi SHA-256 và metadata. Đường dẫn tuyệt đối hoặc đường dẫn thoát khỏi workspace bị từ chối. Không đưa video lớn/có bản quyền vào Git nếu không cần thiết; GitHub Actions runner chỉ thấy tệp nếu tệp được cung cấp trong workspace của lần chạy đó. Đây là fallback nhận tệp, không phải downloader web tự động.
 
 ## Source and rights constraints
 Only public Douyin share URLs are accepted for production. The source owner must have authorized downloading, editing, and reuse for the intended YouTube use. Do not bypass DRM, login, anti-bot, region, or other access restrictions. A downloader's ability to return an MP4 is not a reuse license.
