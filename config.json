@@ -12,8 +12,6 @@
     "phim ngắn",
     "tình huống đời sống",
     "giải trí",
-    "hoạt hình",
-    "câu chuyện bất ngờ",
     "phim ngắn Trung Quốc",
     "phim ngắn hiện đại",
     "hài tình huống",
@@ -27,56 +25,20 @@
     "职场短剧",
     "悬疑短剧",
     "甜宠短剧",
-    "生活喜剧",
-    "动画短片"
+    "生活喜剧"
   ],
   "excluded_topics": [
-    "chính trị",
-    "tôn giáo",
-    "thời trang",
-    "công nghệ",
-    "AI",
-    "trí tuệ nhân tạo",
-    "robot",
-    "phần mềm",
-    "lập trình",
-    "điện thoại thông minh",
-    "smartphone",
-    "chip",
-    "thể thao",
-    "bóng đá",
-    "bóng rổ",
-    "đua xe",
-    "chính trị Trung Quốc",
-    "政治",
-    "体育",
-    "足球",
-    "篮球",
-    "赛车",
-    "宗教",
-    "时尚",
-    "科技",
-    "人工智能",
-    "机器人",
-    "软件",
-    "编程"
+    "chính trị", "tôn giáo", "thời trang", "công nghệ", "AI",
+    "trí tuệ nhân tạo", "robot", "phần mềm", "lập trình",
+    "thể thao", "bóng đá", "bóng rổ", "đua xe",
+    "政治", "体育", "足球", "篮球", "宗教", "时尚",
+    "科技", "人工智能", "机器人", "软件", "编程"
   ],
   "rss_queries": [],
   "max_items_per_feed": 15,
   "max_items_per_platform_query": 10,
   "minimum_score": 2,
-  "bilibili_queries": [
-    "中国微短剧 热门 现代",
-    "现代都市短剧 完整版",
-    "搞笑短剧 反转剧情",
-    "家庭短剧 生活喜剧",
-    "职场短剧 都市情感",
-    "悬疑短剧 反转",
-    "甜宠短剧 现代爱情",
-    "中国短剧 爆款 2026",
-    "微短剧 现实题材",
-    "动画短片 中国原创"
-  ],
+  "bilibili_queries": [],
   "publishing": {
     "enabled": true,
     "reason": "Chỉ chuẩn bị và kiểm tra video; lịch tự động không đăng công khai. Chỉ upload công khai khi chủ kênh chạy workflow thủ công và bật publish sau khi xem xét.",
@@ -85,59 +47,29 @@
   },
   "rss_feeds": [
     {
-      "query": "抖音 搞笑 短视频 热门",
+      "query": "site:douyin.com 搞笑 短剧 热门 2026",
       "hl": "zh-CN",
       "gl": "CN",
       "ceid": "CN:zh-Hans"
     },
     {
-      "query": "快手 搞笑 短剧 热门",
+      "query": "site:douyin.com 中国微短剧 热门 2026",
       "hl": "zh-CN",
       "gl": "CN",
       "ceid": "CN:zh-Hans"
     },
     {
-      "query": "中国 短剧 反转 剧情 热门",
+      "query": "site:douyin.com 反转短剧 都市 喜剧",
       "hl": "zh-CN",
       "gl": "CN",
       "ceid": "CN:zh-Hans"
     },
     {
-      "query": "小红书 搞笑 生活 热门 视频",
+      "query": "site:douyin.com 家庭短剧 职场短剧",
       "hl": "zh-CN",
       "gl": "CN",
       "ceid": "CN:zh-Hans"
-    },
-    {
-      "query": "哔哩哔哩 热门 搞笑 视频 热度",
-      "hl": "zh-CN",
-      "gl": "CN",
-      "ceid": "CN:zh-Hans"
-    },
-    {
-      "query": "2026 中国 微短剧 热门 现代 都市 喜剧",
-      "hl": "zh-CN",
-      "gl": "CN",
-      "ceid": "CN:zh-Hans"
-    },
-    {
-      "query": "2026 中国 微短剧 爆款 反转 家庭 职场",
-      "hl": "zh-CN",
-      "gl": "CN",
-      "ceid": "CN:zh-Hans"
-    },
-    {
-      "query": "中国 短剧 海外 版权 授权 开放许可",
-      "hl": "zh-CN",
-      "gl": "CN",
-      "ceid": "CN:zh-Hans"
-    },
-    {
-      "query": "Vietnam giới trẻ phim ngắn Trung Quốc viral",
-      "hl": "vi",
-      "gl": "VN",
-      "ceid": "VN:vi"
     }
   ],
-  "research_scope": "Mở rộng khám phá metadata công khai trên nhiều nền tảng và ngôn ngữ; ưu tiên phim ngắn Trung Quốc hiện đại, hài, đô thị, gia đình, công sở, tình cảm, trinh thám và hoạt hình. Metadata không xác minh nội dung, quyền tải hoặc quyền tái sử dụng."
+  "research_scope": "Chỉ khám phá và lấy footage từ Douyin. Các kết quả tìm kiếm bên ngoài nếu có chỉ là tín hiệu tham khảo; không được dùng làm URL video nguồn. Chỉ sản xuất khi có link Douyin công khai và căn cứ quyền tải, biên tập, tái sử dụng phù hợp."
 }
