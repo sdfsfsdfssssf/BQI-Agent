@@ -32,6 +32,19 @@ class DailyWorkflowConfigurationTests(unittest.TestCase):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn(".head_branch == \\\"${GITHUB_REF_NAME}\\\"", workflow)
 
+    def test_daily_feed_refresh_precedes_static_evidence_fallback(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("Refresh daily authorized source evidence feed", workflow)
+        self.assertIn("BQI_SOURCE_EVIDENCE_FEED_URL", workflow)
+        self.assertLess(
+            workflow.index("Refresh daily authorized source evidence feed"),
+            workflow.index("Check source evidence (invalid input blocks production)"),
+        )
+        self.assertLess(
+            workflow.index("candidates.append(fallback.read_text"),
+            workflow.index("candidates.append(raw)"),
+        )
+
     def test_production_filters_sources_using_restored_upload_ledger(self):
         pipeline = (ROOT / "bqi_agent" / "pipeline.py").read_text(encoding="utf-8")
         self.assertIn("filter_reusable_source_ideas", pipeline)
