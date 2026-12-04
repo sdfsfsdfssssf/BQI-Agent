@@ -14,6 +14,10 @@ class ReleaseAuditTests(unittest.TestCase):
                  use_stock_manifest: bool = False):
         plan = root / "plan.json"
         scripts = {
+            "source_evidence": {
+                "long_video_source": {"source_url": "https://www.douyin.com/video/1111111111"},
+                "short_video_source": {"source_url": "https://www.douyin.com/video/2222222222"},
+            },
             "long_video": {"status": "approved" if approved else "draft_needs_editorial_review",
                            "sections": [{"time": "00:00-00:05"}]},
             "short_video": {"status": "approved" if approved else "draft_needs_editorial_review",
@@ -54,7 +58,7 @@ class ReleaseAuditTests(unittest.TestCase):
                     "copyright_confirmation": "disabled_by_owner_configuration",
                     **({"source_video_metadata": {
                         "status": "downloaded",
-                        "source_url": "https://www.bilibili.com/video/BV123",
+                        "source_url": "https://www.douyin.com/video/1111111111" if fmt == "long" else "https://www.douyin.com/video/2222222222",
                         "local_path": str(source_clip),
                         "authorization_basis": "Creator written permission",
                     }} if include_footage else {}),
