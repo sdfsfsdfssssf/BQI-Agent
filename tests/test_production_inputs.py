@@ -10,12 +10,27 @@ from scripts.validate_production_inputs import _load_input, validate_production_
 
 class ProductionInputValidationTests(unittest.TestCase):
     def package(self):
+        def source(url):
+            return {
+                "source_url": url,
+                "platform": "Douyin",
+                "working_title_vi": "Câu chuyện đảo chiều bất ngờ",
+                "content_verified": True,
+                "verification_method": "Đối chiếu video và transcript",
+                "download_authorized": True,
+                "download_authorization_basis": "Video do BQI sở hữu",
+                "translation_metadata": {"status": "human_supplied"},
+                "segments": [
+                    {"speaker": "Host", "source_text": f"原文 {i}",
+                     "vietnamese_translation": f"Bản dịch {i}",
+                     "visual_description": f"Cảnh {i}"}
+                    for i in range(6)
+                ],
+            }
         evidence = {
             "matched_trend_title": "Verified trend",
-            "segments": [
-                {"speaker": "Host"},
-                {"speaker": "Character A"},
-            ]
+            "long_video_source": source("https://www.douyin.com/video/1234567890"),
+            "short_video_source": source("https://www.douyin.com/video/9876543210"),
         }
         approval = {
             "decision": "approved",
@@ -25,7 +40,7 @@ class ProductionInputValidationTests(unittest.TestCase):
             "matched_trend_title": "Verified trend",
             "approved_at": "2026-12-03T10:00:00+07:00",
         }
-        voices = {"Host": "Thái Sơn", "Character A": "Mai Anh"}
+        voices = {"Host": "Thái Sơn"}
         return json.dumps(evidence), json.dumps(approval), json.dumps(voices)
 
     def test_load_input_uses_file_when_secret_is_malformed_json(self):
