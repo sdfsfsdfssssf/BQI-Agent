@@ -23,6 +23,8 @@ from .render_source import render_source_video
 from .voice import synthesize_plan_item
 from .media_qc import save_video_qc
 from .release_selection import select_release_candidate
+from .upload_ledger import load_ledger
+from .source_dedupe import filter_reusable_source_ideas
 
 
 def _source_evidence_ready(item: dict[str, Any]) -> bool:
@@ -285,6 +287,22 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
     output_dir.mkdir(parents=True, exist_ok=True)
     json_path = output_dir / f"plan-{date_key}.json"
     md_path = output_dir / f"plan-{date_key}.md"
+    ledger_path = Path(os.environ.get("BQI_UPLOAD_LEDGER_PATH", output_dir / "upload-ledger.json"))
+    ledger_error = ""
+    try:
+        upload_ledger = load_ledger(ledger_path)
+        production_ideas, dedupe_stats = filter_reusable_source_ideas(plan.get("ideas", []), upload_ledger)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        production_ideas = []
+        dedupe_stats = {"excluded_completed": 0, "excluded_uncertain": 0}
+        ledger_error = f"{type(exc).__name__}: {exc}"
+    plan["production_source_dedupe"] = {
+        **dedupe_stats,
+        "eligible_candidates": len(production_ideas),
+        "ledger_path": str(ledger_path),
+        "status": "blocked_invalid_ledger" if ledger_error else "checked",
+        "error": ledger_error,
+    }
     json_path.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
     review_drafts = []
     for idea in plan.get("ideas", []):
@@ -345,7 +363,7 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
     if not produce:
         print("DRY RUN: chỉ nghiên cứu và lập kế hoạch; bỏ qua voice, tải media và render.")
         return json_path, md_path
-    selected_idea = select_release_candidate(plan.get("ideas", []))
+    selected_idea = select_release_candidate(production_ideas)
     production_plan = {**plan, "ideas": [selected_idea] if selected_idea is not None else []}
     if production_plan["ideas"]:
         prepare_production_package(production_plan, output_dir)
