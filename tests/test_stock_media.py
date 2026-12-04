@@ -49,6 +49,19 @@ class StockMediaTests(unittest.TestCase):
         self.assertEqual(results[0]["provider"], "Pexels")
         self.assertTrue(any("Pixabay" in error for error in errors))
 
+    @patch("bqi_agent.stock_media.urllib.request.urlopen")
+    def test_pexels_uses_current_v1_video_search_endpoint(self, urlopen):
+        import json
+        from unittest.mock import MagicMock
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.read.return_value = json.dumps({"videos": []}).encode("utf-8")
+        urlopen.return_value = response
+        stock_media.search_pexels_videos("friends cooking", api_key="test-key")
+        request = urlopen.call_args.args[0]
+        self.assertIn("https://api.pexels.com/v1/videos/search?", request.full_url)
+        self.assertEqual(request.get_header("Authorization"), "test-key")
+
     def test_requires_api_key(self):
         with self.assertRaisesRegex(RuntimeError, "PIXABAY_API_KEY"):
             search_pixabay_videos("friends laughing", api_key="")
