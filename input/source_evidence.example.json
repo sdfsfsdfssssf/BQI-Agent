@@ -52,7 +52,12 @@
     "content_verified": false,
     "verification_method": "",
     "download_authorized": false,
-    "download_authorization_basis": ""
+    "download_authorization_basis": "",
+    "github_release_asset": {
+      "tag_name": "daily-sources-YYYYMMDD",
+      "asset_name": "long-source.mp4",
+      "sha256": "REPLACE_WITH_64_CHARACTER_SHA256"
+    }
   },
   "short_video_source": {
     "source_url": "https://www.douyin.com/video/REPLACE_SHORT_VIDEO_ID",
@@ -104,6 +109,11 @@
     "content_verified": false,
     "verification_method": "",
     "download_authorized": false,
-    "download_authorization_basis": ""
+    "download_authorization_basis": "",
+    "github_release_asset": {
+      "tag_name": "daily-sources-YYYYMMDD",
+      "asset_name": "short-source.mp4",
+      "sha256": "REPLACE_WITH_64_CHARACTER_SHA256"
+    }
   }
 }
