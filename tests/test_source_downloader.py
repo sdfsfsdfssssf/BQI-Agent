@@ -26,6 +26,16 @@ class SourceDownloaderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             _validate_evidence(self.evidence(source_url="https://example.com/video"))
 
+    def test_accepts_additional_public_platform_hosts_when_authorized(self):
+        for url in (
+            "https://vimeo.com/123456789",
+            "https://www.dailymotion.com/video/x123",
+            "https://archive.org/details/example",
+            "https://www.kuaishou.com/short-video/example",
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(_validate_evidence(self.evidence(source_url=url)), url)
+
     def test_rejects_non_https(self):
         with self.assertRaises(ValueError):
             _validate_evidence(self.evidence(source_url="http://www.bilibili.com/video/BV1xx411c7mD"))
