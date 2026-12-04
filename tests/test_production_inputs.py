@@ -162,5 +162,17 @@ class ProductionInputValidationTests(unittest.TestCase):
         self.assertTrue(any("does not match any supplied" in reason for reason in reasons))
 
 
+
+    def test_malformed_segments_block_gracefully_without_crashing(self):
+        for malformed in (None, "not-a-list", 7, {"speaker": "A"}):
+            evidence = {"segments": malformed}
+            ready, reasons = validate_production_inputs(
+                json.dumps(evidence), "", json.dumps({"Narrator": "Thái Sơn"}),
+                source_evidence_valid=False,
+            )
+            self.assertFalse(ready)
+            self.assertTrue(reasons)
+
+
 if __name__ == "__main__":
     unittest.main()
