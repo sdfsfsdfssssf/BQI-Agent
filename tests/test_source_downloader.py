@@ -11,8 +11,8 @@ from bqi_agent.source_downloader import _validate_evidence, download_source_vide
 class SourceDownloaderTests(unittest.TestCase):
     def evidence(self, **extra):
         return {
-            "source_url": "https://www.bilibili.com/video/BV1xx411c7mD",
-            "platform": "Bilibili",
+            "source_url": "https://www.douyin.com/video/123456789",
+            "platform": "Douyin",
             "download_authorized": True,
             "download_authorization_basis": "Creator permission confirmed",
             **extra,
@@ -22,42 +22,46 @@ class SourceDownloaderTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "BLOCKED"):
             _validate_evidence(self.evidence(download_authorized=False))
 
-    def test_rejects_unsupported_host(self):
-        with self.assertRaises(ValueError):
-            _validate_evidence(self.evidence(source_url="https://example.com/video"))
-
-    def test_accepts_additional_public_platform_hosts_when_authorized(self):
+    def test_rejects_non_douyin_hosts(self):
         for url in (
-            "https://vimeo.com/123456789",
-            "https://www.dailymotion.com/video/x123",
-            "https://archive.org/details/example",
+            "https://www.bilibili.com/video/BV1xx411c7mD",
+            "https://www.youtube.com/watch?v=example",
             "https://www.kuaishou.com/short-video/example",
+            "https://example.com/video",
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(ValueError):
+                    _validate_evidence(self.evidence(source_url=url))
+
+    def test_accepts_douyin_public_hosts_when_authorized(self):
+        for url in (
+            "https://www.douyin.com/video/123456789",
+            "https://v.douyin.com/AbCdEf/",
+            "https://douyin.com/video/123456789",
         ):
             with self.subTest(url=url):
                 self.assertEqual(_validate_evidence(self.evidence(source_url=url)), url)
 
     def test_rejects_non_https(self):
         with self.assertRaises(ValueError):
-            _validate_evidence(self.evidence(source_url="http://www.bilibili.com/video/BV1xx411c7mD"))
-
-
+            _validate_evidence(self.evidence(source_url="http://www.douyin.com/video/123456789"))
 
     def test_rejects_embedded_credentials(self):
         with self.assertRaisesRegex(ValueError, "không có thông tin đăng nhập"):
             _validate_evidence(self.evidence(
-                source_url="https://user:pass@www.bilibili.com/video/BV1xx411c7mD"
+                source_url="https://user:pass@www.douyin.com/video/123456789"
             ))
 
     def test_rejects_custom_port(self):
         with self.assertRaisesRegex(ValueError, "cổng tùy chỉnh"):
             _validate_evidence(self.evidence(
-                source_url="https://www.bilibili.com:8443/video/BV1xx411c7mD"
+                source_url="https://www.douyin.com:8443/video/123456789"
             ))
 
     def test_rejects_url_fragment(self):
         with self.assertRaisesRegex(ValueError, "fragment"):
             _validate_evidence(self.evidence(
-                source_url="https://www.bilibili.com/video/BV1xx411c7mD#private"
+                source_url="https://www.douyin.com/video/123456789#private"
             ))
 
     def test_rejects_malformed_url(self):
@@ -91,13 +95,15 @@ class SourceDownloaderTests(unittest.TestCase):
                     return False
                 def extract_info(self, url, download=True):
                     Path(tmp, "source.mp4").write_bytes(b"fake-video")
-                    return {"id": "BV123", "title": "Test", "uploader": "Creator", "duration": 42}
+                    return {"id": "123456789", "title": "Test", "uploader": "Creator", "duration": 42}
                 def prepare_filename(self, info):
                     return str(Path(tmp, "source.webm"))
             fake_module = types.SimpleNamespace(YoutubeDL=FakeYDL)
             with patch.dict(sys.modules, {"yt_dlp": fake_module}):
                 result = download_source_video(self.evidence(), tmp)
             self.assertEqual(result["status"], "downloaded")
+            self.assertEqual(result["platform"], "Douyin")
+            self.assertFalse(result["savetik_used"])
             self.assertEqual(Path(result["local_path"]).read_bytes(), b"fake-video")
             self.assertTrue(Path(tmp, "source-video-metadata.json").is_file())
 
