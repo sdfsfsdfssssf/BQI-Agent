@@ -65,6 +65,36 @@ class SourceEvidenceValidatorTests(unittest.TestCase):
         pair["short_video_source"]["download_authorized"] = False
         self.assertTrue(any("download_authorized" in error for error in validate_source_evidence(pair)))
 
+
+    def test_rejects_same_github_release_asset_for_both_formats(self):
+        pair = self.valid_pair()
+        asset = {
+            "tag_name": "daily-sources-20261204",
+            "asset_name": "same.mp4",
+            "sha256": "a" * 64,
+        }
+        pair["long_video_source"]["github_release_asset"] = dict(asset)
+        pair["short_video_source"]["github_release_asset"] = dict(asset)
+        self.assertTrue(any("không được trỏ tới cùng" in error
+                            for error in validate_source_evidence(pair)))
+
+    def test_rejects_invalid_github_release_checksum(self):
+        pair = self.valid_pair()
+        pair["long_video_source"]["github_release_asset"] = {
+            "tag_name": "daily-sources-20261204",
+            "asset_name": "long.mp4",
+            "sha256": "not-a-sha256",
+        }
+        self.assertTrue(any("SHA-256" in error for error in validate_source_evidence(pair)))
+
+    def test_requires_numeric_source_video_id_for_short_share_urls(self):
+        pair = self.valid_pair()
+        pair["short_video_source"]["source_url"] = "https://v.douyin.com/AbCdEf/"
+        self.assertTrue(any("source_video_id" in error
+                            for error in validate_source_evidence(pair)))
+        pair["short_video_source"]["source_video_id"] = "1234567890123456789"
+        self.assertEqual(validate_source_evidence(pair), [])
+
     def test_rejects_legacy_single_source_package(self):
         self.assertTrue(any("long_video_source" in error for error in
                             validate_source_evidence(self.source("https://www.douyin.com/video/1234567890"))))
