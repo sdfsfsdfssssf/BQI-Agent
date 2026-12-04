@@ -4,7 +4,19 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-SUPPORTED_HOSTS = {"bilibili.com","www.bilibili.com","m.bilibili.com","youtube.com","www.youtube.com","youtu.be","douyin.com","www.douyin.com","v.douyin.com"}
+# Public platforms with yt-dlp extractors or direct media support. This is a
+# discovery/download allowlist, not a statement that any item is reusable.
+SUPPORTED_HOSTS = {
+    "bilibili.com", "www.bilibili.com", "m.bilibili.com",
+    "youtube.com", "www.youtube.com", "youtu.be",
+    "douyin.com", "www.douyin.com", "v.douyin.com",
+    "kuaishou.com", "www.kuaishou.com", "v.kuaishou.com",
+    "vimeo.com", "www.vimeo.com", "player.vimeo.com",
+    "dailymotion.com", "www.dailymotion.com", "dai.ly",
+    "archive.org", "www.archive.org",
+    "commons.wikimedia.org",
+}
+
 
 def _validate_evidence(evidence: dict[str, Any]) -> str:
     url = str(evidence.get("source_url") or "").strip()
@@ -23,7 +35,7 @@ def _validate_evidence(evidence: dict[str, Any]) -> str:
         or parsed.fragment
     ):
         raise ValueError(
-            "URL nguồn phải là HTTPS từ host hỗ trợ, không có thông tin đăng nhập, "
+            "URL nguồn phải là HTTPS từ host công khai được hỗ trợ, không có thông tin đăng nhập, "
             "cổng tùy chỉnh hoặc fragment."
         )
     if evidence.get("download_authorized") is not True:
@@ -32,8 +44,9 @@ def _validate_evidence(evidence: dict[str, Any]) -> str:
         raise ValueError("BLOCKED: thiếu căn cứ xác nhận quyền tải/sử dụng.")
     return url
 
+
 def download_source_video(evidence: dict[str, Any], output_dir: str | Path, *, max_filesize: int = 2_000_000_000) -> dict[str, Any]:
-    """Download an explicitly authorized public source video; no cookies, proxy or access-control bypass."""
+    """Download a public source only with documented reuse authorization; never bypass access controls."""
     url = _validate_evidence(evidence)
     try:
         import yt_dlp
