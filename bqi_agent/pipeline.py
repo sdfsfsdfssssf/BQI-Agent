@@ -122,7 +122,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
            and (urllib.parse.urlsplit(str(item.get("url", ""))).hostname or "").lower() in {"douyin.com", "www.douyin.com", "v.douyin.com"}]
     for candidate in top:
         candidate["public_subtitle_check"] = {"status": "not_used_douyin_only", "content_verified": False,
-            "notice": "Không gọi bộ lấy phụ đề Bilibili/YouTube; xác minh nội dung phải dựa trên gói Douyin độc lập."}
+            "notice": "Không dùng bộ lấy phụ đề của nền tảng khác; xác minh nội dung phải dựa trên hai gói Douyin độc lập."}
     ideas = []
     evidence_packages = [external_evidence] if isinstance(external_evidence, dict) else (external_evidence or [])
     for index, original_item in enumerate(top, start=1):
@@ -319,7 +319,7 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
             f"- Ngôn ngữ/khu vực: {idea['source_language']} / {idea['source_region']}",
             f"- Loại dữ liệu: {idea['discovery_type']}",
             f"- Gói nội dung nguồn: {'Đã nhận' if idea['source_evidence_supplied'] else 'Chưa có'}",
-            f"- Phụ đề Bilibili công khai: {(idea.get('public_subtitle_check') or {}).get('status', 'không áp dụng')}",
+            f"- Kiểm tra phụ đề tự động: {(idea.get('public_subtitle_check') or {}).get('status', 'không áp dụng')}",
             f"- Điểm: {idea['score']}",
             f"- Góc video dài: {idea['long_video_angle']}",
             f"- Góc Short: {idea['short_video_angle']}",
