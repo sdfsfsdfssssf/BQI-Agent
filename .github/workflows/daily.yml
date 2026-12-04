@@ -1,6 +1,8 @@
 name: BQI Daily Video Production and YouTube Publishing
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       publish:
@@ -40,7 +42,7 @@ jobs:
           mkdir -p input
           printf '{"version":1,"entries":[]}\n' > input/upload-ledger.json
           LEDGER_READY=false
-          PREVIOUS_RUNS=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/daily.yml/runs?status=completed&per_page=50" --jq ".workflow_runs[] | select(.id != ${GITHUB_RUN_ID} and .head_branch == \"${GITHUB_REF_NAME}\") | .id")
+          PREVIOUS_RUNS=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/daily.yml/runs?status=completed&per_page=50" --jq ".workflow_runs[] | select(.id != ${GITHUB_RUN_ID} and .head_branch == \"${GITHUB_REF_NAME}\") | .id" 2>/dev/null || true)
           while IFS= read -r PREVIOUS_RUN; do
             [ -n "$PREVIOUS_RUN" ] || continue
             rm -rf input/ledger-restore
