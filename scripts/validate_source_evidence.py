@@ -6,16 +6,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-SUPPORTED_SOURCE_HOSTS = {
-    "bilibili.com", "www.bilibili.com", "m.bilibili.com",
-    "youtube.com", "www.youtube.com", "youtu.be",
-    "douyin.com", "www.douyin.com", "v.douyin.com",
-    "kuaishou.com", "www.kuaishou.com", "v.kuaishou.com",
-    "vimeo.com", "www.vimeo.com", "player.vimeo.com",
-    "dailymotion.com", "www.dailymotion.com", "dai.ly",
-    "archive.org", "www.archive.org",
-    "commons.wikimedia.org",
-}
+# The production system accepts footage URLs from Douyin only.
+SUPPORTED_SOURCE_HOSTS = {"douyin.com", "www.douyin.com", "v.douyin.com"}
 
 
 def validate_source_evidence(value: Any) -> list[str]:
@@ -67,11 +59,11 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
         invalid_source_url = True
     if invalid_source_url:
         errors.append(
-            "source_url phải dùng HTTPS và host được downloader hỗ trợ; "
-            "không chấp nhận thông tin đăng nhập, cổng tùy chỉnh hoặc fragment."
+            "source_url phải là HTTPS từ Douyin (douyin.com, www.douyin.com hoặc v.douyin.com); "
+            "không chấp nhận nền tảng khác, thông tin đăng nhập, cổng tùy chỉnh hoặc fragment."
         )
-    if not str(value.get("platform", "")).strip():
-        errors.append("Thiếu platform.")
+    if str(value.get("platform", "")).strip().casefold() != "douyin":
+        errors.append("platform phải là Douyin; hệ thống sản xuất không nhận nền tảng khác.")
     title = str(value.get("working_title_vi", "")).strip()
     if not 10 <= len(title) <= 90:
         errors.append("working_title_vi phải dài 10–90 ký tự.")
@@ -101,7 +93,7 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate one or more BQI source evidence JSON packages.")
+    parser = argparse.ArgumentParser(description="Validate one or more BQI Douyin source evidence JSON packages.")
     parser.add_argument("path", nargs="?", default="input/source_evidence.json")
     args = parser.parse_args()
     path = Path(args.path)
@@ -117,7 +109,7 @@ def main() -> int:
             print(f"- {error}")
         return 1
     count = len(value) if isinstance(value, list) else 1
-    print(f"VALID SOURCE EVIDENCE: {count} independent package(s) passed.")
+    print(f"VALID DOUYIN SOURCE EVIDENCE: {count} independent package(s) passed.")
     print("Discovery metadata is never treated as proof of source content or reuse authorization.")
     return 0
 
