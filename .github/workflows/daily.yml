@@ -33,30 +33,40 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Restore persistent cross-run upload ledger
+        id: restore_ledger
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p input
-          PREVIOUS_RUN=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/daily.yml/runs?status=completed&per_page=20" --jq ".workflow_runs[] | select(.id != ${GITHUB_RUN_ID} and .head_branch == \"${GITHUB_REF_NAME}\") | .id" | head -n 1)
-          if [ -n "$PREVIOUS_RUN" ]; then
-            echo "Restoring upload ledger from previous daily workflow run $PREVIOUS_RUN"
+          printf '{"version":1,"entries":[]}\n' > input/upload-ledger.json
+          LEDGER_READY=false
+          PREVIOUS_RUNS=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/daily.yml/runs?status=completed&per_page=50" --jq ".workflow_runs[] | select(.id != ${GITHUB_RUN_ID} and .head_branch == \"${GITHUB_REF_NAME}\") | .id")
+          while IFS= read -r PREVIOUS_RUN; do
+            [ -n "$PREVIOUS_RUN" ] || continue
+            rm -rf input/ledger-restore
             mkdir -p input/ledger-restore
-            gh run download "$PREVIOUS_RUN" --repo "$GITHUB_REPOSITORY" --name bqi-upload-ledger --dir input/ledger-restore
-            test -s input/ledger-restore/upload-ledger.json
-            cp input/ledger-restore/upload-ledger.json input/upload-ledger.json
-          else
-            echo "No previous daily workflow run found; initializing an empty upload ledger."
-            printf '{"version":1,"entries":[]}\n' > input/upload-ledger.json
-          fi
+            echo "Checking upload ledger artifact from prior daily run $PREVIOUS_RUN"
+            if gh run download "$PREVIOUS_RUN" --repo "$GITHUB_REPOSITORY" --name bqi-upload-ledger --dir input/ledger-restore >/dev/null 2>&1; then
+              if [ -s input/ledger-restore/upload-ledger.json ]; then
+                cp input/ledger-restore/upload-ledger.json input/upload-ledger.json
+                LEDGER_READY=true
+                echo "Restored persistent upload ledger from run $PREVIOUS_RUN"
+                break
+              fi
+            fi
+          done <<< "$PREVIOUS_RUNS"
           python - <<'PY'
           import json
           from pathlib import Path
           value = json.loads(Path("input/upload-ledger.json").read_text(encoding="utf-8"))
           if not isinstance(value, dict) or value.get("version") != 1 or not isinstance(value.get("entries"), list):
               raise SystemExit("Persistent upload ledger is invalid; fail closed before publishing.")
-          print(f"Upload ledger restored: {len(value['entries'])} tracked item(s).")
+          print(f"Upload ledger contains {len(value['entries'])} tracked item(s).")
           PY
-
+          echo "ready=$LEDGER_READY" >> "$GITHUB_OUTPUT"
+          if [ "$LEDGER_READY" != "true" ]; then
+            echo "No valid historical ledger artifact found. Production may prepare drafts, but public upload stays blocked for this run."
+          fi
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -218,11 +228,11 @@ jobs:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-          BQI_ALLOW_PUBLIC_UPLOAD: "YES"
+          BQI_ALLOW_PUBLIC_UPLOAD: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true && 'YES' || 'NO' }}
         run: python scripts/release_audit.py
 
       - name: Automatically publish the long video and Short
-        if: success() && steps.deliverables.outputs.ready == 'true' && steps.release_audit.outputs.public_ready == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.publish == 'true'))
+        if: success() && steps.restore_ledger.outputs.ready == 'true' && steps.deliverables.outputs.ready == 'true' && steps.release_audit.outputs.public_ready == 'true' && github.event_name == 'workflow_dispatch' && inputs.publish == true
         env:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
