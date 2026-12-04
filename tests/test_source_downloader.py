@@ -31,6 +31,29 @@ class SourceDownloaderTests(unittest.TestCase):
             _validate_evidence(self.evidence(source_url="http://www.bilibili.com/video/BV1xx411c7mD"))
 
 
+
+    def test_rejects_embedded_credentials(self):
+        with self.assertRaisesRegex(ValueError, "không có thông tin đăng nhập"):
+            _validate_evidence(self.evidence(
+                source_url="https://user:pass@www.bilibili.com/video/BV1xx411c7mD"
+            ))
+
+    def test_rejects_custom_port(self):
+        with self.assertRaisesRegex(ValueError, "cổng tùy chỉnh"):
+            _validate_evidence(self.evidence(
+                source_url="https://www.bilibili.com:8443/video/BV1xx411c7mD"
+            ))
+
+    def test_rejects_url_fragment(self):
+        with self.assertRaisesRegex(ValueError, "fragment"):
+            _validate_evidence(self.evidence(
+                source_url="https://www.bilibili.com/video/BV1xx411c7mD#private"
+            ))
+
+    def test_rejects_malformed_url(self):
+        with self.assertRaises(ValueError):
+            _validate_evidence(self.evidence(source_url="https://[invalid"))
+
     def test_failed_extractor_does_not_reuse_stale_source(self):
         with tempfile.TemporaryDirectory() as tmp:
             stale = Path(tmp, "source.mp4")
