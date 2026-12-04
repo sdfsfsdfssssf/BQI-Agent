@@ -25,7 +25,7 @@ See [docs/SETUP_CHECKLIST.md](docs/SETUP_CHECKLIST.md) for setup:
 - `YOUTUBE_CLIENT_SECRET`
 - `YOUTUBE_REFRESH_TOKEN`
 
-Workflow is configured for public upload after all release gates pass, as explicitly requested by the channel owner. Missing secrets or failed gates result in a blocked run, never a fake success.
+Daily scheduled runs may research and prepare drafts, but they never publish publicly. Public upload is available only from a manual workflow dispatch when the channel owner explicitly enables `publish`, the persistent upload ledger has been restored, and every source, voice, media, and release gate passes. Missing secrets or failed gates result in a blocked run, never a fake success.
 
 ## Run locally
 ```bash
@@ -46,4 +46,4 @@ Stock footage chung từ Pixabay/Pexels không được coi là video viral gố
 - Module `bqi_agent/source_downloader.py` dùng yt-dlp để tải URL video công khai từ Bilibili/YouTube/Douyin, chỉ khi gói evidence khai báo `download_authorized=true` và `download_authorization_basis`. Không dùng cookie, proxy hoặc bypass. Sau đó pipeline lồng tiếng VieNeu, ghép phụ đề và dựng trực tiếp trên video nguồn bằng FFmpeg. Nếu extractor bị chặn hoặc không đủ căn cứ tải/sử dụng, job ghi BLOCKED; không thay bằng stock, slideshow hoặc đồ họa.
 - Provider failures are recorded in research/footage diagnostics. Unknown scenes remain unmatched; unrelated clips are never inserted.
 - Missing/malformed source evidence hoặc thiếu footage thật: dừng sản xuất, chỉ lưu research diagnostics/source review; không sinh kịch bản giả, không tạo MP4 thay thế.
-- Push events no longer publish publicly. Daily schedule is the unattended publishing trigger; manual dispatch defaults to no public upload and requires the `publish` input.
+- Push events and daily schedules never publish publicly. Daily schedule is for research/preparation; public upload requires a manual dispatch with `publish=true` and a restored upload ledger.
