@@ -50,7 +50,7 @@ Tên voice phải trùng preset ID thực tế của VieNeu. Release gate chặn
 4. Chạy local: `python -m scripts.generate_youtube_oauth --client-secrets client_secret.json`.
 5. Thêm ba secrets `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_REFRESH_TOKEN` như trên.
 
-Workflow đã được cấu hình đăng public sau khi release audit đạt và ba OAuth secrets hợp lệ, theo yêu cầu tự động đăng của chủ kênh. YouTube vẫn có thể từ chối upload do quota, quyền OAuth, giới hạn API hoặc chính sách kênh.
+Workflow hằng ngày chỉ nghiên cứu và chuẩn bị bản nháp; không tự đăng công khai. Đăng công khai chỉ được thực hiện từ lần chạy thủ công khi chủ kênh bật `publish`, sổ upload lịch sử đã khôi phục hợp lệ và mọi cổng nguồn, giọng đọc, media, QC, release audit đều đạt. YouTube vẫn có thể từ chối upload do quota, quyền OAuth, giới hạn API hoặc chính sách kênh.
 
 ## 5. Video nguồn gốc
 
