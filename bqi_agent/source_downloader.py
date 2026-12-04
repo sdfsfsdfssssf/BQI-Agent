@@ -1,14 +1,15 @@
 from __future__ import annotations
+
+import hashlib
 import json
+import re
+import shutil
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-# Production footage is restricted to Douyin share URLs. This allowlist does
-# not grant permission to download, edit, or republish any creator's content.
-SUPPORTED_HOSTS = {
-    "douyin.com", "www.douyin.com", "v.douyin.com",
-}
+SUPPORTED_HOSTS = {"douyin.com", "www.douyin.com", "v.douyin.com"}
+MEDIA_EXTENSIONS = {".mp4", ".mov", ".mkv", ".webm"}
 
 
 def _validate_evidence(evidence: dict[str, Any]) -> str:
@@ -38,26 +39,91 @@ def _validate_evidence(evidence: dict[str, Any]) -> str:
     return url
 
 
-def download_source_video(evidence: dict[str, Any], output_dir: str | Path, *, max_filesize: int = 2_000_000_000) -> dict[str, Any]:
-    """Download an authorized public Douyin source; never bypass access controls.
-
-    SaveTik is a browser-based paste-and-download service, not a documented
-    automation API. The workflow must not reverse-engineer its private
-    endpoints or claim a SaveTik download occurred. This production adapter
-    uses the public Douyin extractor only when the source owner has authorized
-    download and reuse. If that route is unavailable, the job fails closed.
-    """
-    url = _validate_evidence(evidence)
-    try:
-        import yt_dlp
-    except ImportError as exc:
-        raise RuntimeError("Thiếu yt-dlp; cài requirements-production.txt.") from exc
-    folder = Path(output_dir)
+def _copy_owner_supplied_media(evidence: dict[str, Any], folder: Path, max_filesize: int) -> dict[str, Any] | None:
+    """Use a media file supplied by the rights holder/editor; never fetch a third-party page."""
+    raw_path = str(evidence.get("provided_media_path") or "").strip()
+    if not raw_path:
+        return None
+    supplied = Path(raw_path)
+    if supplied.is_absolute() or ".." in supplied.parts:
+        raise ValueError("provided_media_path phải là đường dẫn tương đối bên trong workspace.")
+    workspace = Path.cwd().resolve()
+    source = (workspace / supplied).resolve()
+    if not source.is_relative_to(workspace):
+        raise ValueError("provided_media_path nằm ngoài workspace.")
+    if not source.is_file() or source.suffix.lower() not in MEDIA_EXTENSIONS:
+        raise ValueError("Tệp video do chủ sở hữu cung cấp không tồn tại hoặc có định dạng không hỗ trợ.")
+    size = source.stat().st_size
+    if size <= 0 or size > max_filesize:
+        raise ValueError("Tệp video nguồn rỗng hoặc vượt giới hạn dung lượng.")
     folder.mkdir(parents=True, exist_ok=True)
     for stale in [*folder.glob("source.*"), folder / "source-video-metadata.json"]:
         if stale.is_file():
             stale.unlink()
-    options = {"format":"bv*+ba/b","merge_output_format":"mp4","outtmpl":str(folder/"source.%(ext)s"),"noplaylist":True,"max_filesize":max_filesize,"retries":2,"fragment_retries":2,"socket_timeout":30,"quiet":True,"ignoreerrors":False,"restrictfilenames":True}
+    target = folder / ("source" + source.suffix.lower())
+    shutil.copy2(source, target)
+    digest = hashlib.sha256(target.read_bytes()).hexdigest()
+    parsed = urlsplit(str(evidence["source_url"]))
+    match = re.search(r"/video/(\\d+)", parsed.path)
+    video_id = str(evidence.get("source_video_id") or (match.group(1) if match else "")).strip()
+    metadata = {
+        "status": "downloaded",
+        "source_url": str(evidence["source_url"]),
+        "platform": "Douyin",
+        "title": str(evidence.get("working_title_vi") or ""),
+        "uploader": str(evidence.get("source_owner") or ""),
+        "duration_seconds": None,
+        "video_id": video_id,
+        "local_path": str(target),
+        "file_size_bytes": size,
+        "sha256": digest,
+        "authorization_basis": str(evidence.get("download_authorization_basis")),
+        "download_method": "owner_supplied_media_file",
+        "savetik_used": False,
+    }
+    (folder / "source-video-metadata.json").write_text(
+        json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    return metadata
+
+
+def download_source_video(
+    evidence: dict[str, Any],
+    output_dir: str | Path,
+    *,
+    max_filesize: int = 2_000_000_000,
+) -> dict[str, Any]:
+    """Use an owner-supplied file first, then the public yt-dlp Douyin extractor.
+
+    No downloader website scraping, private API, cookies, proxies, or access-control
+    bypasses are used. SaveTik remains a manual browser option only.
+    """
+    url = _validate_evidence(evidence)
+    folder = Path(output_dir)
+    supplied = _copy_owner_supplied_media(evidence, folder, max_filesize)
+    if supplied is not None:
+        return supplied
+    try:
+        import yt_dlp
+    except ImportError as exc:
+        raise RuntimeError("Thiếu yt-dlp; cài requirements-production.txt.") from exc
+    folder.mkdir(parents=True, exist_ok=True)
+    for stale in [*folder.glob("source.*"), folder / "source-video-metadata.json"]:
+        if stale.is_file():
+            stale.unlink()
+    options = {
+        "format": "bv*+ba/b",
+        "merge_output_format": "mp4",
+        "outtmpl": str(folder / "source.%(ext)s"),
+        "noplaylist": True,
+        "max_filesize": max_filesize,
+        "retries": 2,
+        "fragment_retries": 2,
+        "socket_timeout": 30,
+        "quiet": True,
+        "ignoreerrors": False,
+        "restrictfilenames": True,
+    }
     with yt_dlp.YoutubeDL(options) as ydl:
         info = ydl.extract_info(url, download=True)
         if not isinstance(info, dict):
@@ -70,6 +136,22 @@ def download_source_video(evidence: dict[str, Any], output_dir: str | Path, *, m
         if video.stat().st_size > max_filesize:
             video.unlink(missing_ok=True)
             raise RuntimeError("Video vượt giới hạn dung lượng cho phép.")
-        metadata = {"status":"downloaded","source_url":url,"platform":"Douyin","title":str(info.get("title") or ""),"uploader":str(info.get("uploader") or ""),"duration_seconds":info.get("duration"),"video_id":str(info.get("id") or ""),"local_path":str(video),"file_size_bytes":video.stat().st_size,"authorization_basis":str(evidence.get("download_authorization_basis")),"download_method":"yt-dlp public Douyin extractor; no cookies/proxy/access-control bypass","savetik_reference":"https://savetik.io/vi/douyin-video-downloader","savetik_used":False}
-    (folder/"source-video-metadata.json").write_text(json.dumps(metadata,ensure_ascii=False,indent=2),encoding="utf-8")
+        metadata = {
+            "status": "downloaded",
+            "source_url": url,
+            "platform": "Douyin",
+            "title": str(info.get("title") or ""),
+            "uploader": str(info.get("uploader") or ""),
+            "duration_seconds": info.get("duration"),
+            "video_id": str(info.get("id") or ""),
+            "local_path": str(video),
+            "file_size_bytes": video.stat().st_size,
+            "sha256": hashlib.sha256(video.read_bytes()).hexdigest(),
+            "authorization_basis": str(evidence.get("download_authorization_basis")),
+            "download_method": "yt-dlp public Douyin extractor; no cookies/proxy/access-control bypass",
+            "savetik_used": False,
+        }
+    (folder / "source-video-metadata.json").write_text(
+        json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     return metadata
