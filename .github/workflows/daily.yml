@@ -107,7 +107,7 @@ jobs:
                   break
               errors = candidate_errors
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("valid=" + ("true" if valid else "false") + "\\n")
+              output.write("valid=" + ("true" if valid else "false") + "\n")
           print("Source evidence input:", "valid" if valid else "missing/invalid; production blocked")
           for error in errors:
               print(" -", error)
