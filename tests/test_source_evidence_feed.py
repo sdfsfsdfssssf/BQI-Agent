@@ -11,8 +11,8 @@ from scripts.fetch_source_evidence_feed import fetch_feed, ALLOWED_FEED_HOSTS
 def valid_package():
     return {
         "matched_trend_title": "Một video giải trí mới đã được xác minh",
-        "source_url": "https://youtu.be/abc123",
-        "platform": "YouTube",
+        "source_url": "https://www.douyin.com/video/1234567890",
+        "platform": "Douyin",
         "working_title_vi": "Câu chuyện giải trí bất ngờ",
         "content_verified": True,
         "verification_method": "Đối chiếu video gốc và phụ đề",
@@ -65,7 +65,7 @@ class SourceEvidenceFeedTests(unittest.TestCase):
         build_opener.return_value = Opener()
         result = fetch_feed("https://raw.githubusercontent.com/owner/repo/main/feed.json")
         self.assertEqual(len(result), 1)
-        self.assertEqual(result[0]["platform"], "YouTube")
+        self.assertEqual(result[0]["platform"], "Douyin")
 
     @patch("scripts.fetch_source_evidence_feed.urllib.request.build_opener")
     def test_rejects_invalid_evidence_even_if_json_is_valid(self, build_opener):
