@@ -75,9 +75,9 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
         )
     source_video_id = str(value.get("source_video_id") or "").strip()
     if not source_video_id:
-        match = re.search(r"/video/(\\d+)", source_path) if source_path else None
+        match = re.search(r"/video/(\d+)", source_path) if source_path else None
         source_video_id = match.group(1) if match else ""
-    if not re.fullmatch(r"\\d{8,30}", source_video_id):
+    if not re.fullmatch(r"\d{8,30}", source_video_id):
         errors.append("Cần source_video_id dạng số (8–30 chữ số), nhất là khi source_url là link rút gọn v.douyin.com.")
 
     if str(value.get("platform", "")).strip().casefold() != "douyin":
