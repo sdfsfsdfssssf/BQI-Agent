@@ -61,7 +61,10 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
     except ValueError:
         invalid_source_url = True
     if invalid_source_url:
-        errors.append("source_url phải là HTTPS từ host hỗ trợ, không có thông tin đăng nhập, cổng tùy chỉnh hoặc fragment.")
+        errors.append(
+            "source_url phải dùng HTTPS và host được downloader hỗ trợ; "
+            "không chấp nhận thông tin đăng nhập, cổng tùy chỉnh hoặc fragment."
+        )
     if not str(value.get("platform", "")).strip():
         errors.append("Thiếu platform.")
     title = str(value.get("working_title_vi", "")).strip()
