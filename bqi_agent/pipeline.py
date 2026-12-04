@@ -28,27 +28,35 @@ from .source_dedupe import filter_reusable_source_ideas
 
 
 def _source_evidence_ready(item: dict[str, Any]) -> bool:
-    """Accept only verified, authorized public Douyin evidence."""
+    """Require two separate, validated Douyin source packages."""
     evidence = item.get("source_evidence")
     if not isinstance(evidence, dict):
         return False
-    try:
-        parsed = urllib.parse.urlsplit(str(evidence.get("source_url", "")).strip())
-        host = (parsed.hostname or "").lower()
-        safe_url = (parsed.scheme.lower() == "https" and host in {"douyin.com", "www.douyin.com", "v.douyin.com"}
-                    and parsed.username is None and parsed.password is None and parsed.port is None and not parsed.fragment)
-    except ValueError:
-        safe_url = False
-    segments = evidence.get("segments")
-    return bool(safe_url and str(evidence.get("platform", "")).strip().casefold() == "douyin"
-        and evidence.get("content_verified") is True and bool(str(evidence.get("verification_method", "")).strip())
-        and evidence.get("download_authorized") is True and len(str(evidence.get("download_authorization_basis", "")).strip()) >= 8
-        and 10 <= len(str(evidence.get("working_title_vi", "")).strip()) <= 90
-        and isinstance(segments, list) and len(segments) >= 6
-        and all(isinstance(segment, dict) and all(bool(str(segment.get(field, "")).strip())
-            for field in ("source_text", "vietnamese_translation", "visual_description", "speaker")) for segment in segments)
-        and isinstance(evidence.get("translation_metadata"), dict)
-        and evidence["translation_metadata"].get("status") in {"human_supplied", "human_reviewed"})
+    long_source = evidence.get("long_video_source")
+    short_source = evidence.get("short_video_source")
+    if not isinstance(long_source, dict) or not isinstance(short_source, dict):
+        return False
+    def valid(source: dict[str, Any]) -> bool:
+        try:
+            parsed = urllib.parse.urlsplit(str(source.get("source_url", "")).strip())
+            host = (parsed.hostname or "").lower()
+            safe_url = (parsed.scheme.lower() == "https" and host in {"douyin.com", "www.douyin.com", "v.douyin.com"}
+                        and parsed.username is None and parsed.password is None and parsed.port is None and not parsed.fragment)
+        except ValueError:
+            return False
+        segments = source.get("segments")
+        return bool(safe_url and str(source.get("platform", "")).strip().casefold() == "douyin"
+            and source.get("content_verified") is True and bool(str(source.get("verification_method", "")).strip())
+            and source.get("download_authorized") is True and len(str(source.get("download_authorization_basis", "")).strip()) >= 8
+            and 10 <= len(str(source.get("working_title_vi", "")).strip()) <= 90
+            and isinstance(segments, list) and len(segments) >= 6
+            and all(isinstance(segment, dict) and all(bool(str(segment.get(field, "")).strip())
+                for field in ("source_text", "vietnamese_translation", "visual_description", "speaker")) for segment in segments)
+            and isinstance(source.get("translation_metadata"), dict)
+            and source["translation_metadata"].get("status") in {"human_supplied", "human_reviewed"})
+    long_url = str(long_source.get("source_url", "")).strip().rstrip("/")
+    short_url = str(short_source.get("source_url", "")).strip().rstrip("/")
+    return bool(long_url and short_url and long_url.casefold() != short_url.casefold() and valid(long_source) and valid(short_source))
 
 
 def _load_external_source_evidence() -> list[dict[str, Any]] | None:
@@ -146,15 +154,31 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         production_mode = "source_led_verified" if evidence_ready else "blocked_waiting_for_real_source_media"
         if evidence_ready:
             try:
-                translated_evidence = translate_source_evidence(item["source_evidence"])
-                scripts = build_source_led_scripts(translated_evidence)
+                pair = item["source_evidence"]
+                long_evidence = translate_source_evidence(pair["long_video_source"])
+                short_evidence = translate_source_evidence(pair["short_video_source"])
+                long_scripts = build_source_led_scripts(long_evidence)
+                short_scripts = build_source_led_scripts(short_evidence)
+                scripts = {
+                    "source_evidence": {"long_video_source": long_evidence, "short_video_source": short_evidence},
+                    "source_metadata": {
+                        "long_video": long_scripts.get("source_metadata", {}),
+                        "short_video": short_scripts.get("source_metadata", {}),
+                        "translation_metadata": {
+                            "status": "human_supplied" if all(
+                                (x.get("translation_metadata") or {}).get("status") in {"human_supplied", "human_reviewed"}
+                                for x in (long_evidence, short_evidence)
+                            ) else "machine_translated_pending_human_review"
+                        },
+                    },
+                    "long_video": long_scripts["long_video"],
+                    "short_video": short_scripts["short_video"],
+                }
                 approval_package = _load_editorial_approval()
                 if approval_package:
                     scripts = attach_editorial_approval(scripts, approval_package, item["title"])
                 else:
-                    # Scheduled runs use the deterministic gate: complete source-linked scripts
-                    # and human-supplied/reviewed translations only.
-                    scripts = attach_automated_quality_approval(scripts, item["source_evidence"], item["title"])
+                    scripts = attach_automated_quality_approval(scripts, pair, item["title"])
             except (SourceAdaptationError, TranslationError) as exc:
                 adaptation_error = str(exc)
         has_long_draft = bool(scripts.get("long_video", {}).get("sections"))
@@ -345,21 +369,19 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
         top_idea = production_plan["ideas"][0]
         evidence = top_idea.get("scripts", {}).get("source_evidence") or {}
         try:
-            # Fail closed until the renderer supports separately bound long/short source assets.
             long_evidence = evidence.get("long_video_source") if isinstance(evidence, dict) else None
             short_evidence = evidence.get("short_video_source") if isinstance(evidence, dict) else None
             if not isinstance(long_evidence, dict) or not isinstance(short_evidence, dict):
-                raise RuntimeError("Cần hai gói source evidence Douyin độc lập: long_video_source và short_video_source.")
-            long_url = str(long_evidence.get("source_url", "")).strip()
-            short_url = str(short_evidence.get("source_url", "")).strip()
-            if not long_url or not short_url or long_url == short_url:
-                raise RuntimeError("Video dài và Short phải dùng hai URL Douyin khác nhau.")
-            raise RuntimeError("Bộ dựng chưa hỗ trợ ánh xạ hai gói evidence độc lập; đã chặn để không tái sử dụng footage.")
-            source_meta = download_source_video(
-                evidence, output_dir / "production" / f"idea-{int(top_idea['rank']):02d}" / "source"
-            )
-            print(f"Original source downloaded: {source_meta['local_path']} ({source_meta['file_size_bytes']} bytes)")
-            for video_format in ("long", "short"):
+                raise RuntimeError("Thiếu hai gói nguồn Douyin độc lập.")
+            long_url = str(long_evidence.get("source_url", "")).strip().rstrip("/")
+            short_url = str(short_evidence.get("source_url", "")).strip().rstrip("/")
+            if not long_url or not short_url or long_url.casefold() == short_url.casefold():
+                raise RuntimeError("Video dài và Short bắt buộc dùng hai URL Douyin khác nhau.")
+            for video_format, source_evidence in (("long", long_evidence), ("short", short_evidence)):
+                source_meta = download_source_video(
+                    source_evidence, output_dir / "production" / f"idea-{int(top_idea['rank']):02d}" / video_format / "source"
+                )
+                print(f"Douyin source downloaded for {video_format}: {source_meta['local_path']} ({source_meta['file_size_bytes']} bytes)")
                 voice = synthesize_plan_item(json_path, int(top_idea["rank"]), video_format)
                 subtitle = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}.srt"
                 target = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}" / f"preview-{video_format}.mp4"
@@ -369,6 +391,8 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
                 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
                 manifest.update({
                     "source_video_metadata": source_meta,
+                    "source_url": source_evidence.get("source_url"),
+                    "source_platform": "Douyin",
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
                     "preview_file": str(rendered),
                     "audio_included": True,
