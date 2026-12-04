@@ -49,12 +49,18 @@ def validate_production_inputs(
         ready = False
         reasons.append(f"source evidence: {exc}")
 
-    speakers = {
-        str(segment.get("speaker", "")).strip()
-        for package in evidence_items
-        for segment in package.get("segments", [])
-        if isinstance(segment, dict) and str(segment.get("speaker", "")).strip()
-    }
+    # Malformed evidence must become a blocked/research-only result, not crash
+    # this preflight step while trying to enumerate a null or non-list segments field.
+    speakers: set[str] = set()
+    for package in evidence_items:
+        segments = package.get("segments")
+        if not isinstance(segments, list):
+            continue
+        for segment in segments:
+            if isinstance(segment, dict):
+                speaker = str(segment.get("speaker", "")).strip()
+                if speaker:
+                    speakers.add(speaker)
     try:
         mapping = _json_object(speaker_map_raw, "speaker map")
         if not mapping:
