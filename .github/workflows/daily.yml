@@ -68,7 +68,7 @@ jobs:
             echo "No valid historical ledger artifact found. Production may prepare drafts, but public upload stays blocked for this run."
           fi
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
