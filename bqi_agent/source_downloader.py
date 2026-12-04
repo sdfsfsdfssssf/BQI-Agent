@@ -4,17 +4,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-# Public platforms with yt-dlp extractors or direct media support. This is a
-# discovery/download allowlist, not a statement that any item is reusable.
+# Production footage is restricted to Douyin share URLs. This allowlist does
+# not grant permission to download, edit, or republish any creator's content.
 SUPPORTED_HOSTS = {
-    "bilibili.com", "www.bilibili.com", "m.bilibili.com",
-    "youtube.com", "www.youtube.com", "youtu.be",
     "douyin.com", "www.douyin.com", "v.douyin.com",
-    "kuaishou.com", "www.kuaishou.com", "v.kuaishou.com",
-    "vimeo.com", "www.vimeo.com", "player.vimeo.com",
-    "dailymotion.com", "www.dailymotion.com", "dai.ly",
-    "archive.org", "www.archive.org",
-    "commons.wikimedia.org",
 }
 
 
@@ -35,8 +28,8 @@ def _validate_evidence(evidence: dict[str, Any]) -> str:
         or parsed.fragment
     ):
         raise ValueError(
-            "URL nguồn phải là HTTPS từ host công khai được hỗ trợ, không có thông tin đăng nhập, "
-            "cổng tùy chỉnh hoặc fragment."
+            "Nguồn footage sản xuất chỉ chấp nhận link HTTPS Douyin công khai; "
+            "không chấp nhận thông tin đăng nhập, cổng tùy chỉnh hoặc fragment."
         )
     if evidence.get("download_authorized") is not True:
         raise ValueError("BLOCKED: nguồn chưa có xác nhận quyền tải/sử dụng.")
@@ -46,7 +39,14 @@ def _validate_evidence(evidence: dict[str, Any]) -> str:
 
 
 def download_source_video(evidence: dict[str, Any], output_dir: str | Path, *, max_filesize: int = 2_000_000_000) -> dict[str, Any]:
-    """Download a public source only with documented reuse authorization; never bypass access controls."""
+    """Download an authorized public Douyin source; never bypass access controls.
+
+    SaveTik is a browser-based paste-and-download service, not a documented
+    automation API. The workflow must not reverse-engineer its private
+    endpoints or claim a SaveTik download occurred. This production adapter
+    uses the public Douyin extractor only when the source owner has authorized
+    download and reuse. If that route is unavailable, the job fails closed.
+    """
     url = _validate_evidence(evidence)
     try:
         import yt_dlp
@@ -54,8 +54,6 @@ def download_source_video(evidence: dict[str, Any], output_dir: str | Path, *, m
         raise RuntimeError("Thiếu yt-dlp; cài requirements-production.txt.") from exc
     folder = Path(output_dir)
     folder.mkdir(parents=True, exist_ok=True)
-    # This folder is dedicated to one source asset. Remove only prior outputs
-    # from this downloader so a failed run can never reuse yesterday's video.
     for stale in [*folder.glob("source.*"), folder / "source-video-metadata.json"]:
         if stale.is_file():
             stale.unlink()
@@ -72,6 +70,6 @@ def download_source_video(evidence: dict[str, Any], output_dir: str | Path, *, m
         if video.stat().st_size > max_filesize:
             video.unlink(missing_ok=True)
             raise RuntimeError("Video vượt giới hạn dung lượng cho phép.")
-        metadata = {"status":"downloaded","source_url":url,"platform":str(evidence.get("platform") or info.get("extractor_key") or ""),"title":str(info.get("title") or ""),"uploader":str(info.get("uploader") or ""),"duration_seconds":info.get("duration"),"video_id":str(info.get("id") or ""),"local_path":str(video),"file_size_bytes":video.stat().st_size,"authorization_basis":str(evidence.get("download_authorization_basis")),"download_method":"yt-dlp public extractor; no cookies/proxy/access-control bypass"}
+        metadata = {"status":"downloaded","source_url":url,"platform":"Douyin","title":str(info.get("title") or ""),"uploader":str(info.get("uploader") or ""),"duration_seconds":info.get("duration"),"video_id":str(info.get("id") or ""),"local_path":str(video),"file_size_bytes":video.stat().st_size,"authorization_basis":str(evidence.get("download_authorization_basis")),"download_method":"yt-dlp public Douyin extractor; no cookies/proxy/access-control bypass","savetik_reference":"https://savetik.io/vi/douyin-video-downloader","savetik_used":False}
     (folder/"source-video-metadata.json").write_text(json.dumps(metadata,ensure_ascii=False,indent=2),encoding="utf-8")
     return metadata
