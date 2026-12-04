@@ -26,6 +26,10 @@ class DailyWorkflowConfigurationTests(unittest.TestCase):
         self.assertIn("BQI_UPLOAD_LEDGER_PATH: input/upload-ledger.json", workflow)
         self.assertIn("retention-days: 90", workflow)
 
+    def test_upload_ledger_restore_is_scoped_to_current_branch(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn(".head_branch == \\\"${GITHUB_REF_NAME}\\\"", workflow)
+
     def test_public_upload_requires_release_gates(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("steps.deliverables.outputs.ready == 'true'", workflow)
