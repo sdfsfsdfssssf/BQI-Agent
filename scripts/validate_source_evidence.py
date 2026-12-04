@@ -71,6 +71,13 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
             "source_url phải là HTTPS từ Douyin (douyin.com, www.douyin.com hoặc v.douyin.com); "
             "không chấp nhận nền tảng khác, thông tin đăng nhập, cổng tùy chỉnh hoặc fragment."
         )
+    source_video_id = str(value.get("source_video_id") or "").strip()
+    if not source_video_id:
+        match = re.search(r"/video/(\\d+)", urlsplit(source_url).path) if source_url else None
+        source_video_id = match.group(1) if match else ""
+    if not re.fullmatch(r"\\d{8,30}", source_video_id):
+        errors.append("Cần source_video_id dạng số (8–30 chữ số), nhất là khi source_url là link rút gọn v.douyin.com.")
+
     if str(value.get("platform", "")).strip().casefold() != "douyin":
         errors.append("platform phải là Douyin; hệ thống sản xuất không nhận nền tảng khác.")
     title = str(value.get("working_title_vi", "")).strip()
