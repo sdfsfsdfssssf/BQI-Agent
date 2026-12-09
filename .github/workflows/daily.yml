@@ -174,7 +174,7 @@ jobs:
 
       - name: Cache local translation model
         if: steps.production_inputs.outputs.ready == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.local/share/argos-translate
           key: argos-zh-vi-${{ runner.os }}-v1
