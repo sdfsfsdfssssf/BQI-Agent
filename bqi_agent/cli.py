@@ -19,7 +19,8 @@ def main() -> int:
     print(f"Accepted ideas: {plan['accepted_count']}")
     print(f"JSON report: {json_path}")
     print(f"Markdown report: {md_path}")
-    print("Publishing: DISABLED" if not plan["publishing_enabled"] else "Publishing: ENABLED")
+    publishing_enabled = bool(plan["publishing_enabled"]) and not args.dry_run
+    print("Publishing: ENABLED" if publishing_enabled else "Publishing: DISABLED")
     return 0
 
 
