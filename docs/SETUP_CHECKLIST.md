@@ -19,6 +19,11 @@ Mở repository `BQI-Agent` → Settings → Secrets and variables → Actions �
 
 **Cổng duyệt tự động cho lịch hằng ngày:** không cần secret `BQI_EDITORIAL_APPROVAL_JSON`. Khi bỏ trống input `editorial_approval_json`, pipeline tự chạy `automated_quality_gate`: chỉ đạt nếu nguồn đã xác minh, có căn cứ quyền tải/sử dụng, đủ phân đoạn, bản dịch do người cung cấp/đã rà soát, kịch bản long + short đầy đủ và tiêu đề hợp lệ. Đây là kiểm tra tự động, không phải xác nhận của con người hoặc bảo đảm tuyệt đối về ngữ nghĩa. Nếu chủ kênh muốn duyệt thủ công, có thể nhập JSON hash-bound trong lần chạy thủ công; JSON sai vẫn bị chặn. Bản dịch máy chưa được rà soát sẽ không qua cổng.
 
+**Nhập trực tiếp khi chạy thủ công (mới):** vào Actions → BQI Daily Video Production and YouTube Publishing → Run workflow. Có hai ô tùy chọn:
+- `source_evidence_json`: dán nguyên JSON object chứa `long_video_source` và `short_video_source`; ô này ưu tiên hơn secret `BQI_SOURCE_EVIDENCE_JSON` trong lần chạy thủ công đó.
+- `tts_speaker_map_json`: dán JSON object ánh xạ chính xác nhãn `speaker` sang tên voice VieNeu; ô này ưu tiên hơn secret `BQI_TTS_SPEAKER_MAP_JSON`.
+Không dán dấu code fence, không bọc toàn bộ JSON trong dấu nháy, không nhập token/khóa OAuth vào các ô này. Hai ô chỉ áp dụng cho lần chạy thủ công, không lưu lại thành secret và không tự cập nhật lịch chạy hằng ngày. Preflight hiện báo vị trí dòng/cột khi JSON sai mà không in nội dung bí mật ra log. Nếu thiếu bằng chứng quyền sử dụng, phân đoạn đã kiểm tra hoặc voice mapping, hệ thống vẫn chặn render/đăng.
+
 ## 2. Source evidence
 
 ### Cloud media intake bằng GitHub Releases
