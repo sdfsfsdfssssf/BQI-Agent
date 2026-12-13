@@ -26,6 +26,8 @@ See [docs/SETUP_CHECKLIST.md](docs/SETUP_CHECKLIST.md) for setup:
 - `YOUTUBE_CLIENT_SECRET`
 - `YOUTUBE_REFRESH_TOKEN`
 
+For a one-off manual run, the GitHub Actions workflow also accepts `source_evidence_json` and `tts_speaker_map_json` inputs, which take precedence over the corresponding repository secrets for that run only. Invalid JSON diagnostics report line/column without printing secret contents. These inputs do not replace the persistent feed/secrets used by the daily schedule.
+
 ## Run locally
 ```bash
 python -m pip install -r requirements.txt
