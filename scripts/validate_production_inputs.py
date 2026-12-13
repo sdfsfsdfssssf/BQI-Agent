@@ -8,9 +8,20 @@ from typing import Any
 
 
 def _json_value(raw: str, label: str) -> Any:
-    value: Any = json.loads(raw)
+    try:
+        value: Any = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"{label} is not valid JSON (line {exc.lineno}, column {exc.colno})"
+        ) from exc
     if isinstance(value, str):
-        value = json.loads(value)
+        try:
+            value = json.loads(value)
+        except json.JSONDecodeError as exc:
+            raise ValueError(
+                f"{label} contains a quoted value that is not valid nested JSON "
+                f"(line {exc.lineno}, column {exc.colno})"
+            ) from exc
     return value
 
 
