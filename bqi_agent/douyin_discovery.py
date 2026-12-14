@@ -6,6 +6,7 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from typing import Any
 
@@ -79,6 +80,68 @@ def _parse_douyin_index_payload(payload: str, query: str, limit: int, base_url: 
     return results
 
 
+def _douyin_bing_rss_fallback(query: str, limit: int) -> list[dict[str, Any]]:
+    """Read Bing's public RSS search results and retain only direct Douyin posts."""
+    search_url = "https://www.bing.com/search?" + urllib.parse.urlencode({
+        "format": "rss",
+        "q": f"site:douyin.com/video {query[:80]}",
+    })
+    request = urllib.request.Request(search_url, headers={
+        "User-Agent": "Mozilla/5.0 (compatible; BQI-Agent/1.0; public RSS search)",
+        "Accept": "application/rss+xml, application/xml, text/xml",
+        "Accept-Language": "zh-CN,zh;q=0.9",
+    })
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            payload = response.read(5_000_000)
+        root = ET.fromstring(payload)
+    except urllib.error.HTTPError as exc:
+        return [{"error": f"Bing RSS returned HTTP {exc.code}.", "query": query}]
+    except Exception as exc:
+        return [{"error": f"Bing RSS failed: {type(exc).__name__}: {exc}", "query": query}]
+
+    results: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in root.findall(".//item"):
+        raw_url = html.unescape((item.findtext("link") or "").strip())
+        title = html.unescape((item.findtext("title") or "").strip())
+        try:
+            parsed = urllib.parse.urlsplit(raw_url)
+            host = (parsed.hostname or "").lower()
+            match = re.search(r"/video/([0-9]{8,30})(?:/|$)", parsed.path)
+            if (parsed.scheme.lower() != "https" or host not in {"douyin.com", "www.douyin.com", "v.douyin.com"}
+                    or parsed.username is not None or parsed.password is not None
+                    or parsed.port is not None or not match):
+                continue
+            video_id = match.group(1)
+            url = f"https://www.douyin.com/video/{video_id}"
+            if url in seen:
+                continue
+            seen.add(url)
+            results.append({
+                "title": title or f"Douyin indexed result for {query} ({video_id})",
+                "description": f"Bing RSS search result for {query}; content and rights remain unverified.",
+                "url": url,
+                "source": "Bing RSS index → Douyin",
+                "platform": "Douyin",
+                "platform_video_id": video_id,
+                "query": query,
+                "language": "zh-CN",
+                "region": "CN",
+                "discovery_type": "douyin_public_search_index_metadata",
+                "content_verified": False,
+                "rights_verified": False,
+                "collected_at": datetime.now(timezone.utc).isoformat(),
+            })
+            if len(results) >= limit:
+                break
+        except ValueError:
+            continue
+    if not results:
+        return [{"error": "Bing RSS returned no direct Douyin video URLs; other platforms are excluded.", "query": query}]
+    return results
+
+
 def _douyin_index_fallback(query: str, limit: int) -> list[dict[str, Any]]:
     """Try public search indexes; returned video URLs must still be Douyin."""
     providers = (
@@ -117,6 +180,10 @@ def _douyin_index_fallback(query: str, limit: int) -> list[dict[str, Any]]:
         if parsed and not parsed[0].get("error"):
             return parsed
         errors.append(f"{name}: {parsed[0].get('error', 'no result')}")
+    bing_results = _douyin_bing_rss_fallback(query, limit)
+    if bing_results and not bing_results[0].get("error"):
+        return bing_results
+    errors.append(f"Bing RSS: {bing_results[0].get('error', 'no result')}")
     return [{
         "error": "No public search index returned a Douyin video URL (" + "; ".join(errors) + "); no anti-bot or login bypass attempted.",
         "query": query,
