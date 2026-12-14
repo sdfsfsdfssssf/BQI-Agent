@@ -1,7 +1,7 @@
 name: BQI Authorized Source Intake
 
 on:
-  # Manual intake: the operator supplies two distinct, checksum-pinned Release assets.
+  # Manual intake: the operator supplies two distinct Release assets; SHA-256 is calculated in CI.
   workflow_dispatch:
     inputs:
       release_tag:
@@ -159,7 +159,7 @@ jobs:
         run: |
           {
             echo "## BQI source intake"
-            echo "This job retrieves the two manually supplied GitHub Release assets, verifies their SHA-256 values and distinctness, creates FFprobe metadata/contact sheets, and drafts Chinese ASR transcripts. It does not establish copyright or reuse permission."
+            echo "This job retrieves the two manually supplied GitHub Release assets, calculates their SHA-256 values and verifies distinctness, creates FFprobe metadata/contact sheets, and drafts Chinese ASR transcripts. It does not establish copyright or reuse permission."
             if [ "${{ steps.translation_model.outcome }}" = "success" ]; then
               echo "Chinese-to-Vietnamese machine translation and timestamp-preserving Vietnamese SRT drafts were generated. Human semantic, speaker and visual alignment review remains required."
             else
