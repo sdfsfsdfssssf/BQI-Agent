@@ -64,6 +64,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg
           python -m pip install --disable-pip-version-check -r requirements-intake.txt
           python -m pip install --disable-pip-version-check -r requirements-production.txt
+          python -m playwright install --with-deps chromium
           ffmpeg -version | head -n 1
           yt-dlp --version
 
