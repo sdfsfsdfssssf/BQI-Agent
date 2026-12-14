@@ -84,6 +84,18 @@ class DouyinSourceIntakeTests(unittest.TestCase):
                     ingest_pair(args)
             self.assertFalse((Path(tmp) / "long.mp4").exists())
 
+    def test_review_only_records_unverified_rights(self):
+        result = validate_input(
+            "long",
+            "https://www.douyin.com/video/1234567890",
+            "1234567890",
+            False,
+            "",
+            review_only=True,
+        )
+        self.assertFalse(result["download_authorized"])
+        self.assertTrue(result["internal_review_only"])
+        self.assertIn("rights unverified", result["download_authorization_basis"])
 
 
 if __name__ == "__main__":
