@@ -390,8 +390,63 @@
       "download_action_available": false,
       "status": "page_reviewed_playback_unverified",
       "review_note": "可保留为AI短剧候选线索（用户允许接收AI来源视频），但不能据此推断复用权；需完整观看并取得可用素材及授权。"
+    },
+    {
+      "platform_video_id": "7705474025220246834",
+      "url": "https://www.douyin.com/jingxuan?modal_id=7705474025220246834",
+      "title_zh": "全城人一夜消失，我被困商场一年。（完整纯享版）第200天，凌晨三点，有人敲门",
+      "creator": "赛博夫子",
+      "published_at": "2026-11-07",
+      "engagement": "页面元数据标注约8506.7K likes；非独立互动数核验",
+      "tags": [
+        "剧情",
+        "末日"
+      ],
+      "discovery_source": "User-supplied Douyin link; public page metadata extraction, 2026-12-14",
+      "page_review": {
+        "inspected_public_page": true,
+        "playback_observed": false,
+        "login_gate_observed": true,
+        "visible_text_summary": "页面标题描述为末日/剧情类：全城人一夜消失，主角被困商场一年；标题提及第200天凌晨有人敲门。",
+        "inspected_at": "2026-12-14",
+        "note": "仅提取到公开标题/描述与元数据。正文显示登录提示；Douyin light page 返回暂无内容/暂无视频，未验证实际画面、声音、完整时长或来源形式。"
+      },
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "download_action_available": false,
+      "status": "page_metadata_only_login_gated",
+      "review_note": "题材可能符合剧情/末日短剧方向，但当前无法检视播放内容或取得MP4。保留为候选线索，不得进入生产或推断可复用。需要文件由创作者提供或 quyền tải/biên tập rõ ràng."
     }
   ],
-  "last_researched_at": "2026-12-14T17:32:00+09:00",
-  "research_note": "Added two public Douyin page-reviewed leads. Page text/metadata review is not playback verification; both remain blocked from download and reuse."
+  "last_researched_at": "2026-12-14T09:00:00+09:00",
+  "research_note": "Reviewed two user-supplied Douyin links. First is a login-gated apocalypse fiction lead with metadata only; second is excluded from the channel's current editorial scope as a real violent case involving minors. Neither yielded a playable MP4 or reuse authorization.",
+  "excluded_candidates": [
+    {
+      "platform_video_id": "7718592264155191801",
+      "url": "https://www.douyin.com/jingxuan?modal_id=7718592264155191801",
+      "title_zh": "为了瓜分同桌微信里的191块钱，三个13岁少年提前挖坑，把人打死埋进坑里",
+      "creator": "绝密新闻1",
+      "published_at": "2026-12-12",
+      "tags": [
+        "大案纪实",
+        "真实案件记录",
+        "抖来普法",
+        "案件故事解说"
+      ],
+      "discovery_source": "User-supplied Douyin link; public page metadata and visible text extraction, 2026-12-14",
+      "page_review": {
+        "inspected_public_page": true,
+        "playback_observed": false,
+        "login_gate_observed": true,
+        "visible_text_summary": "真实案件讲述，涉及13岁未成年人受害者与未成年人嫌疑人，页面文字描述了致命暴力犯罪。",
+        "inspected_at": "2026-12-14",
+        "note": "仅页面文字/元数据，未验证实际播放。"
+      },
+      "editorial_status": "excluded",
+      "exclusion_reason": "真实暴力案件题材，涉及未成年人受害者和嫌疑人；不符合 BQI.P11 当前以中国剧情短剧、娱乐和喜剧为主的内容方向。",
+      "download_authorized": false,
+      "reuse_rights_verified": false
+    }
+  ]
 }
