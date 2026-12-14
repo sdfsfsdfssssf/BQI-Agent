@@ -78,5 +78,41 @@ class DouyinDiscoveryTests(unittest.TestCase):
         rows = douyin_public_search("搞笑短剧", 5)
         self.assertEqual([x["platform_video_id"] for x in rows], ["7712345678901234567"])
 
+    @patch("bqi_agent.douyin_discovery.urllib.request.urlopen")
+    def test_uses_public_search_index_fallback_and_returns_douyin_only(self, urlopen):
+        class Response:
+            def __init__(self, payload): self.payload = payload
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, _limit): return self.payload
+        urlopen.side_effect = [
+            Response(b"<html>search shell without public video ids</html>"),
+            Response(b'<a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.douyin.com%2Fvideo%2F7718053249735003455">高分短剧</a>'),
+        ]
+        rows = douyin_public_search("中国微短剧", 5)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["platform"], "Douyin")
+        self.assertEqual(rows[0]["platform_video_id"], "7718053249735003455")
+        self.assertEqual(rows[0]["url"], "https://www.douyin.com/video/7718053249735003455")
+        self.assertEqual(rows[0]["title"], "高分短剧")
+        self.assertFalse(rows[0]["content_verified"])
+        self.assertFalse(rows[0]["rights_verified"])
+        self.assertEqual(urlopen.call_count, 2)
+
+    @patch("bqi_agent.douyin_discovery.urllib.request.urlopen")
+    def test_public_search_index_rejects_non_douyin_video_hosts(self, urlopen):
+        class Response:
+            def __init__(self, payload): self.payload = payload
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, _limit): return self.payload
+        urlopen.side_effect = [
+            Response(b"<html>search shell without public video ids</html>"),
+            Response(b'<a class="result__a" href="https://www.bilibili.com/video/BV1234567890">not Douyin</a>'),
+        ]
+        rows = douyin_public_search("中国微短剧", 5)
+        self.assertIn("no valid Douyin video URLs", rows[0]["error"])
+        self.assertEqual(urlopen.call_count, 2)
+
     def test_empty_query_returns_empty(self):
         self.assertEqual(douyin_public_search(" "), [])
