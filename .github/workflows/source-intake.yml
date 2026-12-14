@@ -1,19 +1,35 @@
-name: BQI Authorized Source Intake
+name: BQI Douyin-only Source Intake
 
 on:
-  # Manual intake: the operator supplies two distinct Release assets; SHA-256 is calculated in CI.
   workflow_dispatch:
     inputs:
-      release_tag:
-        description: "GitHub Release tag containing the two source videos"
+      long_douyin_url:
+        description: "HTTPS share/video URL for the long video (Douyin only)"
         required: true
         type: string
-      long_asset_name:
-        description: "Exact video asset filename for the long video"
+      long_douyin_video_id:
+        description: "Numeric Douyin video ID for the long video"
         required: true
         type: string
-      short_asset_name:
-        description: "Exact video asset filename for the Short (must be a different video)"
+      short_douyin_url:
+        description: "A different HTTPS Douyin URL for the Short"
+        required: true
+        type: string
+      short_douyin_video_id:
+        description: "Different numeric Douyin video ID for the Short"
+        required: true
+        type: string
+      confirm_reuse_rights:
+        description: "Confirm you own or have permission to download, edit and reuse BOTH videos"
+        required: true
+        type: boolean
+        default: false
+      long_rights_basis:
+        description: "Specific truthful basis for using the long-video source (ownership/license/creator permission)"
+        required: true
+        type: string
+      short_rights_basis:
+        description: "Specific truthful basis for using the Short source (ownership/license/creator permission)"
         required: true
         type: string
 
@@ -21,149 +37,85 @@ permissions:
   contents: read
 
 concurrency:
-  group: bqi-authorized-source-intake
+  group: bqi-douyin-source-intake
   cancel-in-progress: false
 
 jobs:
-  inspect-authorized-release-assets:
+  inspect-douyin-sources:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install media inspection tools
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements-intake.txt
+            requirements-production.txt
+
+      - name: Install FFmpeg and Douyin downloader
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m pip install --disable-pip-version-check -r requirements-intake.txt
+          python -m pip install --disable-pip-version-check -r requirements-production.txt
           ffmpeg -version | head -n 1
-          ffprobe -version | head -n 1
+          yt-dlp --version
 
-      - name: Download and verify the two supplied Release originals
+      - name: Download two distinct public Douyin videos only
         env:
-          RELEASE_TAG: ${{ inputs.release_tag }}
-          LONG_ASSET_NAME: ${{ inputs.long_asset_name }}
-          SHORT_ASSET_NAME: ${{ inputs.short_asset_name }}
+          LONG_URL: ${{ inputs.long_douyin_url }}
+          LONG_ID: ${{ inputs.long_douyin_video_id }}
+          SHORT_URL: ${{ inputs.short_douyin_url }}
+          SHORT_ID: ${{ inputs.short_douyin_video_id }}
+          RIGHTS_CONFIRMED: ${{ inputs.confirm_reuse_rights }}
+          LONG_RIGHTS_BASIS: ${{ inputs.long_rights_basis }}
+          SHORT_RIGHTS_BASIS: ${{ inputs.short_rights_basis }}
         run: |
-          python - <<'PY'
-          import hashlib, json, os, pathlib, re, urllib.request
-          repo = "sdfsfsdfssssf/BQI-Agent"
-          tag = os.environ["RELEASE_TAG"].strip()
-          expected = [
-              ("long", os.environ["LONG_ASSET_NAME"].strip()),
-              ("short", os.environ["SHORT_ASSET_NAME"].strip()),
-          ]
-          if not re.fullmatch(r"[A-Za-z0-9._-]{1,100}", tag):
-              raise SystemExit("Invalid GitHub Release tag.")
-          names = [name for _, name in expected]
-          if len(set(names)) != 2:
-              raise SystemExit("Long and Short must use two different Release asset filenames.")
-          for label, name in expected:
-              if (not name or name != pathlib.PurePosixPath(name).name
-                      or pathlib.PurePosixPath(name).suffix.lower() != ".mp4"):
-                  raise SystemExit(f"{label}: asset name must be a plain video filename.")
-          out = pathlib.Path("source-intake")
-          out.mkdir(exist_ok=True)
-          report = {"release_tag": tag, "assets": []}
-          for label, name in expected:
-              url = f"https://github.com/{repo}/releases/download/{tag}/{name}"
-              req = urllib.request.Request(url, headers={
-                  "Accept": "application/octet-stream",
-                  "User-Agent": "BQI-Agent-authorized-source-intake",
-              })
-              path = out / name
-              digest = hashlib.sha256()
-              total = 0
-              with urllib.request.urlopen(req, timeout=120) as response, path.open("wb") as handle:
-                  while True:
-                      chunk = response.read(1024 * 1024)
-                      if not chunk:
-                          break
-                      total += len(chunk)
-                      if total > 2 * 1024 * 1024 * 1024:
-                          raise SystemExit(f"Asset exceeds 2 GiB safety limit: {name}")
-                      digest.update(chunk)
-                      handle.write(chunk)
-              actual = digest.hexdigest()
-              report["assets"].append({
-                  "role": label, "name": name, "size": total, "sha256": actual,
-                  "verification": "downloaded_and_hashed", "download_url": url
-              })
-          if report["assets"][0]["sha256"] == report["assets"][1]["sha256"]:
-              raise SystemExit("Long and Short assets have identical SHA-256; distinct source videos are required.")
-          (out / "intake-verification.json").write_text(
-              json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
-          )
-          print(json.dumps(report, ensure_ascii=False, indent=2))
-          PY
+          if [ "$RIGHTS_CONFIRMED" != "true" ]; then
+            echo "::error::Reuse-rights confirmation is required. No download was attempted."
+            exit 1
+          fi
+          python scripts/douyin_source_intake.py \
+            --long-url "$LONG_URL" --long-id "$LONG_ID" \
+            --short-url "$SHORT_URL" --short-id "$SHORT_ID" \
+            --rights-confirmed \
+            --long-rights-basis "$LONG_RIGHTS_BASIS" \
+            --short-rights-basis "$SHORT_RIGHTS_BASIS" \
+            --output-dir source-intake
 
-      - name: Probe media and extract review contact sheets
+      - name: Probe source files and build contact sheets
         run: |
           mkdir -p source-intake/inspection
           for video in source-intake/*.mp4; do
-            [ -f "$video" ] || continue
             base="$(basename "$video" .mp4)"
             ffprobe -v error -show_entries format=duration,size:stream=codec_name,width,height,codec_type -of json "$video" > "source-intake/inspection/$base.ffprobe.json"
-            duration="$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$video")"
-            ffmpeg -hide_banner -loglevel error -i "$video" -vf "fps=1/20,scale=480:-1,tile=3x3" -frames:v 1 "source-intake/inspection/$base-contact-sheet.jpg"
-            echo "Inspected $base; duration=$duration seconds"
+            ffmpeg -hide_banner -loglevel error -y -i "$video" -vf "fps=1/20,scale=480:-1,tile=3x3" -frames:v 1 "source-intake/inspection/$base-contact-sheet.jpg"
           done
 
-      - name: Install free CPU Chinese speech recognition
-        run: |
-          python -m pip install --disable-pip-version-check -r requirements-intake.txt
+      - name: Create Chinese ASR draft transcripts
+        timeout-minutes: 35
+        run: python scripts/transcribe_source_intake.py source-intake base
 
-      - name: Create Chinese ASR transcript drafts
-        timeout-minutes: 25
-        run: |
-          python scripts/transcribe_source_intake.py source-intake base
-
-      - name: Install local Chinese to Vietnamese translation model
-        id: translation_model
-        continue-on-error: true
-        run: |
-          python -m pip install --disable-pip-version-check -r requirements-translation.txt
-          python scripts/install_translation_model.py
-
-      - name: Translate ASR drafts and preserve subtitle timestamps
-        if: steps.translation_model.outcome == 'success'
-        run: |
-          python scripts/translate_asr_drafts.py source-intake/transcripts source-intake/translations
-
-      - name: Build heuristic translation QA report
-        if: steps.translation_model.outcome == 'success'
-        run: python scripts/translation_quality_report.py source-intake/translations source-intake/translation-qa
-
-      - name: Prepare editable character dubbing cue sheets
-        if: steps.translation_model.outcome == 'success'
-        run: python scripts/prepare_dubbing_cues.py source-intake/translations source-intake/dubbing-cues
-
-      - name: Build sampled visual and subtitle alignment review boards
-        if: always() && steps.translation_model.outcome != 'skipped'
-        run: python scripts/build_visual_review_board.py source-intake --max-frames 36
-
-      - name: Generate human-editable footage selection sheets
-        if: success() && steps.translation_model.outcome != 'skipped'
-        run: python scripts/build_footage_selection_templates.py source-intake/visual-review source-intake/selection-templates
-
-      - name: Upload originals, inspection images, ASR, translation QA, dubbing cue sheets and visual review boards
+      - name: Upload Douyin originals, manifest, inspection and ASR drafts
         uses: actions/upload-artifact@v4
         with:
-          name: bqi-authorized-source-intake-${{ github.run_id }}
+          name: bqi-douyin-source-intake-${{ github.run_id }}
           path: source-intake/
           if-no-files-found: error
           retention-days: 14
 
-      - name: Summarize intake
+      - name: Summarize
         if: always()
         run: |
           {
-            echo "## BQI source intake"
-            echo "This job retrieves the two manually supplied GitHub Release assets, calculates their SHA-256 values and verifies distinctness, creates FFprobe metadata/contact sheets, and drafts Chinese ASR transcripts. It does not establish copyright or reuse permission."
-            if [ "${{ steps.translation_model.outcome }}" = "success" ]; then
-              echo "Chinese-to-Vietnamese machine translation and timestamp-preserving Vietnamese SRT drafts were generated. Human semantic, speaker and visual alignment review remains required."
-            else
-              echo "Chinese ASR was generated. Local translation model installation did not complete; Vietnamese draft translation was skipped without failing source inspection."
-            fi
-            echo "This workflow does not render finished videos or publish to YouTube."
+            echo "## BQI Douyin-only source intake"
+            echo "This workflow accepts only two distinct HTTPS Douyin URLs and rejects other platforms, duplicate IDs, and identical downloaded media."
+            echo "It does not bypass login, anti-bot, region, private-content, or other access controls."
+            echo "A successful download is not a copyright/license determination. Human content, translation, speaker, visual-sync and rights review remain separate."
+            echo "No finished video is rendered and no YouTube upload is performed."
           } >> "$GITHUB_STEP_SUMMARY"
