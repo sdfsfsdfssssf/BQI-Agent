@@ -11,6 +11,7 @@ on:
       - scripts/translate_asr_drafts.py
       - scripts/build_visual_review_board.py
       - scripts/translation_quality_report.py
+      - scripts/prepare_dubbing_cues.py
   workflow_dispatch:
   schedule:
     - cron: "30 1 * * *"
@@ -128,11 +129,15 @@ jobs:
         if: steps.translation_model.outcome == 'success'
         run: python scripts/translation_quality_report.py source-intake/translations source-intake/translation-qa
 
+      - name: Prepare editable character dubbing cue sheets
+        if: steps.translation_model.outcome == 'success'
+        run: python scripts/prepare_dubbing_cues.py source-intake/translations source-intake/dubbing-cues
+
       - name: Build sampled visual and subtitle alignment review boards
         if: always() && steps.translation_model.outcome != 'skipped'
         run: python scripts/build_visual_review_board.py source-intake --max-frames 36
 
-      - name: Upload originals, inspection images, ASR, translation QA and visual review boards
+      - name: Upload originals, inspection images, ASR, translation QA, dubbing cue sheets and visual review boards
         uses: actions/upload-artifact@v4
         with:
           name: bqi-authorized-source-intake-${{ github.run_id }}
