@@ -1,0 +1,109 @@
+{
+  "generated_at": "2026-12-14",
+  "platform": "Douyin",
+  "purpose": "Discovery leads only; not production source evidence",
+  "policy": {
+    "content_verified": false,
+    "download_authorized": false,
+    "reuse_rights_verified": false,
+    "origin_status": "unknown_until_direct_review",
+    "note": "Public search metadata does not establish video contents, creator identity, license, or permission to download/edit/reuse. Do not feed these records into production until separately reviewed and authorized."
+  },
+  "candidates": [
+    {
+      "platform_video_id": "7717889102493797670",
+      "url": "https://www.douyin.com/video/7717889102493797670",
+      "title_zh": "实习生拿我工牌订房，却不知我已离职",
+      "tags": [
+        "职场",
+        "反转",
+        "AI短剧"
+      ],
+      "published_at": "2026-12-12 09:00",
+      "discovery_query": "搞笑短剧 现代都市",
+      "ai_label_seen_in_title_or_tags": true,
+      "creator": "unknown",
+      "engagement": "not available in returned search snippet",
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "status": "candidate_only"
+    },
+    {
+      "platform_video_id": "7718605952588574825",
+      "url": "https://www.douyin.com/video/7718605952588574825",
+      "title_zh": "万万没想到，不是自家门",
+      "tags": [
+        "都市生活影视剧推荐",
+        "情侣日常互动",
+        "ai短剧剧本",
+        "抖音二创激励计划"
+      ],
+      "published_at": "2026-12-13 10:13",
+      "discovery_query": "搞笑短剧 现代都市",
+      "ai_label_seen_in_title_or_tags": true,
+      "creator": "search snippet reports 3,068 followers and 78,000 likes; creator name unavailable",
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "status": "candidate_only"
+    },
+    {
+      "platform_video_id": "7710940609204285027",
+      "url": "https://www.douyin.com/video/7710940609204285027",
+      "title_zh": "我就想要点黄的白的红票子，咋就这么难呢",
+      "tags": [
+        "打工夫妻日常",
+        "原创短剧",
+        "夫妻搞笑",
+        "反转",
+        "出租屋生活"
+      ],
+      "published_at": "2026-11-22 18:27",
+      "discovery_query": "反转短剧 家庭短剧 喜剧",
+      "ai_label_seen_in_title_or_tags": false,
+      "creator": "阿刘打工趣事",
+      "engagement": "1,197 followers; 14,000 likes (search snippet)",
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "status": "candidate_only"
+    },
+    {
+      "platform_video_id": "7718681089216187690",
+      "url": "https://www.douyin.com/video/7718681089216187690",
+      "title_zh": "〖短剧强推〗职场逆袭，高分短剧，免费直通结局！",
+      "tags": [
+        "职场逆袭",
+        "短剧推荐"
+      ],
+      "published_at": "2026-12-13 15:04",
+      "discovery_query": "职场短剧 喜剧",
+      "ai_label_seen_in_title_or_tags": false,
+      "creator": "杭州鸥小溪官方号",
+      "engagement": "39,000 followers; 542,000 likes (search snippet)",
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "status": "candidate_only"
+    },
+    {
+      "platform_video_id": "7718250015310794025",
+      "url": "https://www.douyin.com/video/7718250015310794025",
+      "title_zh": "〖热播短剧〗超火爆都市短剧，开局精彩，集集惊喜",
+      "tags": [
+        "都市短剧",
+        "短剧推荐"
+      ],
+      "published_at": "2026-12-12 11:12",
+      "discovery_query": "中国微短剧 现代都市短剧",
+      "ai_label_seen_in_title_or_tags": false,
+      "creator": "小美短剧场",
+      "engagement": "5,234,000 followers; 60,400,000 likes (search snippet)",
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "status": "candidate_only"
+    }
+  ]
+}
