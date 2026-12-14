@@ -9,7 +9,7 @@ Workflow `.github/workflows/daily.yml` nối research → xác minh nội dung n
 - Video dài: 16:9, H.264, AAC, phụ đề nhúng; chỉ dùng `long_video_source`.
 - Short: 9:16, H.264, AAC, phụ đề nhúng; chỉ dùng `short_video_source`. Pipeline từ chối hai URL trùng nhau và không chia/crop lại cùng một clip.
 - Chấp nhận phim người đóng (`live_action`), hoạt hình (`animation`), video AI tạo sinh (`ai_generated`) và footage/nhãn nguồn chưa xác định (`unknown`). Ghi đúng nhãn đã biết; không tự suy đoán hoặc biến `unknown` thành đã xác minh. Yêu cầu người vận hành xem trực tiếp footage (`human_visual_reviewed: true`).
-- Không tạo cảnh video bằng AI, không thay footage bằng stock, slideshow hoặc thẻ minh họa.
+- Cho phép tiếp nhận footage AI tạo sinh và footage có nhãn loại/nguồn gốc `unknown`; không tự tạo cảnh AI mới trong bước dựng. Không thay footage nguồn bằng stock, slideshow hoặc thẻ minh họa.
 - Nhân vật phải có preset voice riêng; còn speaker chưa map sẽ chặn upload.
 - Bản dịch máy chưa được người kiểm tra sẽ không qua automated quality gate.
 - RSS chỉ dùng làm tín hiệu tìm kiếm. URL nguồn để tải và dựng bắt buộc phải là link Douyin, không được lấy URL từ bài báo hoặc nền tảng khác.
@@ -21,7 +21,7 @@ Workflow `.github/workflows/daily.yml` nối research → xác minh nội dung n
 ## Required GitHub Actions secrets
 See [docs/SETUP_CHECKLIST.md](docs/SETUP_CHECKLIST.md) for setup:
 - `BQI_SOURCE_EVIDENCE_FEED_URL` (nếu dùng): feed chỉ được chứa các gói nguồn Douyin hợp lệ.
-- `BQI_SOURCE_EVIDENCE_JSON`: một JSON object schema v2, có `matched_trend_title`/`matched_trend_url` ở cấp ngoài và hai object `long_video_source`, `short_video_source`. Mỗi object phải có link Douyin khác nhau, tối thiểu 6 phân đoạn, bản dịch do người cung cấp/kiểm tra và căn cứ quyền tải-biên tập-tái sử dụng.
+- `BQI_SOURCE_EVIDENCE_JSON`: một JSON object schema v2, có `matched_trend_title`/`matched_trend_url` ở cấp ngoài và hai object `long_video_source`, `short_video_source`. Mỗi object phải có link Douyin khác nhau, phân loại footage/nhãn AI có thể là `unknown`, tối thiểu 6 phân đoạn, bản dịch do người cung cấp/kiểm tra và căn cứ quyền tải-biên tập-tái sử dụng.
 - `BQI_TTS_SPEAKER_MAP_JSON`
 - `YOUTUBE_CLIENT_ID`
 - `YOUTUBE_CLIENT_SECRET`
