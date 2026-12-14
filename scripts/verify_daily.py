@@ -53,8 +53,6 @@ def verify_plan(plan_path: str | Path, formats: tuple[str, ...] = ("long", "shor
     errors: list[str] = []
     production = plan_file.parent / "production"
 
-    if not formats or any(fmt not in {"long", "short"} for fmt in formats):
-        raise ValueError("formats must contain long and/or short")
     for fmt in formats:
         stem = f"idea-{rank:02d}-{fmt}"
         video = production / stem / f"preview-{fmt}.mp4"
