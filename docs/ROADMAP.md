@@ -5,7 +5,7 @@
 - [x] Thu thập metadata xu hướng qua RSS công khai
 - [x] Chấm điểm và loại trừ chủ đề không phù hợp
 - [x] Tạo báo cáo JSON/Markdown
-- [x] Lên lịch chạy GitHub Actions hằng ngày (chưa xác nhận lần chạy đầu tiên)
+- [x] Lên lịch chạy GitHub Actions hằng ngày (đã xác nhận nhiều lượt chạy thực tế; các lượt hiện tại ở chế độ nghiên cứu khi thiếu nguồn)
 
 ## Phase 2 – Script studio (đã có bản nền)
 - [x] Tạo dàn ý video dài và Short theo từng chủ đề
@@ -43,3 +43,18 @@
 
 ## Nguyên tắc bắt buộc
 Không tải lại hoặc tái sử dụng video bên thứ ba khi chưa có quyền. Không tìm cách né Content ID. Không tự nhận đã sản xuất, đăng hoặc tạo doanh thu nếu chưa có xác nhận từ API.
+
+
+## Trạng thái vận hành đã đối chiếu — 2026-12-14
+
+- [x] CI trên `main` chạy thành công sau các thay đổi kiểm tra độc lập video dài/Short và xuất bản từng định dạng (hai lượt gần nhất đều `success`).
+- [x] Workflow hằng ngày đã chạy thực tế; lượt ngày 2026-12-14 thu thập 56 mục metadata, trong đó 0 mục đạt bộ lọc chủ đề và 0 gói source evidence được chấp nhận.
+- [x] Cổng fail-closed đã hoạt động: không cài FFmpeg/TTS, không tạo MP4 và không gọi bước upload khi thiếu đầu vào sản xuất hợp lệ.
+- [x] Hai lead Douyin hài công sở đã được xem trực tiếp; cả hai vẫn là `reviewed_candidate_not_authorized` vì không có thao tác tải thông thường hoặc bằng chứng cấp quyền tái sử dụng.
+- [x] Cặp MP4 cũ đã qua kiểm tra checksum/giải mã nhưng bị giữ lại vì nội dung có chủ đề tôn giáo, trái bộ lọc kênh hiện tại; ASR chưa được người kiểm tra và không được dùng để dựng.
+- [ ] Cải thiện discovery Douyin để trả về các ứng viên phù hợp, có metadata đủ dùng thay vì chỉ dựa vào RSS.
+- [ ] Có hai tệp MP4 nguồn riêng biệt, được cung cấp hợp lệ cho video dài và Short; không dùng lại cùng một video/đoạn cảnh cho hai định dạng.
+- [ ] Hoàn tất đối chiếu lời thoại tiếng Trung, bản dịch tiếng Việt, người nói/ánh xạ giọng và căn chỉnh hình–tiếng trên footage thực tế.
+- [ ] Render hai bản MP4 riêng, chạy QC thực tế và kiểm thử upload private; public publishing vẫn tắt cho đến khi chủ kênh duyệt.
+
+> Lưu ý: trạng thái `success` của workflow nghiên cứu chỉ xác nhận job nghiên cứu và kiểm tra đã hoàn tất; không có nghĩa video đã được dựng hoặc đăng. Lượt chạy 2026-12-14 là `RESEARCH ONLY`, không tạo MP4.
