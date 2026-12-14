@@ -21,7 +21,7 @@ class SourceReviewDraftTests(unittest.TestCase):
     def test_builds_unverified_human_review_draft_from_public_captions(self):
         draft = build_source_review_draft(
             trend_title="A discovered China trend",
-            source_url="https://www.bilibili.com/video/BV1234567890",
+            source_url="https://www.douyin.com/video/1234567890",
             subtitle_check=self._subtitle_check(),
         )
         self.assertIsNotNone(draft)
@@ -37,22 +37,27 @@ class SourceReviewDraftTests(unittest.TestCase):
     def test_rejects_fewer_than_six_usable_caption_cues(self):
         draft = build_source_review_draft(
             trend_title="A discovered China trend",
-            source_url="https://www.bilibili.com/video/BV1234567890",
+            source_url="https://www.douyin.com/video/1234567890",
             subtitle_check=self._subtitle_check(5),
         )
         self.assertIsNone(draft)
 
-    def test_rejects_unverified_or_non_https_sources(self):
+    def test_rejects_unverified_or_non_douyin_sources(self):
         self.assertIsNone(build_source_review_draft(
             trend_title="A discovered China trend",
             source_url="http://www.bilibili.com/video/BV1234567890",
+            subtitle_check=self._subtitle_check(),
+        ))
+        self.assertIsNone(build_source_review_draft(
+            trend_title="A discovered China trend",
+            source_url="https://www.bilibili.com/video/BV1234567890",
             subtitle_check=self._subtitle_check(),
         ))
         invalid = self._subtitle_check()
         invalid["status"] = "no_public_subtitles"
         self.assertIsNone(build_source_review_draft(
             trend_title="A discovered China trend",
-            source_url="https://www.bilibili.com/video/BV1234567890",
+            source_url="https://www.douyin.com/video/1234567890",
             subtitle_check=invalid,
         ))
 
