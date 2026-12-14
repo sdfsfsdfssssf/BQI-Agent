@@ -48,7 +48,8 @@ class BuildFootageEditPlanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             csv_path = self._fixture(root)
-            rows = list(csv.DictReader(csv_path.open(encoding="utf-8")))
+            with csv_path.open(encoding="utf-8", newline="") as handle:
+                rows = list(csv.DictReader(handle))
             rows[0]["voice_id"] = ""
             with csv_path.open("w", encoding="utf-8", newline="") as handle:
                 writer = csv.DictWriter(handle, fieldnames=rows[0].keys())
