@@ -114,10 +114,17 @@ def attach_automated_quality_approval(scripts: dict[str, Any], evidence: dict[st
         str(source.get("source_url", "")).strip()
         for source in source_packages if isinstance(source, dict)
     ]
+    source_media_urls = [
+        str(source.get("media_download_url", "")).strip()
+        for source in source_packages if isinstance(source, dict) and source.get("media_download_url")
+    ]
+    distinct_media = not (len(source_media_urls) == 2
+                          and source_media_urls[0].casefold() == source_media_urls[1].casefold())
     source_verified = (
         len(source_packages) == 2
         and len(source_urls) == 2
         and len(set(source_urls)) == 2
+        and distinct_media
         and all(source_package_passes(source) for source in source_packages)
     )
     human_translation = translation_status in {"human_supplied", "human_reviewed", "human_verified"}
