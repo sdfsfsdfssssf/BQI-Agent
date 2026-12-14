@@ -35,9 +35,9 @@ def _douyin_index_fallback(query: str, limit: int) -> list[dict[str, Any]]:
 
     results: list[dict[str, Any]] = []
     seen: set[str] = set()
-    anchors = re.findall(r"<a\\b[^>]*href=[\\\"']([^\\\"']+)[\\\"'][^>]*>(.*?)</a>", payload, flags=re.I | re.S)
+    anchors = re.findall(r"<a\b[^>]*href=[\"']([^\"']+)[\"'][^>]*>(.*?)</a>", payload, flags=re.I | re.S)
     candidates = [href for href, _title in anchors]
-    candidates.extend(re.findall(r"https?://[^\\s\\\"'<>]*douyin\\.com/video/[0-9]{8,30}[^\\s\\\"'<>]*", html.unescape(payload), flags=re.I))
+    candidates.extend(re.findall(r"https?://[^\s\"'<>]*douyin\.com/video/[0-9]{8,30}[^\s\"'<>]*", html.unescape(payload), flags=re.I))
     for href in candidates:
         href = html.unescape(href.strip())
         if href.startswith("//"):
