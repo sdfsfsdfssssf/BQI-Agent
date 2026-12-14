@@ -135,6 +135,45 @@ class PublishDailyTests(unittest.TestCase):
                 for entry in ledger["entries"]
             ))
 
+
+    def test_ledger_records_distinct_long_and_short_source_urls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._ready(root)
+            plan = self._approved_plan(root)
+            data = json.loads(plan.read_text(encoding="utf-8"))
+            data["ideas"][0]["scripts"]["source_evidence"] = {
+                "long_video_source": {"source_url": "https://www.douyin.com/video/1111111111111111111"},
+                "short_video_source": {"source_url": "https://www.douyin.com/video/2222222222222222222"},
+            }
+            digest = scripts_sha256(data["ideas"][0]["scripts"])
+            for format_key in ("long_video", "short_video"):
+                data["ideas"][0]["scripts"][format_key]["approval"]["script_sha256"] = digest
+            plan.write_text(json.dumps(data), encoding="utf-8")
+            manifest_dir = root / "production"
+            manifest_dir.mkdir()
+            for fmt, video_id in (("long", "1111111111111111111"), ("short", "2222222222222222222")):
+                (manifest_dir / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
+                    "source_video_metadata": {
+                        "platform": "Douyin",
+                        "video_id": video_id,
+                        "source_url": f"https://www.douyin.com/video/{video_id}",
+                    }
+                }), encoding="utf-8")
+            env = self._env()
+            ledger_path = root / "upload-ledger.json"
+            env["BQI_UPLOAD_LEDGER_PATH"] = str(ledger_path)
+            with patch("scripts.publish_daily.upload_approved_plan_item", side_effect=[
+                {"upload_status": "uploaded", "video_id": "long123"},
+                {"upload_status": "uploaded", "video_id": "short123"},
+            ]):
+                result = publish_daily(root, env)
+            self.assertEqual(result["status"], "uploaded")
+            ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+            by_format = {entry["format"]: entry["source_url"] for entry in ledger["entries"]}
+            self.assertEqual(by_format["long"], "https://www.douyin.com/video/1111111111111111111")
+            self.assertEqual(by_format["short"], "https://www.douyin.com/video/2222222222222222222")
+
     def test_uncertain_upload_is_persisted_and_blocks_retry(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

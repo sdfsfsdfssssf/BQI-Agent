@@ -8,11 +8,12 @@ Workflow `.github/workflows/daily.yml` nối research → xác minh nội dung n
 - Nguồn footage sản xuất: **chỉ Douyin** (douyin.com, www.douyin.com, v.douyin.com). Các nền tảng khác bị từ chối ở cả bước kiểm tra evidence và downloader.
 - Video dài: 16:9, H.264, AAC, phụ đề nhúng; chỉ dùng `long_video_source`.
 - Short: 9:16, H.264, AAC, phụ đề nhúng; chỉ dùng `short_video_source`. Pipeline từ chối hai URL trùng nhau và không chia/crop lại cùng một clip.
-- Không tạo cảnh video bằng AI, không thay footage bằng stock, slideshow hoặc thẻ minh họa.
+- Chấp nhận phim người đóng (`live_action`), hoạt hình (`animation`), video AI tạo sinh (`ai_generated`) và footage/nhãn nguồn chưa xác định (`unknown`). Ghi đúng nhãn đã biết; không tự suy đoán hoặc biến `unknown` thành đã xác minh. Yêu cầu người vận hành xem trực tiếp footage (`human_visual_reviewed: true`).
+- Cho phép tiếp nhận footage AI tạo sinh và footage có nhãn loại/nguồn gốc `unknown`; không tự tạo cảnh AI mới trong bước dựng. Không thay footage nguồn bằng stock, slideshow hoặc thẻ minh họa.
 - Nhân vật phải có preset voice riêng; còn speaker chưa map sẽ chặn upload.
 - Bản dịch máy chưa được người kiểm tra sẽ không qua automated quality gate.
 - RSS chỉ dùng làm tín hiệu tìm kiếm. URL nguồn để tải và dựng bắt buộc phải là link Douyin, không được lấy URL từ bài báo hoặc nền tảng khác.
-- Nguồn phải có căn cứ quyền tải, biên tập và tái sử dụng. Link công khai hoặc tải được không tự chứng minh có quyền.
+- Nguồn phải có căn cứ quyền tải, biên tập và tái sử dụng trước khi đăng. Nhãn AI hoặc nguồn gốc không rõ không tự động loại video khỏi khâu tiếp nhận/biên tập, nhưng cũng không chứng minh quyền tái sử dụng; hệ thống không được tự đánh dấu `download_authorized: true` khi chưa có căn cứ.
 - SaveTik là công cụ web yêu cầu dán link và bấm tải. Trang công khai không cung cấp API tự động được tài liệu hóa; hệ thống không được gọi endpoint riêng tư, giả lập vượt kiểm soát, hoặc tuyên bố đã tải qua SaveTik khi chưa thực hiện. Tham chiếu: https://savetik.io/vi/douyin-video-downloader
 - Thứ tự lấy media: tệp video do chủ sở hữu cung cấp (`provided_media_path`) → GitHub Release asset công khai được ghim bằng tag/tên tệp/SHA-256 → yt-dlp với extractor Douyin công khai. Release asset được tải theo đúng repository/tag/tên asset, stream có giới hạn dung lượng và kiểm tra SHA-256 trước khi dùng. Không commit MP4 vào Git; không gọi website downloader tự động hoặc API riêng tư. Nếu asset thiếu, sai checksum hoặc các phương thức khác không có media hợp lệ, job BLOCK.
 - Lịch tự động không đăng công khai. Public upload chỉ khi chủ kênh chủ động chạy workflow thủ công và bật publish sau khi kiểm tra.
@@ -20,7 +21,7 @@ Workflow `.github/workflows/daily.yml` nối research → xác minh nội dung n
 ## Required GitHub Actions secrets
 See [docs/SETUP_CHECKLIST.md](docs/SETUP_CHECKLIST.md) for setup:
 - `BQI_SOURCE_EVIDENCE_FEED_URL` (nếu dùng): feed chỉ được chứa các gói nguồn Douyin hợp lệ.
-- `BQI_SOURCE_EVIDENCE_JSON`: một JSON object schema v2, có `matched_trend_title`/`matched_trend_url` ở cấp ngoài và hai object `long_video_source`, `short_video_source`. Mỗi object phải có link Douyin khác nhau, tối thiểu 6 phân đoạn, bản dịch do người cung cấp/kiểm tra và căn cứ quyền tải-biên tập-tái sử dụng.
+- `BQI_SOURCE_EVIDENCE_JSON`: một JSON object schema v2 hoặc array các object độc lập; mỗi object có hai object `long_video_source`, `short_video_source`. `matched_trend_title`/`matched_trend_url` là tùy chọn với cặp nguồn do chủ kênh cung cấp; pipeline gắn nhãn `owner_supplied_source`, không coi đó là trend đã khám phá. Mỗi object nguồn phải có link Douyin khác nhau, phân loại footage/nhãn AI và nguồn gốc tác giả có thể là `unknown` (Douyin URL vẫn là địa chỉ truy xuất), tối thiểu 6 phân đoạn, bản dịch do người cung cấp/kiểm tra và căn cứ quyền tải-biên tập-tái sử dụng.
 - `BQI_TTS_SPEAKER_MAP_JSON`
 - `YOUTUBE_CLIENT_ID`
 - `YOUTUBE_CLIENT_SECRET`

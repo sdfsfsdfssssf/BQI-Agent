@@ -1,7 +1,10 @@
+import json
 import unittest
+from unittest.mock import patch
 
 from bqi_agent.source_adaptation import build_source_led_scripts, SourceAdaptationError
 from bqi_agent.production import script_to_srt
+from bqi_agent.pipeline import build_plan
 
 
 def evidence():
@@ -38,6 +41,59 @@ class SourceAdaptationTests(unittest.TestCase):
         )
         self.assertFalse(result["approval"]["passed"])
         self.assertFalse(result["source_metadata"]["requires_human_semantic_review"])
+
+
+    def test_owner_supplied_pair_runs_without_trend_rediscovery(self):
+        def source(video_id, title):
+            item = {
+                "source_url": f"https://www.douyin.com/video/{video_id}",
+                "platform": "Douyin",
+                "source_origin_status": "unknown",
+                "footage_type": "ai_generated",
+                "creator_ai_label": "ai_generated",
+                "human_visual_reviewed": True,
+                "source_language": "zh-CN",
+                "working_title_vi": title,
+                "content_verified": True,
+                "verification_method": "Người biên tập xem trực tiếp toàn bộ video và đối chiếu từng đoạn.",
+                "download_authorized": True,
+                "download_authorization_basis": "Chủ kênh xác nhận quyền sử dụng tệp nguồn này.",
+                "translation_metadata": {"status": "human_supplied", "engine": "human"},
+                "segments": [
+                    {
+                        "source_text": f"原文第{i}段",
+                        "vietnamese_translation": f"Bản dịch tiếng Việt đoạn số {i}.",
+                        "visual_description": f"Cảnh hình ảnh số {i}.",
+                        "speaker": "Người dẫn",
+                    }
+                    for i in range(1, 7)
+                ],
+            }
+            return item
+
+        package = {
+            "schema_version": 2,
+            "long_video_source": source("7703599524312386866", "Câu chuyện tập một từ video nguồn"),
+            "short_video_source": source("7704327841667730729", "Câu chuyện tập hai từ video nguồn"),
+        }
+        config = {
+            "channel_name": "BQI.P11",
+            "channel_handle": "@BQI.P11",
+            "daily_targets": {"long_video": 1, "short_video": 1},
+            "publishing": {"enabled": False},
+        }
+        with patch.dict("os.environ", {"BQI_SOURCE_EVIDENCE_JSON": json.dumps(package)}, clear=False):
+            with patch("bqi_agent.pipeline.collect", return_value=[]), patch(
+                "bqi_agent.pipeline.rank_items", return_value=[]
+            ):
+                plan = build_plan(config)
+        self.assertEqual(len(plan["ideas"]), 1)
+        idea = plan["ideas"][0]
+        self.assertEqual(idea["discovery_type"], "owner_supplied_source")
+        self.assertTrue(idea["source_evidence_supplied"])
+        self.assertEqual(idea["source_url"], package["long_video_source"]["source_url"])
+        self.assertTrue(idea["scripts"]["long_video"]["sections"])
+        self.assertTrue(idea["scripts"]["short_video"]["beats"])
 
     def test_requires_source_content_verification(self):
         item = evidence()

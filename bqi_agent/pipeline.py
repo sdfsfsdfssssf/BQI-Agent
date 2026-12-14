@@ -117,12 +117,63 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     ranked = rank_items(raw, config)
     accepted = [item for item in ranked if item["accepted"]]
     top = accepted[:8]
-    # Production discovery is restricted to Douyin URLs only. Other discovery providers may return metadata, but those records are excluded.
-    top = [item for item in top if str(item.get("platform", "")).strip().casefold() == "douyin"
-           and (urllib.parse.urlsplit(str(item.get("url", ""))).hostname or "").lower() in {"douyin.com", "www.douyin.com", "v.douyin.com"}]
+    # Keep external discovery records as trend leads; never treat their URLs as
+    # production footage. Only a Douyin URL in source_evidence can be downloaded.
     for candidate in top:
+        try:
+            parsed_candidate = urllib.parse.urlsplit(str(candidate.get("url", "")))
+            candidate_host = (parsed_candidate.hostname or "").lower()
+            candidate["source_url_eligible"] = (
+                str(candidate.get("platform", "")).strip().casefold() == "douyin"
+                and parsed_candidate.scheme.lower() == "https"
+                and candidate_host in {"douyin.com", "www.douyin.com", "v.douyin.com"}
+                and parsed_candidate.username is None
+                and parsed_candidate.password is None
+                and parsed_candidate.port is None
+                and not parsed_candidate.fragment
+            )
+        except ValueError:
+            candidate["source_url_eligible"] = False
         candidate["public_subtitle_check"] = {"status": "not_used_douyin_only", "content_verified": False,
-            "notice": "Không dùng bộ lấy phụ đề của nền tảng khác; xác minh nội dung phải dựa trên hai gói Douyin độc lập."}
+            "notice": "Nguồn khám phá bên ngoài chỉ là tín hiệu trend; URL tải footage phải nằm trong source evidence và là Douyin công khai."}
+
+    # A complete owner-supplied source pair is a valid production input even when
+    # trend discovery did not independently rediscover those exact Douyin posts.
+    # Keep it explicitly labelled as supplied-source intake, never as a trend hit.
+    for package in external_evidence or []:
+        if not isinstance(package, dict) or not _source_evidence_ready({"source_evidence": package}):
+            continue
+        package_title = str(package.get("matched_trend_title") or "").strip()
+        package_url = str(package.get("matched_trend_url") or "").strip()
+        already_matched = any(
+            (package_title and str(candidate.get("title", "")).strip().casefold() == package_title.casefold())
+            or (package_url and str(candidate.get("url", "")).strip() == package_url)
+            for candidate in top
+        )
+        if already_matched:
+            continue
+        long_source = package["long_video_source"]
+        supplied_title = package_title or str(long_source.get("working_title_vi") or "").strip()
+        supplied_url = package_url or str(long_source.get("source_url") or "").strip()
+        if not supplied_title or not supplied_url:
+            continue
+        top.append({
+            "title": supplied_title,
+            "url": supplied_url,
+            "source": "BQI owner-supplied Douyin source pair",
+            "language": "zh-CN",
+            "region": "CN",
+            "platform": "Douyin",
+            "discovery_type": "owner_supplied_source",
+            "score": 0,
+            "reasons": ["Nguồn Douyin do chủ kênh cung cấp; không được tính là phát hiện xu hướng."],
+            "public_subtitle_check": {
+                "status": "not_used_douyin_only",
+                "content_verified": False,
+                "notice": "Nội dung được lấy từ gói source evidence do chủ kênh cung cấp, không phải kết quả khám phá xu hướng.",
+            },
+        })
+
     ideas = []
     evidence_packages = [external_evidence] if isinstance(external_evidence, dict) else (external_evidence or [])
     for index, original_item in enumerate(top, start=1):
@@ -138,6 +189,11 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
                 ) or (
                     str(package.get("matched_trend_url", "")).strip()
                     and str(package.get("matched_trend_url", "")).strip() == discovered_url
+                ) or (
+                    not str(package.get("matched_trend_title", "")).strip()
+                    and not str(package.get("matched_trend_url", "")).strip()
+                    and item.get("discovery_type") == "owner_supplied_source"
+                    and str((package.get("long_video_source") or {}).get("source_url", "")).strip() == discovered_url
                 )
             ), None)
             if matched_evidence is not None:
@@ -221,6 +277,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
             "script_sha256": script_digest,
             "source": item.get("source", ""),
             "source_url": item["url"],
+            "source_url_eligible": bool(item.get("source_url_eligible", False)),
             "source_language": item.get("language", "unknown"),
             "source_region": item.get("region", "unknown"),
             "discovery_type": item.get("discovery_type", "unknown"),
@@ -232,7 +289,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
                 trend_title=item["title"],
                 source_url=item["url"],
                 subtitle_check=item.get("public_subtitle_check") or {},
-                platform="Douyin",
+                platform=item.get("platform") or item.get("source") or "External discovery",
             ),
             "production_mode": production_mode,
             "source_evidence_supplied": evidence_ready,

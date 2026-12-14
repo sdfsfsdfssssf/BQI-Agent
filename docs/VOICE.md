@@ -17,7 +17,7 @@ For character-aware dialogue, configure GitHub Actions Secret
 `BQI_TTS_SPEAKER_MAP_JSON` as a JSON object mapping speaker labels to exact VieNeu preset
 voice IDs, for example:
 ```json
-{"Nhân vật A":"Mai Anh","Nhân vật B":"Hải Đăng","Người dẫn":"Thái Sơn"}
+{"Nhân vật A":"Mai Anh","Nhân vật B":"Adam","Người dẫn":"Thái Sơn"}
 ```
 
 Every segment with a `speaker` field is synthesized with the matching preset. Unmapped

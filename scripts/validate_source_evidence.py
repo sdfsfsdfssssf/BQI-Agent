@@ -13,6 +13,13 @@ SUPPORTED_SOURCE_HOSTS = {"douyin.com", "www.douyin.com", "v.douyin.com"}
 
 def validate_source_evidence(value: Any) -> list[str]:
     """Require two independent, fully verified Douyin assets for long and short."""
+    if isinstance(value, list):
+        if not value or not all(isinstance(package, dict) for package in value):
+            return ["Source evidence array phải chứa ít nhất một JSON object hợp lệ."]
+        errors = []
+        for index, package in enumerate(value, start=1):
+            errors.extend(f"Gói {index}: {error}" for error in validate_source_evidence(package))
+        return errors
     if not isinstance(value, dict):
         return ["Source evidence phải là JSON object chứa long_video_source và short_video_source."]
     long_source = value.get("long_video_source")
@@ -21,8 +28,8 @@ def validate_source_evidence(value: Any) -> list[str]:
         return ["Cần hai object long_video_source và short_video_source độc lập."]
     title = str(value.get("matched_trend_title", "")).strip()
     trend_url = str(value.get("matched_trend_url", "")).strip()
-    if not title and not trend_url:
-        return ["Cần matched_trend_title hoặc matched_trend_url để ghép đúng trend."]
+    # Trend metadata is optional for a complete owner-supplied source pair.
+    # The pipeline labels such intake as owner_supplied_source, not a trend discovery.
     errors = []
     for label, source in (("Video dài", long_source), ("Short", short_source)):
         package = dict(source)
@@ -33,24 +40,47 @@ def validate_source_evidence(value: Any) -> list[str]:
     short_url = str(short_source.get("source_url", "")).strip().rstrip("/")
     if not long_url or not short_url or long_url.casefold() == short_url.casefold():
         errors.append("Video dài và Short phải có hai source_url Douyin khác nhau.")
+
+    def source_ids(source: dict[str, Any]) -> tuple[str, str]:
+        explicit = str(source.get("source_video_id") or "").strip()
+        try:
+            path = urlsplit(str(source.get("source_url") or "")).path
+        except ValueError:
+            path = ""
+        match = re.search(r"/video/(\d+)", path)
+        path_id = match.group(1) if match else ""
+        return explicit, path_id
+
+    long_explicit, long_path_id = source_ids(long_source)
+    short_explicit, short_path_id = source_ids(short_source)
+    if long_explicit and long_path_id and long_explicit != long_path_id:
+        errors.append("source_video_id của video dài không khớp ID trong source_url.")
+    if short_explicit and short_path_id and short_explicit != short_path_id:
+        errors.append("source_video_id của Short không khớp ID trong source_url.")
+    long_id = long_explicit or long_path_id
+    short_id = short_explicit or short_path_id
+    if long_id and short_id and long_id == short_id:
+        errors.append("Video dài và Short phải có hai source_video_id Douyin khác nhau.")
+
     long_asset = long_source.get("github_release_asset")
     short_asset = short_source.get("github_release_asset")
-    if long_asset is not None and short_asset is not None:
-        if (
-            isinstance(long_asset, dict)
-            and isinstance(short_asset, dict)
-            and str(long_asset.get("tag_name", "")).strip() == str(short_asset.get("tag_name", "")).strip()
+    if isinstance(long_asset, dict) and isinstance(short_asset, dict):
+        same_asset = (
+            str(long_asset.get("tag_name", "")).strip() == str(short_asset.get("tag_name", "")).strip()
             and str(long_asset.get("asset_name", "")).strip() == str(short_asset.get("asset_name", "")).strip()
-        ):
-            errors.append("Video dài và Short không được trỏ tới cùng một GitHub Release asset.")
+        )
+        same_bytes = (
+            str(long_asset.get("sha256", "")).strip().lower()
+            == str(short_asset.get("sha256", "")).strip().lower()
+        )
+        if same_asset or same_bytes:
+            errors.append("Video dài và Short không được trỏ tới cùng một GitHub Release asset hoặc cùng nội dung tệp.")
     return errors
 
 def _validate_source_evidence_object(value: Any) -> list[str]:
     errors: list[str] = []
     if not isinstance(value, dict):
         return ["Gói source evidence phải là JSON object."]
-    if not (str(value.get("matched_trend_title", "")).strip() or str(value.get("matched_trend_url", "")).strip()):
-        errors.append("Cần matched_trend_title hoặc matched_trend_url để ghép đúng trend.")
     source_url = str(value.get("source_url", "")).strip()
     source_path = ""
     try:
@@ -82,6 +112,21 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
 
     if str(value.get("platform", "")).strip().casefold() != "douyin":
         errors.append("platform phải là Douyin; hệ thống sản xuất không nhận nền tảng khác.")
+    # The Douyin post remains the retrieval locator; original creator/origin may be unknown.
+    origin_status = str(value.get("source_origin_status", "identified")).strip().casefold()
+    if origin_status not in {"identified", "unknown"}:
+        errors.append("source_origin_status phải là identified hoặc unknown; unknown không được suy diễn thành identified.")
+    if origin_status == "unknown" and not source_url:
+        errors.append("Nguồn gốc có thể unknown, nhưng vẫn cần source_url Douyin công khai làm địa chỉ truy xuất.")
+    # Accept live action, conventional animation, AI-generated footage, and unknown footage/source labels; keep direct visual review mandatory.
+    footage_type = str(value.get("footage_type", "")).strip().casefold()
+    if footage_type not in {"live_action", "animation", "ai_generated", "unknown"}:
+        errors.append("footage_type phải là live_action, animation, ai_generated hoặc unknown.")
+    creator_ai_label = str(value.get("creator_ai_label", "")).strip().casefold()
+    if creator_ai_label not in {"not_ai_generated", "ai_generated", "unknown"}:
+        errors.append("creator_ai_label phải là not_ai_generated, ai_generated hoặc unknown.")
+    if value.get("human_visual_reviewed") is not True:
+        errors.append("human_visual_reviewed phải là true sau khi người kiểm tra trực tiếp footage; metadata không đủ để xác nhận.")
     title = str(value.get("working_title_vi", "")).strip()
     if not 10 <= len(title) <= 90:
         errors.append("working_title_vi phải dài 10–90 ký tự.")

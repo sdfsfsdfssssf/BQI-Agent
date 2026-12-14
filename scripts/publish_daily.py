@@ -48,7 +48,22 @@ def publish_daily(output_dir="output", environ=None):
                 return {"status": "blocked", "privacy_status": privacy, "videos": results,
                         "reason": f"Manifest {fmt} không đọc được: {exc}"}
 
-        key = source_key(selected_idea, manifest)
+        source_metadata = manifest.get("source_video_metadata") or {}
+        scripts = selected_idea.get("scripts") or {}
+        evidence = scripts.get("source_evidence") or {}
+        evidence_key = "long_video_source" if fmt == "long" else "short_video_source"
+        format_evidence = evidence.get(evidence_key) if isinstance(evidence, dict) else {}
+        if not isinstance(format_evidence, dict):
+            format_evidence = {}
+        format_source_url = str(
+            source_metadata.get("source_url")
+            or format_evidence.get("source_url")
+            or selected_idea.get("source_url")
+            or ""
+        ).strip()
+        format_idea = dict(selected_idea)
+        format_idea["source_url"] = format_source_url
+        key = source_key(format_idea, manifest)
         if not key:
             return {"status": "blocked", "privacy_status": privacy, "videos": results,
                     "reason": f"{fmt}: thiếu source key ổn định; chặn upload để tránh đăng trùng."}
@@ -69,14 +84,14 @@ def publish_daily(output_dir="output", environ=None):
         existing_id = manifest.get("youtube_video_id")
         status = manifest.get("publishing_status")
         if status == "uploaded" and existing_id:
-            record_entry(ledger, key, fmt, "uploaded", existing_id, manifest.get("youtube_url"), selected_idea.get("source_url"))
+            record_entry(ledger, key, fmt, "uploaded", existing_id, manifest.get("youtube_url"), format_source_url)
             save_ledger(ledger, ledger_path)
             results.append({"format": fmt, "upload_status": "already_uploaded",
                             "video_id": existing_id, "url": manifest.get("youtube_url"),
                             "source_key": key})
             continue
         if status in {"uploading", "reconciliation_required", "unknown"}:
-            record_entry(ledger, key, fmt, "reconciliation_required", existing_id, manifest.get("youtube_url"), selected_idea.get("source_url"))
+            record_entry(ledger, key, fmt, "reconciliation_required", existing_id, manifest.get("youtube_url"), format_source_url)
             save_ledger(ledger, ledger_path)
             return {"status": "blocked", "privacy_status": privacy, "videos": results + [{
                 "format": fmt, "upload_status": "reconciliation_required",
@@ -86,14 +101,14 @@ def publish_daily(output_dir="output", environ=None):
 
         # Persist intent before the network call. If the runner is interrupted,
         # the next run fails closed instead of silently uploading a duplicate.
-        record_entry(ledger, key, fmt, "uploading", source_url=selected_idea.get("source_url"))
+        record_entry(ledger, key, fmt, "uploading", source_url=format_source_url)
         save_ledger(ledger, ledger_path)
         video = folder / "production" / f"idea-{rank:02d}-{fmt}" / f"preview-{fmt}.mp4"
         try:
             result = upload_approved_plan_item(plans[-1], rank, fmt, video,
                                                privacy_status=privacy, environ=env)
         except Exception as exc:
-            record_entry(ledger, key, fmt, "reconciliation_required", source_url=selected_idea.get("source_url"))
+            record_entry(ledger, key, fmt, "reconciliation_required", source_url=format_source_url)
             save_ledger(ledger, ledger_path)
             return {"status": "blocked", "privacy_status": privacy, "videos": results + [{
                 "format": fmt, "upload_status": "reconciliation_required",
@@ -105,12 +120,12 @@ def publish_daily(output_dir="output", environ=None):
         result["source_key"] = key
         if result.get("upload_status") != "uploaded" or not result.get("video_id"):
             record_entry(ledger, key, fmt, "reconciliation_required",
-                         result.get("video_id"), result.get("url"), selected_idea.get("source_url"))
+                         result.get("video_id"), result.get("url"), format_source_url)
             save_ledger(ledger, ledger_path)
             return {"status": "blocked", "privacy_status": privacy, "videos": results + [result],
                     "reason": "Không có video ID xác nhận; cần đối chiếu trước khi thử lại."}
 
-        record_entry(ledger, key, fmt, "uploaded", result.get("video_id"), result.get("url"), selected_idea.get("source_url"))
+        record_entry(ledger, key, fmt, "uploaded", result.get("video_id"), result.get("url"), format_source_url)
         save_ledger(ledger, ledger_path)
         results.append(result)
         (folder / "publishing-results.json").write_text(
