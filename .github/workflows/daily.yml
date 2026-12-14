@@ -107,11 +107,12 @@ jobs:
           from scripts.validate_source_evidence import validate_source_evidence
           raw = os.environ.get("BQI_SOURCE_EVIDENCE_JSON", "").strip()
           candidates = []
-          # Explicit input for this manual run must override a previously fetched feed/file.
+          fallback = Path(os.environ.get("BQI_SOURCE_EVIDENCE_PATH", "input/source_evidence.json"))
+          # An explicit manual/secret payload is authoritative: if invalid, fail closed.
+          # Only use the fetched file/feed when no raw payload was supplied.
           if raw:
               candidates.append(raw)
-          fallback = Path(os.environ.get("BQI_SOURCE_EVIDENCE_PATH", "input/source_evidence.json"))
-          if fallback.is_file():
+          elif fallback.is_file():
               candidates.append(fallback.read_text(encoding="utf-8").strip())
           value = None
           errors = ["Source evidence is missing."]
@@ -223,7 +224,7 @@ jobs:
           if [ "${BQI_SOURCE_EVIDENCE_VALID:-false}" != "true" ]; then
             echo "No valid source evidence. Run daily research only and export unverified source-review drafts."
             python -m bqi_agent.cli run --dry-run
-            echo "No verified real-footage source is configured. Synthetic visual fallback is disabled; do not render AI-generated scenes."
+            echo "No validated source-evidence package is configured. Synthetic visual fallback is disabled; do not render AI-generated scenes."
             exit 0
           fi
           echo "Source evidence valid. Download only authorized public source URLs; do not substitute stock footage or synthetic cards."
@@ -245,10 +246,10 @@ jobs:
           {
             echo "## BQI daily workflow: RESEARCH ONLY"
             echo ""
-            echo "Daily trend research ran. No MP4 was generated because no verified real-footage source was configured. Synthetic visual fallback is disabled."
-            echo "No synthetic scenes or placeholder videos were generated. Add two distinct real-footage sources with documented reuse rights before rendering. No public upload will occur."
+            echo "Daily trend research ran. No MP4 was generated because no validated Douyin source-evidence package was configured. Synthetic visual fallback is disabled."
+            echo "No synthetic scenes or placeholder videos were generated. Add two distinct Douyin sources with verified content and documented reuse rights before rendering. No public upload will occur."
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "DAILY STATUS: SOURCE_REQUIRED — synthetic visual fallback disabled; no MP4 is produced until distinct reusable real-footage sources are configured. Public upload remains blocked."
+          echo "DAILY STATUS: SOURCE_REQUIRED — synthetic visual fallback disabled; no MP4 is produced until distinct authorized Douyin sources are configured. Public upload remains blocked."
 
       - name: Audit release readiness
         id: release_audit
