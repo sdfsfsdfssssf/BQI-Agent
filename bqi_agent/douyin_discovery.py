@@ -61,7 +61,7 @@ def douyin_public_search(query: str, limit: int = 10) -> list[dict[str, Any]]:
     for video_id in ids[:safe_limit]:
         title = ""
         id_match = re.search(
-            rf'"(?:aweme_id|awemeId)"\s*:\s*"?{re.escape(video_id)}"?'
+            rf'"(?:aweme_id|awemeId)"\s*:\s*"?{re.escape(video_id)}"?',
             normalized_payload,
         )
         if id_match:
