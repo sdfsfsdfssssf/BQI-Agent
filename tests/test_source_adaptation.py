@@ -73,7 +73,6 @@ class SourceAdaptationTests(unittest.TestCase):
 
         package = {
             "schema_version": 2,
-            "matched_trend_title": "Cặp video do chủ kênh cung cấp",
             "long_video_source": source("7703599524312386866", "Câu chuyện tập một từ video nguồn"),
             "short_video_source": source("7704327841667730729", "Câu chuyện tập hai từ video nguồn"),
         }
