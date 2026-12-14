@@ -50,7 +50,7 @@ def publish_daily(output_dir="output", environ=None):
 
         source_metadata = manifest.get("source_video_metadata") or {}
         format_source_url = str(
-            source_metadata.get("source_url") or selected_idea.get("source_url") or ""
+            source_metadata.get("source_url") or format_source_url or ""
         ).strip()
         key = source_key(selected_idea, manifest)
         if not key:
@@ -80,7 +80,7 @@ def publish_daily(output_dir="output", environ=None):
                             "source_key": key})
             continue
         if status in {"uploading", "reconciliation_required", "unknown"}:
-            record_entry(ledger, key, fmt, "reconciliation_required", existing_id, manifest.get("youtube_url"), selected_idea.get("source_url"))
+            record_entry(ledger, key, fmt, "reconciliation_required", existing_id, manifest.get("youtube_url"), format_source_url)
             save_ledger(ledger, ledger_path)
             return {"status": "blocked", "privacy_status": privacy, "videos": results + [{
                 "format": fmt, "upload_status": "reconciliation_required",
@@ -97,7 +97,7 @@ def publish_daily(output_dir="output", environ=None):
             result = upload_approved_plan_item(plans[-1], rank, fmt, video,
                                                privacy_status=privacy, environ=env)
         except Exception as exc:
-            record_entry(ledger, key, fmt, "reconciliation_required", source_url=selected_idea.get("source_url"))
+            record_entry(ledger, key, fmt, "reconciliation_required", source_url=format_source_url)
             save_ledger(ledger, ledger_path)
             return {"status": "blocked", "privacy_status": privacy, "videos": results + [{
                 "format": fmt, "upload_status": "reconciliation_required",
@@ -109,12 +109,12 @@ def publish_daily(output_dir="output", environ=None):
         result["source_key"] = key
         if result.get("upload_status") != "uploaded" or not result.get("video_id"):
             record_entry(ledger, key, fmt, "reconciliation_required",
-                         result.get("video_id"), result.get("url"), selected_idea.get("source_url"))
+                         result.get("video_id"), result.get("url"), format_source_url)
             save_ledger(ledger, ledger_path)
             return {"status": "blocked", "privacy_status": privacy, "videos": results + [result],
                     "reason": "Không có video ID xác nhận; cần đối chiếu trước khi thử lại."}
 
-        record_entry(ledger, key, fmt, "uploaded", result.get("video_id"), result.get("url"), selected_idea.get("source_url"))
+        record_entry(ledger, key, fmt, "uploaded", result.get("video_id"), result.get("url"), format_source_url)
         save_ledger(ledger, ledger_path)
         results.append(result)
         (folder / "publishing-results.json").write_text(
