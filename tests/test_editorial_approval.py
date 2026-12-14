@@ -125,5 +125,64 @@ class EditorialApprovalTests(unittest.TestCase):
         self.assertFalse(result["long_video"]["approval"]["checks"]["human_supplied_translation"])
 
 
+
+    def test_automated_gate_accepts_commons_only_with_license_attribution_and_rights_review(self):
+        def commons_source(url):
+            return {
+                "content_verified": True, "verification_method": "Full video reviewed against transcript",
+                "source_url": url, "platform": "Wikimedia Commons",
+                "media_download_url": "https://upload.wikimedia.org/wikipedia/commons/8/83/Hutong_Meow.webm",
+                "download_authorized": True, "download_authorization_basis": "CC BY 3.0 license on Commons",
+                "license": "CC BY 3.0", "license_url": "https://creativecommons.org/licenses/by/3.0/",
+                "creator": "Kaide Wang", "attribution": "Hutong Meow (2014), Kaide Wang, CC BY 3.0.",
+                "rights_review": {
+                    "decision": "approved", "reviewed_by": "BQI human reviewer",
+                    "reviewed_at": "2026-12-14T09:00:00+09:00",
+                    "rights_basis": "CC BY 3.0; attribution retained; territory and embedded elements reviewed",
+                    "likeness_release": "not_applicable", "property_release": "not_applicable",
+                    "trademark_review": "not_applicable",
+                },
+                "segments": [{
+                    "source_text": f"原文 {i}", "vietnamese_translation": f"Bản dịch {i}",
+                    "visual_description": f"Cảnh {i}", "speaker": "Người dẫn",
+                } for i in range(1, 7)],
+            }
+        evidence = {
+            "long_video_source": commons_source("https://commons.wikimedia.org/wiki/File:Long_Source.webm"),
+            "short_video_source": commons_source("https://commons.wikimedia.org/wiki/File:Short_Source.webm"),
+        }
+        scripts = self.scripts()
+        scripts["long_video"]["sections"] = [{
+            "narration": f"Lời thoại {i}", "visual": f"Mô tả hình ảnh {i}",
+            "source_text": f"原文 {i}", "speaker": "Người dẫn",
+        } for i in range(1, 7)]
+        scripts["short_video"]["beats"] = [{
+            "dialogue": f"Rút gọn {i}", "visual": f"Mô tả cảnh {i}",
+            "source_text": f"原文 {i}", "speaker": "Người dẫn",
+        } for i in range(1, 6)]
+        result = attach_automated_quality_approval(scripts, evidence, "Trend")
+        self.assertTrue(result["approval"]["passed"])
+
+    def test_automated_gate_rejects_commons_without_human_rights_review(self):
+        source = {
+            "content_verified": True, "verification_method": "Reviewed",
+            "source_url": "https://commons.wikimedia.org/wiki/File:Example.webm",
+            "media_download_url": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Example.webm",
+            "platform": "Wikimedia Commons", "download_authorized": True,
+            "download_authorization_basis": "CC BY 3.0 license",
+            "license": "CC BY 3.0", "license_url": "https://creativecommons.org/licenses/by/3.0/",
+            "creator": "Creator", "attribution": "Creator, CC BY 3.0",
+            "segments": [{
+                "source_text": f"原文 {i}", "vietnamese_translation": f"Bản dịch {i}",
+                "visual_description": f"Cảnh {i}", "speaker": "Người dẫn",
+            } for i in range(1, 7)],
+        }
+        evidence = {"long_video_source": source, "short_video_source": {**source,
+            "source_url": "https://commons.wikimedia.org/wiki/File:Another.webm"}}
+        scripts = self.scripts()
+        result = attach_automated_quality_approval(scripts, evidence, "Trend")
+        self.assertFalse(result["approval"]["passed"])
+        self.assertFalse(result["approval"]["checks"]["source_content_verified"])
+
 if __name__ == "__main__":
     unittest.main()
