@@ -21,7 +21,7 @@ def _read_json(path: Path, label: str, errors: list[str]) -> dict[str, Any] | No
     return value
 
 
-def verify_plan(plan_path: str | Path) -> list[str]:
+def verify_plan(plan_path: str | Path, formats: tuple[str, ...] = ("long", "short")) -> list[str]:
     plan_file = Path(plan_path)
     plan = _read_json(plan_file, "plan", [])
     if plan is None:
@@ -50,7 +50,9 @@ def verify_plan(plan_path: str | Path) -> list[str]:
     errors: list[str] = []
     production = plan_file.parent / "production"
 
-    for fmt in ("long", "short"):
+    if not formats or any(fmt not in {"long", "short"} for fmt in formats):
+        raise ValueError("formats must contain long and/or short")
+    for fmt in formats:
         stem = f"idea-{rank:02d}-{fmt}"
         video = production / stem / f"preview-{fmt}.mp4"
         voice = production / f"{stem}-voice.wav"
@@ -117,6 +119,8 @@ def _write_step_summary(status: str, message: str, outputs: list[str] | None = N
 def main() -> int:
     parser = argparse.ArgumentParser(description="Strict daily output verification")
     parser.add_argument("--plan", help="Path to generated plan JSON")
+    parser.add_argument("--format", choices=("long", "short", "both"), default="both",
+                        help="Verify one deliverable independently or both (default)")
     args = parser.parse_args()
     if args.plan:
         plan_path = Path(args.plan)
@@ -131,7 +135,8 @@ def main() -> int:
             return 1
         plan_path = plans[-1]
     try:
-        outputs = verify_plan(plan_path)
+        formats = ("long", "short") if args.format == "both" else (args.format,)
+        outputs = verify_plan(plan_path, formats=formats)
     except RuntimeError as exc:
         message = str(exc)
         status = "BLOCKED" if _is_expected_block(message) else "FAILED"
@@ -141,8 +146,8 @@ def main() -> int:
         _set_github_output(False)
         return 1 if _is_expected_block(message) else 2
     _set_github_output(True)
-    _write_step_summary("READY", "Đã xác minh đủ cả video dài và Short.", outputs)
-    print(f"Daily deliverables verified: {len(outputs)} video(s)")
+    _write_step_summary("READY", f"Đã xác minh {args.format} độc lập.", outputs)
+    print(f"Daily deliverables verified for {args.format}: {len(outputs)} video(s)")
     for path in outputs:
         print(f" - {path}")
     return 0
