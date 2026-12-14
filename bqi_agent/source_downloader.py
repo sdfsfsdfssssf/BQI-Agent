@@ -118,7 +118,8 @@ def download_source_video(
         error_text = str(exc).casefold()
         is_access_denied = (
             "http error 403" in error_text or "403 forbidden" in error_text
-            or "http 403" in error_text
+            or "http 403" in error_text or "fresh cookies" in error_text
+            or "forbidden" in error_text
         )
         if not is_access_denied:
             for rejected in folder.glob("source.*"):
