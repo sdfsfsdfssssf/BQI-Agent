@@ -15,7 +15,8 @@ from .source_adaptation import build_source_led_scripts, SourceAdaptationError
 from .translation import translate_source_evidence, TranslationError
 from .editorial_approval import attach_editorial_approval, attach_automated_quality_approval, scripts_sha256
 from .source_review import build_source_review_draft
-from .source_downloader import download_source_video
+from .source_downloader import download_source_video, COMMONS_LICENSES
+from .rights import asset_rights_review_passed
 from .render_source import render_source_video
 from .voice import synthesize_plan_item
 from .media_qc import save_video_qc
@@ -25,7 +26,7 @@ from .source_dedupe import filter_reusable_source_ideas
 
 
 def _source_evidence_ready(item: dict[str, Any]) -> bool:
-    """Require two separate, validated Douyin source packages."""
+    """Require two distinct, content-verified and authorized source packages."""
     evidence = item.get("source_evidence")
     if not isinstance(evidence, dict):
         return False
@@ -33,27 +34,57 @@ def _source_evidence_ready(item: dict[str, Any]) -> bool:
     short_source = evidence.get("short_video_source")
     if not isinstance(long_source, dict) or not isinstance(short_source, dict):
         return False
+
     def valid(source: dict[str, Any]) -> bool:
+        source_url = str(source.get("source_url", "")).strip()
+        platform = str(source.get("platform", "")).strip().casefold()
         try:
-            parsed = urllib.parse.urlsplit(str(source.get("source_url", "")).strip())
+            parsed = urllib.parse.urlsplit(source_url)
+            safe_base = (parsed.scheme.lower() == "https" and parsed.username is None
+                         and parsed.password is None and parsed.port is None and not parsed.fragment)
             host = (parsed.hostname or "").lower()
-            safe_url = (parsed.scheme.lower() == "https" and host in {"douyin.com", "www.douyin.com", "v.douyin.com"}
-                        and parsed.username is None and parsed.password is None and parsed.port is None and not parsed.fragment)
         except ValueError:
             return False
+        if platform == "douyin":
+            safe_url = safe_base and host in {"douyin.com", "www.douyin.com", "v.douyin.com"}
+        elif platform in {"wikimedia commons", "wikimedia_commons", "commons"}:
+            try:
+                media = urllib.parse.urlsplit(str(source.get("media_download_url", "")).strip())
+                safe_url = (
+                    safe_base and host == "commons.wikimedia.org"
+                    and parsed.path.startswith("/wiki/File:")
+                    and media.scheme.lower() == "https" and media.hostname == "upload.wikimedia.org"
+                    and media.username is None and media.password is None and media.port is None
+                    and media.path.lower().endswith((".mp4", ".webm", ".mov", ".mkv"))
+                    and str(source.get("license", "")).strip() in COMMONS_LICENSES
+                    and source.get("license_url") == COMMONS_LICENSES.get(str(source.get("license", "")).strip())
+                    and bool(str(source.get("creator", "")).strip())
+                    and bool(str(source.get("attribution", "")).strip())
+                    and asset_rights_review_passed(source)
+                )
+            except ValueError:
+                safe_url = False
+        else:
+            safe_url = False
         segments = source.get("segments")
-        return bool(safe_url and str(source.get("platform", "")).strip().casefold() == "douyin"
-            and source.get("content_verified") is True and bool(str(source.get("verification_method", "")).strip())
-            and source.get("download_authorized") is True and len(str(source.get("download_authorization_basis", "")).strip()) >= 8
+        return bool(
+            safe_url and source.get("content_verified") is True
+            and bool(str(source.get("verification_method", "")).strip())
+            and source.get("download_authorized") is True
+            and len(str(source.get("download_authorization_basis", "")).strip()) >= 8
             and 10 <= len(str(source.get("working_title_vi", "")).strip()) <= 90
+            and source.get("human_visual_reviewed") is True
             and isinstance(segments, list) and len(segments) >= 6
             and all(isinstance(segment, dict) and all(bool(str(segment.get(field, "")).strip())
                 for field in ("source_text", "vietnamese_translation", "visual_description", "speaker")) for segment in segments)
             and isinstance(source.get("translation_metadata"), dict)
-            and source["translation_metadata"].get("status") in {"human_supplied", "human_reviewed"})
+            and source["translation_metadata"].get("status") in {"human_supplied", "human_reviewed"}
+        )
+
     long_url = str(long_source.get("source_url", "")).strip().rstrip("/")
     short_url = str(short_source.get("source_url", "")).strip().rstrip("/")
-    return bool(long_url and short_url and long_url.casefold() != short_url.casefold() and valid(long_source) and valid(short_source))
+    return bool(long_url and short_url and long_url.casefold() != short_url.casefold()
+                and valid(long_source) and valid(short_source))
 
 
 def _load_external_source_evidence() -> list[dict[str, Any]] | None:
@@ -118,7 +149,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     accepted = [item for item in ranked if item["accepted"]]
     top = accepted[:8]
     # Keep external discovery records as trend leads; never treat their URLs as
-    # production footage. Only a Douyin URL in source_evidence can be downloaded.
+    # production footage. Only a validated Douyin or licensed Commons URL in source_evidence can be downloaded.
     for candidate in top:
         try:
             parsed_candidate = urllib.parse.urlsplit(str(candidate.get("url", "")))
@@ -134,8 +165,8 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
             )
         except ValueError:
             candidate["source_url_eligible"] = False
-        candidate["public_subtitle_check"] = {"status": "not_used_douyin_only", "content_verified": False,
-            "notice": "Nguồn khám phá bên ngoài chỉ là tín hiệu trend; URL tải footage phải nằm trong source evidence và là Douyin công khai."}
+        candidate["public_subtitle_check"] = {"status": "not_used_for_external_trend_sources", "content_verified": False,
+            "notice": "Nguồn khám phá bên ngoài chỉ là tín hiệu trend; URL tải footage phải nằm trong source evidence và qua bộ xác minh theo nhà cung cấp."}
 
     # A complete owner-supplied source pair is a valid production input even when
     # trend discovery did not independently rediscover those exact Douyin posts.
@@ -160,7 +191,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
         top.append({
             "title": supplied_title,
             "url": supplied_url,
-            "source": "BQI owner-supplied Douyin source pair",
+            "source": "BQI owner-supplied source pair",
             "language": "zh-CN",
             "region": "CN",
             "platform": "Douyin",
