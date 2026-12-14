@@ -55,6 +55,19 @@ class DouyinDiscoveryTests(unittest.TestCase):
         self.assertFalse(rows[0]["rights_verified"])
 
     @patch("bqi_agent.douyin_discovery.urllib.request.urlopen")
+    def test_extracts_public_post_description_as_unverified_title(self, urlopen):
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, _limit):
+                return '{"aweme_id":"7712345678901234567","desc":"职场反转：老板被员工说服"}'.encode()
+        urlopen.return_value = Response()
+        rows = douyin_public_search("搞笑短剧", 5)
+        self.assertEqual(rows[0]["title"], "职场反转：老板被员工说服")
+        self.assertFalse(rows[0]["content_verified"])
+        self.assertFalse(rows[0]["rights_verified"])
+
+    @patch("bqi_agent.douyin_discovery.urllib.request.urlopen")
     def test_extracts_ids_from_html_video_links_when_json_is_absent(self, urlopen):
         class Response:
             def __enter__(self): return self
