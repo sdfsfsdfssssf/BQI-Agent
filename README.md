@@ -47,3 +47,9 @@ Nếu đã tải video bằng chức năng chính thức của Douyin hoặc nh�
 
 ## Source and rights constraints
 Only public Douyin share URLs are accepted for production. The source owner must have authorized downloading, editing, and reuse for the intended YouTube use. Do not bypass DRM, login, anti-bot, region, or other access restrictions. A downloader's ability to return an MP4 is not a reuse license.
+
+## Douyin-only source discovery
+
+The daily research configuration now searches public Douyin web results using the configured Chinese topic queries. Search results are discovery leads only: the agent records a Douyin URL and video ID but does not claim that the video content, creator identity, AI label, or reuse rights have been verified. The public web search adapter uses no login cookies, private APIs, proxies, forged signatures, or access-control bypasses. If Douyin returns a login wall, rate limit, or an unrecognized page, the provider reports the failure and does not fabricate results.
+
+A discovered Douyin link is not automatically a production-ready source. Before download/editing, the source package still needs content review, accurate transcript/translation metadata, a human-reviewed speaker map, and a truthful basis for download and reuse authorization. Public visibility alone is not permission to republish. AI-generated and unknown-origin footage may be accepted as content types when accurately labelled; unknown origin does not imply reuse rights.
