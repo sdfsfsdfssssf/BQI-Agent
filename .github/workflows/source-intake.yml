@@ -12,6 +12,7 @@ on:
       - scripts/build_visual_review_board.py
       - scripts/translation_quality_report.py
       - scripts/prepare_dubbing_cues.py
+      - scripts/build_footage_selection_templates.py
   workflow_dispatch:
   schedule:
     - cron: "30 1 * * *"
@@ -136,6 +137,10 @@ jobs:
       - name: Build sampled visual and subtitle alignment review boards
         if: always() && steps.translation_model.outcome != 'skipped'
         run: python scripts/build_visual_review_board.py source-intake --max-frames 36
+
+      - name: Generate human-editable footage selection sheets
+        if: success() && steps.translation_model.outcome != 'skipped'
+        run: python scripts/build_footage_selection_templates.py source-intake/visual-review source-intake/selection-templates
 
       - name: Upload originals, inspection images, ASR, translation QA, dubbing cue sheets and visual review boards
         uses: actions/upload-artifact@v4
