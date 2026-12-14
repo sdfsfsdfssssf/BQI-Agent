@@ -38,9 +38,12 @@ def verify_plan(plan_path: str | Path, formats: tuple[str, ...] = ("long", "shor
         )
     rank = int(idea["rank"])
     scripts = idea.get("scripts") or {}
+    if not formats or any(fmt not in {"long", "short"} for fmt in formats):
+        raise ValueError("formats must contain long and/or short")
+    approval_keys = tuple("long_video" if fmt == "long" else "short_video" for fmt in formats)
     approvals = [
         (scripts.get(key) or {}).get("approval") or {}
-        for key in ("long_video", "short_video")
+        for key in approval_keys
     ]
     if not all(item.get("passed") is True for item in approvals):
         raise RuntimeError(
@@ -91,7 +94,7 @@ def verify_plan(plan_path: str | Path, formats: tuple[str, ...] = ("long", "shor
 
     if errors:
         raise RuntimeError("\n".join(errors))
-    return [str(production / f"idea-{rank:02d}-{fmt}" / f"preview-{fmt}.mp4") for fmt in ("long", "short")]
+    return [str(production / f"idea-{rank:02d}-{fmt}" / f"preview-{fmt}.mp4") for fmt in formats]
 
 
 def _set_github_output(ready: bool) -> None:
