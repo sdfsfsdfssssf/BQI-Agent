@@ -87,7 +87,7 @@ class DouyinDiscoveryTests(unittest.TestCase):
             def read(self, _limit): return self.payload
         urlopen.side_effect = [
             Response(b"<html>search shell without public video ids</html>"),
-            Response(b'<a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.douyin.com%2Fvideo%2F7718053249735003455">高分短剧</a>'),
+            Response('<a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.douyin.com%2Fvideo%2F7718053249735003455">高分短剧</a>'.encode("utf-8")),
         ]
         rows = douyin_public_search("中国微短剧", 5)
         self.assertEqual(len(rows), 1)
