@@ -12,9 +12,6 @@ from typing import Any
 from .douyin_discovery import douyin_public_search
 
 
-BILIBILI_SEARCH_ENDPOINT = "https://api.bilibili.com/x/web-interface/search/type"
-BILIBILI_FALLBACK_SEARCH_ENDPOINT = "https://api.bilibili.com/x/web-interface/search/all/v2"
-
 
 def google_news_rss(
     query: str,
@@ -59,102 +56,6 @@ def google_news_rss(
                 "collected_at": datetime.now(timezone.utc).isoformat(),
             })
     return items
-
-
-def _bilibili_video_items(payload: dict[str, Any]) -> list[dict[str, Any]]:
-    """Normalize both categorized-search and all-search response shapes."""
-    data = payload.get("data") or {}
-    result = data.get("result") or []
-    if not isinstance(result, list):
-        return []
-    for group in result:
-        if isinstance(group, dict) and group.get("result_type") == "video":
-            return [x for x in (group.get("data") or []) if isinstance(x, dict)]
-    # The categorized endpoint returns video records directly.
-    return [x for x in result if isinstance(x, dict)]
-
-
-def bilibili_search(query: str, limit: int = 15) -> list[dict[str, Any]]:
-    """Discover Bilibili metadata; use all-search fallback on HTTP 412.
-
-    Search results are leads only, never transcripts, trend-rank proof, or
-    permission to download/reuse source footage.
-    """
-    query = str(query).strip()
-    if not query:
-        return []
-    safe_limit = max(1, min(int(limit), 20))
-    headers = {
-        "User-Agent": "Mozilla/5.0",
-        "Referer": "https://www.bilibili.com/",
-        "Accept": "application/json",
-    }
-    params = urllib.parse.urlencode({
-        "search_type": "video", "keyword": query[:80], "order": "click",
-        "duration": 0, "page": 1, "page_size": safe_limit,
-    })
-    endpoint = BILIBILI_SEARCH_ENDPOINT
-    request = urllib.request.Request(f"{endpoint}?{params}", headers=headers)
-    try:
-        with urllib.request.urlopen(request, timeout=20) as response:
-            payload = json.loads(response.read(3_000_000).decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        if exc.code != 412:
-            return [{"error": f"Bilibili search failed: HTTP {exc.code}", "query": query}]
-        # Hosted runner IPs can be blocked by the categorized endpoint.
-        # Switch endpoint once; never loop against a request already refused.
-        fallback_params = urllib.parse.urlencode({"keyword": query[:80], "page": 1})
-        fallback_request = urllib.request.Request(
-            f"{BILIBILI_FALLBACK_SEARCH_ENDPOINT}?{fallback_params}", headers=headers
-        )
-        try:
-            with urllib.request.urlopen(fallback_request, timeout=20) as response:
-                payload = json.loads(response.read(3_000_000).decode("utf-8"))
-            endpoint = BILIBILI_FALLBACK_SEARCH_ENDPOINT
-        except Exception as fallback_exc:
-            return [{
-                "error": f"Bilibili primary search returned HTTP 412; all-search fallback failed: {type(fallback_exc).__name__}: {fallback_exc}",
-                "query": query,
-            }]
-    except Exception as exc:
-        return [{"error": f"Bilibili search failed: {type(exc).__name__}: {exc}", "query": query}]
-
-    if not isinstance(payload, dict) or payload.get("code") != 0:
-        return [{
-            "error": f"Bilibili search returned an unexpected response (code={payload.get('code') if isinstance(payload, dict) else 'invalid'}).",
-            "query": query,
-        }]
-    results = _bilibili_video_items(payload)
-    items: list[dict[str, Any]] = []
-    for entry in results[:safe_limit]:
-        bvid = str(entry.get("bvid") or "").strip()
-        raw_url = str(entry.get("arcurl") or "").strip()
-        if bvid:
-            url = f"https://www.bilibili.com/video/{bvid}"
-        elif raw_url.startswith(("https://www.bilibili.com/video/", "http://www.bilibili.com/video/")):
-            url = raw_url.replace("http://", "https://", 1)
-        else:
-            url = ""
-        title = html.unescape(re.sub(r"<[^>]*>", "", str(entry.get("title") or ""))).strip()
-        if not title or not url:
-            continue
-        try:
-            views = int(entry.get("play") or 0)
-        except (TypeError, ValueError):
-            views = 0
-        items.append({
-            "title": title, "url": url, "published": str(entry.get("pubdate") or ""),
-            "source": f"Bilibili · {str(entry.get('author') or 'Unknown creator')}",
-            "query": query, "language": "zh-CN", "region": "CN",
-            "platform": "Bilibili", "platform_video_id": bvid, "views": views,
-            "duration": str(entry.get("duration") or ""),
-            "description": str(entry.get("description") or entry.get("desc") or "")[:2000],
-            "discovery_endpoint": endpoint, "discovery_type": "platform_search_metadata",
-            "content_verified": False, "rights_verified": False,
-            "collected_at": datetime.now(timezone.utc).isoformat(),
-        })
-    return items
-
 
 
 def _fallback_news_rss(query: str, *, hl: str = "zh-CN", gl: str = "CN", limit: int = 15) -> list[dict[str, Any]]:
@@ -217,7 +118,7 @@ def gdelt_news_search(query: str, *, limit: int = 15) -> list[dict[str, Any]]:
 def collect_with_diagnostics(config: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     collected: list[dict[str, Any]] = []
     seen: set[str] = set()
-    diagnostics: dict[str, Any] = {"providers": {"google_news_rss": {"queries": 0, "items": 0}, "bilibili": {"queries": 0, "items": 0}, "douyin": {"queries": 0, "items": 0}}, "errors": [], "empty_queries": []}
+    diagnostics: dict[str, Any] = {"providers": {"google_news_rss": {"queries": 0, "items": 0}, "douyin": {"queries": 0, "items": 0}}, "errors": [], "empty_queries": []}
     feeds = config.get("rss_feeds")
     if not feeds:
         feeds = [{
@@ -298,26 +199,6 @@ def collect_with_diagnostics(config: dict[str, Any]) -> tuple[list[dict[str, Any
                 seen.add(url)
                 collected.append(item)
 
-    # Keep the old Bilibili code available only for explicit opt-in diagnostics.
-    if config.get("enable_legacy_bilibili_discovery") is True:
-      for query in config.get("bilibili_queries", []):
-        query = str(query).strip()
-        if not query:
-            continue
-        diagnostics["providers"]["bilibili"]["queries"] += 1
-        platform_items = bilibili_search(query, int(config.get("max_items_per_platform_query", 10)))
-        valid_platform_items = [item for item in platform_items if not item.get("error")]
-        diagnostics["providers"]["bilibili"]["items"] += len(valid_platform_items)
-        if not valid_platform_items and not any(item.get("error") for item in platform_items):
-            diagnostics["empty_queries"].append({"provider": "bilibili", "query": query, "message": "API trả về 0 kết quả; cần kiểm tra chặn truy cập, truy vấn hoặc thay đổi API."})
-        for item in platform_items:
-            if item.get("error"):
-                diagnostics["errors"].append({"provider": "bilibili", "query": query, "message": item["error"]})
-                continue
-            url = item.get("url", "")
-            if url and url not in seen:
-                seen.add(url)
-                collected.append(item)
     return collected, diagnostics
 
 
