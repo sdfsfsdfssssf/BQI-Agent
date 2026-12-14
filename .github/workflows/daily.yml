@@ -276,6 +276,7 @@ jobs:
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           BQI_ALLOW_PUBLIC_UPLOAD: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true && 'YES' || 'NO' }}
+          BQI_PUBLISH_FORMAT: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_format || 'none' }}
         run: python scripts/release_audit.py
 
       - name: Publish only the selected format
