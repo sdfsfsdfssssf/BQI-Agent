@@ -146,6 +146,9 @@ class PublishDailyTests(unittest.TestCase):
                 "long_video_source": {"source_url": "https://www.douyin.com/video/1111111111111111111"},
                 "short_video_source": {"source_url": "https://www.douyin.com/video/2222222222222222222"},
             }
+            digest = scripts_sha256(data["ideas"][0]["scripts"])
+            for format_key in ("long_video", "short_video"):
+                data["ideas"][0]["scripts"][format_key]["approval"]["script_sha256"] = digest
             plan.write_text(json.dumps(data), encoding="utf-8")
             manifest_dir = root / "production"
             manifest_dir.mkdir()
