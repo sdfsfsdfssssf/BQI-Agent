@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlsplit
 
 
 def build_source_review_draft(
@@ -8,7 +9,7 @@ def build_source_review_draft(
     trend_title: str,
     source_url: str,
     subtitle_check: dict[str, Any],
-    platform: str = "Bilibili",
+    platform: str = "Douyin",
 ) -> dict[str, Any] | None:
     """Create an explicitly unverified human-review worksheet from public captions.
 
@@ -17,7 +18,18 @@ def build_source_review_draft(
     """
     if not isinstance(subtitle_check, dict) or subtitle_check.get("status") != "public_subtitles_retrieved":
         return None
-    if not str(source_url).startswith("https://") or not str(trend_title).strip():
+    try:
+        parsed = urlsplit(str(source_url))
+        host = (parsed.hostname or "").lower()
+        valid_douyin_url = (
+            parsed.scheme.lower() == "https"
+            and host in {"douyin.com", "www.douyin.com", "v.douyin.com"}
+            and parsed.username is None and parsed.password is None
+            and parsed.port is None and not parsed.fragment
+        )
+    except ValueError:
+        valid_douyin_url = False
+    if not valid_douyin_url or str(platform).strip().casefold() != "douyin" or not str(trend_title).strip():
         return None
     tracks = subtitle_check.get("tracks")
     if not isinstance(tracks, list):
@@ -64,7 +76,7 @@ def build_source_review_draft(
         "matched_trend_title": str(trend_title).strip(),
         "matched_trend_url": source_url,
         "source_url": source_url,
-        "platform": str(platform or "Public video platform"),
+        "platform": "Douyin",
         "source_language": str(track.get("language") or "zh-CN"),
         "working_title_vi": "",
         "content_verified": False,
