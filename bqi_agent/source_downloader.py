@@ -115,6 +115,9 @@ def download_source_video(
             or "http 403" in error_text
         )
         if not is_access_denied:
+            for rejected in folder.glob("source.*"):
+                if rejected.is_file():
+                    rejected.unlink()
             raise
         # Fallback only after the public Douyin extractor returns HTTP 403.
         # Savetik is operated through its ordinary public UI; no private API,
