@@ -87,7 +87,7 @@ def download_source_video(
             raise RuntimeError("Nguồn không trả về metadata video hợp lệ.")
         expected_id = str(evidence.get("source_video_id") or "").strip()
         if not expected_id:
-            path_match = re.search(r"/video/(\\d{8,30})(?:/|$)", urlsplit(url).path)
+            path_match = re.search(r"/video/(\d{8,30})(?:/|$)", urlsplit(url).path)
             expected_id = path_match.group(1) if path_match else ""
         returned_id = str(info.get("id") or "").strip()
         if expected_id and returned_id != expected_id:
