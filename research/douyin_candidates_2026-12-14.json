@@ -104,6 +104,64 @@
       "download_authorized": false,
       "reuse_rights_verified": false,
       "status": "candidate_only"
+    },
+    {
+      "platform_video_id": "7717484781735239083",
+      "url": "https://www.douyin.com/video/7717484781735239083",
+      "title_zh": "九块九的工作餐牵出企业一笔旧账",
+      "tags": [
+        "职场短剧",
+        "现实短剧",
+        "反转短剧",
+        "热门短剧"
+      ],
+      "published_at": "2026-12-10 10:02",
+      "discovery_query": "职场短剧 喜剧",
+      "ai_label_seen_in_title_or_tags": false,
+      "creator": "unknown",
+      "engagement": "not available in returned search snippet",
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "status": "candidate_only"
+    },
+    {
+      "platform_video_id": "7718053249735003455",
+      "url": "https://www.douyin.com/video/7718053249735003455",
+      "title_zh": "高分短剧：情节反转惊呆了",
+      "tags": [
+        "现代都市",
+        "逆袭"
+      ],
+      "published_at": "2026-12-11 22:28",
+      "discovery_query": "中国微短剧 现代都市短剧",
+      "ai_label_seen_in_title_or_tags": false,
+      "creator": "贝贝看剧屋",
+      "engagement": "3,205,000 followers; 41,564,000 likes (search snippet)",
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "status": "candidate_only"
+    },
+    {
+      "platform_video_id": "7718917082691327848",
+      "url": "https://www.douyin.com/video/7718917082691327848",
+      "title_zh": "农村夫妻搞笑日常",
+      "tags": [
+        "搞笑短剧",
+        "夫妻搞笑对话",
+        "家庭欢乐时刻",
+        "脑洞大开"
+      ],
+      "published_at": "2026-12-14 06:20",
+      "discovery_query": "家庭短剧 喜剧",
+      "ai_label_seen_in_title_or_tags": false,
+      "creator": "如意短剧",
+      "engagement": "1,041 followers; 4,856 likes (search snippet)",
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "status": "candidate_only"
     }
   ]
 }
