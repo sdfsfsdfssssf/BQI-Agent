@@ -23,7 +23,7 @@ on:
         type: string
         default: ""
       source_evidence_json:
-        description: "Gói source evidence JSON cho hai video: Douyin ưu tiên, Commons có giấy phép (ưu tiên hơn repository secret)"
+        description: "Gói source evidence JSON cho hai video; cả hai nguồn bắt buộc là Douyin (ưu tiên hơn repository secret)"
         required: false
         type: string
         default: ""
