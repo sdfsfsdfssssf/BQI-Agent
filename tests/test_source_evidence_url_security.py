@@ -9,6 +9,9 @@ class SourceEvidenceURLSecurityTests(unittest.TestCase):
             return {
                 "source_url": url,
                 "platform": "Douyin",
+                "footage_type": "live_action",
+                "creator_ai_label": "not_ai_generated",
+                "human_visual_reviewed": True,
                 "working_title_vi": "Câu chuyện giải trí bất ngờ",
                 "content_verified": True,
                 "verification_method": "Đối chiếu video và phụ đề gốc",
