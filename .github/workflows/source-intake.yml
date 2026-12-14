@@ -70,7 +70,7 @@ jobs:
               raise SystemExit("Long and Short must use two different Release asset filenames.")
           for label, name, digest in expected:
               if (not name or name != pathlib.PurePosixPath(name).name
-                      or pathlib.PurePosixPath(name).suffix.lower() not in {".mp4", ".mov", ".mkv", ".webm"}):
+                      or pathlib.PurePosixPath(name).suffix.lower() != ".mp4"):
                   raise SystemExit(f"{label}: asset name must be a plain video filename.")
               if not re.fullmatch(r"[a-f0-9]{64}", digest):
                   raise SystemExit(f"{label}: expected SHA-256 must be 64 hexadecimal characters.")
