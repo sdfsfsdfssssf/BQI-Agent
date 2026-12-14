@@ -46,7 +46,7 @@ Repository hiện công khai. Upload hai video được phép sử dụng thành
 Nếu đã tải video bằng chức năng chính thức của Douyin hoặc nhận tệp trực tiếp từ chủ sở hữu, có thể đặt tệp trong workspace (ví dụ `input/source_media/123456789.mp4`) và thêm `provided_media_path` với đường dẫn tương đối đó vào object nguồn tương ứng. Adapter sẽ dùng tệp này trước yt-dlp, sao chép vào thư mục sản xuất, ghi SHA-256 và metadata. Đường dẫn tuyệt đối hoặc đường dẫn thoát khỏi workspace bị từ chối. Không đưa video lớn/có bản quyền vào Git nếu không cần thiết; GitHub Actions runner chỉ thấy tệp nếu tệp được cung cấp trong workspace của lần chạy đó. Đây là fallback nhận tệp, không phải downloader web tự động.
 
 ## Source and rights constraints
-Public Douyin share URLs are the primary production source. A restricted Wikimedia Commons fallback is supported only for exact CC BY / CC BY-SA 3.0 or 4.0 licenses with the canonical license URL, creator, attribution, direct upload.wikimedia.org media URL, and a completed human rights review. The source package must document permission to download, edit, and reuse for the intended YouTube use. Do not bypass DRM, login, anti-bot, region, or other access restrictions. A downloader's ability to return an MP4 is not a reuse license.
+Public Douyin share URLs are the only supported production video source. The source package must document a truthful basis to download, edit, and reuse the footage for the intended YouTube use. Do not bypass DRM, login, anti-bot, region, or other access restrictions. A downloader's ability to return an MP4 is not a reuse license.
 
 ## Douyin-first source discovery
 
