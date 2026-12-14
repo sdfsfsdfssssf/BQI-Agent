@@ -110,10 +110,11 @@ class DouyinDiscoveryTests(unittest.TestCase):
             Response(b"<html>search shell without public video ids</html>"),
             Response(b'<a class="result__a" href="https://www.bilibili.com/video/BV1234567890">not Douyin</a>'),
             Response(b'<a href="https://www.bilibili.com/video/BV1234567890">still not Douyin</a>'),
+            Response(b'<rss><channel><item><title>Not Douyin</title><link>https://www.bilibili.com/video/BV1234567890</link></item></channel></rss>'),
         ]
         rows = douyin_public_search("中国微短剧", 5)
         self.assertIn("no valid Douyin video URLs", rows[0]["error"])
-        self.assertEqual(urlopen.call_count, 3)
+        self.assertEqual(urlopen.call_count, 4)
 
     @patch("bqi_agent.douyin_discovery.urllib.request.urlopen")
     def test_google_search_index_fallback_runs_after_duckduckgo_challenge(self, urlopen):
@@ -133,6 +134,27 @@ class DouyinDiscoveryTests(unittest.TestCase):
         self.assertEqual(rows[0]["platform_video_id"], "7718053249735003455")
         self.assertEqual(rows[0]["title"], "Google Douyin result")
         self.assertEqual(urlopen.call_count, 3)
+
+    @patch("bqi_agent.douyin_discovery.urllib.request.urlopen")
+    def test_bing_rss_fallback_returns_only_direct_douyin_links(self, urlopen):
+        class Response:
+            def __init__(self, payload): self.payload = payload
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, _limit): return self.payload
+        urlopen.side_effect = [
+            Response(b"<html>Douyin search shell without public ids</html>"),
+            Response(b"<html>captcha anomaly-modal</html>"),
+            Response(b"<html>Google search page without Douyin links</html>"),
+            Response(b'<rss><channel><item><title>Douyin result title</title><link>https://www.douyin.com/video/7718053249735003455</link></item></channel></rss>'),
+        ]
+        rows = douyin_public_search("中国微短剧", 5)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["platform"], "Douyin")
+        self.assertEqual(rows[0]["platform_video_id"], "7718053249735003455")
+        self.assertEqual(rows[0]["title"], "Douyin result title")
+        self.assertEqual(rows[0]["source"], "Bing RSS index → Douyin")
+        self.assertEqual(urlopen.call_count, 4)
 
     def test_empty_query_returns_empty(self):
         self.assertEqual(douyin_public_search(" "), [])
