@@ -417,6 +417,72 @@
       "download_action_available": false,
       "status": "page_metadata_only_login_gated",
       "review_note": "题材可能符合剧情/末日短剧方向，但当前无法检视播放内容或取得MP4。保留为候选线索，不得进入生产或推断可复用。需要文件由创作者提供或 quyền tải/biên tập rõ ràng."
+    },
+    {
+      "platform_video_id": "7714079123328486692",
+      "url": "https://www.douyin.com/video/7714079123328486692",
+      "title_zh": "适合职场小白看的短剧，花三分钟看完一集，值得学习，太有意思了！",
+      "tags": [
+        "职场短剧",
+        "短剧",
+        "职场喜剧"
+      ],
+      "published_at": "2026-12-01 05:26",
+      "discovery_query": "site:douyin.com/video 中国微短剧 完整版 职场 喜剧",
+      "creator": "剧小零短剧",
+      "engagement": "搜索摘要显示约9,162粉丝、16.3万获赞",
+      "duration_seconds": null,
+      "duration_claim": "标题/描述称约三分钟看完一集；视频实际时长未核验",
+      "discovery_source": "public web search result, 2026-12-14",
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "status": "candidate_only",
+      "review_note": "Potential ~3-minute workplace-drama episode. Search metadata only; inspect full playback, footage type, source owner and reuse permission before production."
+    },
+    {
+      "platform_video_id": "7715576208175565290",
+      "url": "https://www.douyin.com/video/7715576208175565290",
+      "title_zh": "开门这一刻，反转来了：高能反转爽剧",
+      "tags": [
+        "短剧",
+        "爽剧",
+        "反转短剧",
+        "真人短剧"
+      ],
+      "published_at": "2026-12-05 06:16",
+      "discovery_query": "site:douyin.com/video 反转短剧 真人短剧",
+      "creator": "王姐分享",
+      "engagement": "搜索摘要显示约693粉丝、3.5万获赞",
+      "duration_seconds": null,
+      "creator_claim": "页面摘要称素材为官方授权；授权对象、范围及是否允许本频道二次利用均未核实",
+      "discovery_source": "public web search result, 2026-12-14",
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "status": "candidate_only",
+      "review_note": "Potential live-action twist-drama lead. Creator description mentions officially authorized material, but that is not proof of permission for BQI reuse; inspect original page and obtain applicable reuse rights."
+    },
+    {
+      "platform_video_id": "7717607016906116379",
+      "url": "https://www.douyin.com/video/7717607016906116379",
+      "title_zh": "短剧瞬息反转",
+      "tags": [
+        "番茄小说",
+        "真人短剧",
+        "反转短剧"
+      ],
+      "published_at": "2026-12-14 10:35",
+      "discovery_query": "site:douyin.com/video 真人短剧 瞬息反转",
+      "creator": "三宝和姐姐",
+      "engagement": "搜索摘要显示约1.3万粉丝、4.2万获赞",
+      "duration_seconds": null,
+      "discovery_source": "public web search result, 2026-12-14",
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "status": "candidate_only",
+      "review_note": "Fresh live-action short-drama candidate. Search result metadata only; no playback, duration, creator ownership or reuse authorization verified."
     }
   ],
   "last_researched_at": "2026-12-14T09:00:00+09:00",
@@ -448,5 +514,7 @@
       "download_authorized": false,
       "reuse_rights_verified": false
     }
-  ]
+  ],
+  "updated_at": "2026-12-14",
+  "discovery_note": "New leads added from public Douyin-indexed search results; no candidate is approved for download/reuse by search metadata alone."
 }
