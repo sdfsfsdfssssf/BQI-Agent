@@ -75,8 +75,8 @@ def download_via_savetik_ui(source_url: str, expected_video_id: str, output_path
             # Select only a clearly labelled MP4 or [1] result option.
             # Never select generic Download buttons, MP3, or HD variants.
             option_patterns = [
-                re.compile(r"\\bmp4\\b.*(?:\\[1\\])?|(?:\\[1\\]).*\\bmp4\\b", re.I),
-                re.compile(r"^\\s*\\[1\\]\\s*$", re.I),
+                re.compile(r"\bmp4\b.*(?:\[1\])?|(?:\[1\]).*\bmp4\b", re.I),
+                re.compile(r"^\s*\[1\]\s*$", re.I),
             ]
             download_target = None
             for pattern in option_patterns:
