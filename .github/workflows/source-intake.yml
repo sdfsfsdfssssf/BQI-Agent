@@ -9,6 +9,7 @@ on:
       - requirements-translation.txt
       - scripts/transcribe_source_intake.py
       - scripts/translate_asr_drafts.py
+      - scripts/build_visual_review_board.py
   workflow_dispatch:
   schedule:
     - cron: "30 1 * * *"
@@ -122,7 +123,11 @@ jobs:
         run: |
           python scripts/translate_asr_drafts.py source-intake/transcripts source-intake/translations
 
-      - name: Upload originals, inspection images, ASR and translation drafts
+      - name: Build sampled visual and subtitle alignment review boards
+        if: always() && steps.translation_model.outcome != 'skipped'
+        run: python scripts/build_visual_review_board.py source-intake --max-frames 36
+
+      - name: Upload originals, inspection images, ASR, translation and visual review boards
         uses: actions/upload-artifact@v4
         with:
           name: bqi-authorized-source-intake-${{ github.run_id }}
