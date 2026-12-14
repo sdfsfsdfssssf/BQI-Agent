@@ -132,7 +132,7 @@ class EditorialApprovalTests(unittest.TestCase):
             return {
                 "content_verified": True, "human_visual_reviewed": True, "verification_method": "Full video reviewed against transcript",
                 "source_url": url, "platform": "Wikimedia Commons",
-                "media_download_url": "https://upload.wikimedia.org/wikipedia/commons/8/83/Hutong_Meow.webm",
+                "media_download_url": f"https://upload.wikimedia.org/wikipedia/commons/8/83/{url.rsplit(':', 1)[-1]}",
                 "download_authorized": True, "download_authorization_basis": "CC BY 3.0 license on Commons",
                 "license": "CC BY 3.0", "license_url": "https://creativecommons.org/licenses/by/3.0/",
                 "creator": "Kaide Wang", "attribution": "Hutong Meow (2014), Kaide Wang, CC BY 3.0.",
