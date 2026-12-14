@@ -131,3 +131,32 @@ class SourceDownloaderTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "không khớp ID nguồn"):
                     download_source_video(self.evidence(source_video_id="123456789"), tmp)
             self.assertFalse(Path(tmp, "source.mp4").exists())
+
+
+    def test_uses_savetik_public_ui_after_douyin_http_403(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            class ForbiddenYDL:
+                def __init__(self, options): pass
+                def __enter__(self): return self
+                def __exit__(self, *args): return False
+                def extract_info(self, url, download=True):
+                    raise RuntimeError("HTTP Error 403: Forbidden")
+            fake_module = types.SimpleNamespace(YoutubeDL=ForbiddenYDL)
+            fallback_file = Path(tmp, "source.mp4")
+            def fake_fallback(url, video_id, output_path):
+                Path(output_path).write_bytes(b"fake-mp4-from-ui")
+                return {
+                    "local_path": str(output_path),
+                    "download_method": "Savetik public website UI via Playwright browser download",
+                    "savetik_used": True,
+                }
+            with patch.dict(sys.modules, {"yt_dlp": fake_module}), \
+                 patch("bqi_agent.savetik_ui_downloader.download_via_savetik_ui", side_effect=fake_fallback) as fallback:
+                result = download_source_video(
+                    self.evidence(source_video_id="123456789"), tmp
+                )
+            fallback.assert_called_once()
+            self.assertTrue(fallback_file.is_file())
+            self.assertTrue(result["savetik_used"])
+            self.assertIn("Savetik public website UI", result["download_method"])
+            self.assertEqual(result["video_id"], "123456789")
