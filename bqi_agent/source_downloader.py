@@ -81,50 +81,77 @@ def download_source_video(
         "ignoreerrors": False,
         "restrictfilenames": True,
     }
-    with yt_dlp.YoutubeDL(options) as ydl:
-        info = ydl.extract_info(url, download=True)
-        if not isinstance(info, dict):
-            raise RuntimeError("Nguồn không trả về metadata video hợp lệ.")
-        expected_id = str(evidence.get("source_video_id") or "").strip()
-        if not expected_id:
-            path_match = re.search(r"/video/(\d{8,30})(?:/|$)", urlsplit(url).path)
-            expected_id = path_match.group(1) if path_match else ""
-        returned_id = str(info.get("id") or "").strip()
-        if expected_id and returned_id != expected_id:
-            for rejected in folder.glob("source.*"):
-                if rejected.is_file():
-                    rejected.unlink()
-            raise RuntimeError(
-                f"Douyin trả về video ID {returned_id or 'không có'} không khớp ID nguồn {expected_id}; từ chối tệp."
-            )
-        extractor = str(info.get("extractor_key") or info.get("extractor") or "").strip()
-        if extractor and "douyin" not in extractor.casefold():
-            raise RuntimeError(f"Nguồn được yt-dlp nhận diện là {extractor}, không phải Douyin; từ chối tệp.")
-        prepared = Path(ydl.prepare_filename(info))
-        candidates = [prepared, prepared.with_suffix(".mp4"), *folder.glob("source.*")]
-        video = next((p for p in candidates if p.is_file() and p.stat().st_size > 0), None)
-        if video is None:
-            raise RuntimeError("Tải video không tạo ra tệp media hợp lệ.")
-        if video.stat().st_size > max_filesize:
-            video.unlink(missing_ok=True)
-            raise RuntimeError("Video vượt giới hạn dung lượng cho phép.")
-        metadata = {
-            "status": "downloaded",
-            "source_url": url,
-            "platform": "Douyin",
-            "source_origin_status": str(evidence.get("source_origin_status") or "identified"),
-            "source_owner_status": "unknown" if evidence.get("source_origin_status") == "unknown" else ("identified" if info.get("uploader") else "not_recorded"),
-            "title": str(info.get("title") or ""),
-            "uploader": str(info.get("uploader") or ""),
-            "duration_seconds": info.get("duration"),
-            "video_id": str(info.get("id") or ""),
-            "local_path": str(video),
-            "file_size_bytes": video.stat().st_size,
-            "sha256": _sha256_file(video),
-            "authorization_basis": str(evidence.get("download_authorization_basis")),
-            "download_method": "yt-dlp public Douyin extractor; no cookies/proxy/access-control bypass",
-            "savetik_used": False,
-        }
+    expected_id = str(evidence.get("source_video_id") or "").strip()
+    if not expected_id:
+        path_match = re.search(r"/video/(\d{8,30})(?:/|$)", urlsplit(url).path)
+        expected_id = path_match.group(1) if path_match else ""
+
+    info: dict[str, Any] = {}
+    video: Path | None = None
+    savetik_used = False
+    download_method = "yt-dlp public Douyin extractor; no cookies/proxy/access-control bypass"
+    try:
+        with yt_dlp.YoutubeDL(options) as ydl:
+            info = ydl.extract_info(url, download=True)
+            if not isinstance(info, dict):
+                raise RuntimeError("Nguồn không trả về metadata video hợp lệ.")
+            returned_id = str(info.get("id") or "").strip()
+            if expected_id and returned_id != expected_id:
+                raise RuntimeError(
+                    f"Douyin trả về video ID {returned_id or 'không có'} không khớp ID nguồn {expected_id}; từ chối tệp."
+                )
+            extractor = str(info.get("extractor_key") or info.get("extractor") or "").strip()
+            if extractor and "douyin" not in extractor.casefold():
+                raise RuntimeError(f"Nguồn được yt-dlp nhận diện là {extractor}, không phải Douyin; từ chối tệp.")
+            prepared = Path(ydl.prepare_filename(info))
+            candidates = [prepared, prepared.with_suffix(".mp4"), *folder.glob("source.*")]
+            video = next((p for p in candidates if p.is_file() and p.stat().st_size > 0), None)
+            if video is None:
+                raise RuntimeError("Tải video không tạo ra tệp media hợp lệ.")
+    except Exception as exc:
+        error_text = str(exc).casefold()
+        is_access_denied = (
+            "http error 403" in error_text or "403 forbidden" in error_text
+            or "http 403" in error_text
+        )
+        if not is_access_denied:
+            raise
+        # Fallback only after the public Douyin extractor returns HTTP 403.
+        # Savetik is operated through its ordinary public UI; no private API,
+        # cookie reuse, CAPTCHA solving, or anti-bot bypass is permitted.
+        for stale in folder.glob("source.*"):
+            if stale.is_file():
+                stale.unlink()
+        from bqi_agent.savetik_ui_downloader import download_via_savetik_ui
+        fallback_path = folder / "source.mp4"
+        fallback = download_via_savetik_ui(url, expected_id, fallback_path)
+        video = Path(fallback["local_path"])
+        savetik_used = True
+        download_method = fallback["download_method"]
+        info = {"id": expected_id, "title": "", "uploader": "", "duration": None}
+
+    if video is None or not video.is_file() or video.stat().st_size <= 0:
+        raise RuntimeError("Tải video không tạo ra tệp media hợp lệ.")
+    if video.stat().st_size > max_filesize:
+        video.unlink(missing_ok=True)
+        raise RuntimeError("Video vượt giới hạn dung lượng cho phép.")
+    metadata = {
+        "status": "downloaded",
+        "source_url": url,
+        "platform": "Douyin",
+        "source_origin_status": str(evidence.get("source_origin_status") or "identified"),
+        "source_owner_status": "unknown" if evidence.get("source_origin_status") == "unknown" else ("identified" if info.get("uploader") else "not_recorded"),
+        "title": str(info.get("title") or ""),
+        "uploader": str(info.get("uploader") or ""),
+        "duration_seconds": info.get("duration"),
+        "video_id": str(info.get("id") or ""),
+        "local_path": str(video),
+        "file_size_bytes": video.stat().st_size,
+        "sha256": _sha256_file(video),
+        "authorization_basis": str(evidence.get("download_authorization_basis")),
+        "download_method": download_method,
+        "savetik_used": savetik_used,
+    }
     (folder / "source-video-metadata.json").write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
     )
