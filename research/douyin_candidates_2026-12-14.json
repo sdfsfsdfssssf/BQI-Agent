@@ -299,6 +299,35 @@
       "download_action_available": false,
       "status": "reviewed_candidate_not_authorized",
       "review_note": "Content and suitability inspected; page exposes no ordinary video download action. Not eligible for download, editing, or publication until a valid creator-provided file and reuse authorization are supplied."
+    },
+    {
+      "platform_video_id": "7718319828502989222",
+      "url": "https://www.douyin.com/video/7718319828502989222",
+      "title_zh": "当员工在公司犯困了就这样",
+      "tags": [
+        "搞笑",
+        "职场",
+        "整活名场面"
+      ],
+      "published_at": "2026-12-13 02:38",
+      "creator": "亮哥搞肆情",
+      "engagement": "255.9K followers; 936.3K creator likes; video 14 likes and 2 saves at inspection",
+      "duration_seconds": 28,
+      "discovery_query": "Douyin workplace comedy skit",
+      "ai_label_seen_in_title_or_tags": false,
+      "content_verified": true,
+      "content_review": {
+        "inspected_public_page": true,
+        "playback_observed": true,
+        "description": "A workplace comedy skit about an employee getting sleepy at work; creator disclaimer says fictional performance for entertainment.",
+        "inspected_at": "2026-12-14",
+        "note": "Video streamed publicly and was directly inspected; no ordinary download button was visible."
+      },
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "download_action_available": false,
+      "status": "reviewed_candidate_not_authorized",
+      "review_note": "Content inspected and suitable as a potential Short concept, but no standard download action or reuse authorization was exposed. Do not download or publish without a creator-provided file and permission."
     }
   ]
 }
