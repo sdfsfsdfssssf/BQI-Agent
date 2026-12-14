@@ -15,7 +15,8 @@ Workflow `.github/workflows/daily.yml` nối research → xác minh nội dung n
 - RSS chỉ dùng làm tín hiệu tìm kiếm. URL nguồn để tải và dựng bắt buộc là link Douyin; không lấy URL từ bài báo hoặc nền tảng không được hỗ trợ.
 - Nguồn phải có căn cứ quyền tải, biên tập và tái sử dụng trước khi đăng. Nhãn AI hoặc nguồn gốc không rõ không tự động loại video khỏi khâu tiếp nhận/biên tập, nhưng cũng không chứng minh quyền tái sử dụng; hệ thống không được tự đánh dấu `download_authorized: true` khi chưa có căn cứ.
 - SaveTik là công cụ web yêu cầu dán link và bấm tải. Trang công khai không cung cấp API tự động được tài liệu hóa; hệ thống không được gọi endpoint riêng tư, giả lập vượt kiểm soát, hoặc tuyên bố đã tải qua SaveTik khi chưa thực hiện. Tham chiếu: https://savetik.io/vi/douyin-video-downloader
-- Tải media trực tiếp từ URL Douyin công khai bằng yt-dlp. Không nhận media từ tệp bên ngoài hoặc GitHub Release để tránh nhầm nguồn; không dùng website downloader tự động, cookie, proxy, API riêng tư hay vượt cơ chế kiểm soát truy cập.
+- Tải media trực tiếp từ URL Douyin công khai bằng yt-dlp. Workflow `.github/workflows/source-intake.yml` chỉ nhận hai URL Douyin khác nhau và hai video ID tương ứng; không nhận tệp tải lên, URL nền tảng khác hoặc GitHub Release asset. Người chạy phải xác nhận có quyền tải/biên tập/tái sử dụng và ghi căn cứ riêng cho từng nguồn. Không dùng cookie, proxy, API riêng tư hay vượt cơ chế kiểm soát truy cập.
+- Workflow source intake tạo manifest SHA-256, metadata, contact sheet và bản ASR tiếng Trung chưa xác minh; đây chưa phải video hoàn chỉnh và không tự xác nhận giấy phép/quyền tái sử dụng.
 - Lịch tự động không đăng công khai. Public upload chỉ khi chủ kênh chủ động chạy workflow thủ công và bật publish sau khi kiểm tra.
 
 ## Required GitHub Actions secrets
