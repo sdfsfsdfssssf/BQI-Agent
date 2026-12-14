@@ -22,121 +22,6 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-COMMONS_LICENSES = {
-    "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/",
-    "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
-    "CC BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/",
-    "CC BY-SA 4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
-}
-
-
-def _validate_https_url(url: str, allowed_hosts: set[str]) -> Any:
-    try:
-        parsed = urlsplit(url)
-        hostname = (parsed.hostname or "").lower()
-        port = parsed.port
-    except ValueError as exc:
-        raise ValueError("URL nguồn không hợp lệ.") from exc
-    if (parsed.scheme.lower() != "https" or hostname not in allowed_hosts
-            or parsed.username is not None or parsed.password is not None
-            or port is not None or parsed.fragment):
-        raise ValueError("URL nguồn HTTPS không hợp lệ hoặc nằm ngoài máy chủ được cho phép.")
-    return parsed
-
-
-def _validate_evidence(evidence: dict[str, Any]) -> str:
-    url = str(evidence.get("source_url") or "").strip()
-    try:
-        parsed = urlsplit(url)
-        hostname = (parsed.hostname or "").lower()
-        port = parsed.port
-    except ValueError as exc:
-        raise ValueError("URL nguồn không hợp lệ.") from exc
-    if (parsed.scheme.lower() != "https" or hostname not in SUPPORTED_HOSTS
-            or parsed.username is not None or parsed.password is not None
-            or port is not None or parsed.fragment):
-        raise ValueError(
-            "Nguồn footage sản xuất chỉ chấp nhận link HTTPS Douyin công khai; "
-            "không có thông tin đăng nhập; không chấp nhận cổng tùy chỉnh hoặc fragment."
-        )
-    if evidence.get("download_authorized") is not True:
-        raise ValueError("BLOCKED: nguồn chưa có xác nhận quyền tải/sử dụng.")
-    if len(str(evidence.get("download_authorization_basis") or "").strip()) < 8:
-        raise ValueError("BLOCKED: thiếu căn cứ xác nhận quyền tải/sử dụng.")
-    return url
-
-
-def _validate_commons_evidence(evidence: dict[str, Any]) -> tuple[str, str, str]:
-    page_url = str(evidence.get("source_url") or "").strip()
-    page = _validate_https_url(page_url, {"commons.wikimedia.org"})
-    if not re.fullmatch(r"/wiki/File:[^?#]+", page.path):
-        raise ValueError("Commons source_url phải là trang File: chính thức trên commons.wikimedia.org.")
-    media_url = str(evidence.get("media_download_url") or "").strip()
-    media = _validate_https_url(media_url, {"upload.wikimedia.org"})
-    if not media.path.lower().endswith((".mp4", ".webm", ".mov", ".mkv")):
-        raise ValueError("Commons media_download_url phải trỏ trực tiếp tới tệp video được hỗ trợ.")
-    license_id = str(evidence.get("license") or "").strip()
-    expected_license_url = COMMONS_LICENSES.get(license_id)
-    if not expected_license_url or evidence.get("license_url") != expected_license_url:
-        raise ValueError("BLOCKED: giấy phép Commons không nằm trong danh sách cho phép hoặc URL giấy phép không khớp.")
-    for field in ("creator", "attribution"):
-        if len(str(evidence.get(field) or "").strip()) < 3:
-            raise ValueError(f"BLOCKED: thiếu trường Commons bắt buộc {field}.")
-    if evidence.get("download_authorized") is not True:
-        raise ValueError("BLOCKED: nguồn Commons chưa được xác nhận quyền tải.")
-    if len(str(evidence.get("download_authorization_basis") or "").strip()) < 8:
-        raise ValueError("BLOCKED: thiếu căn cứ giấy phép tải và tái sử dụng.")
-    return page_url, media_url, license_id
-
-
-def _download_commons_media(evidence: dict[str, Any], folder: Path, max_filesize: int) -> dict[str, Any]:
-    page_url, media_url, license_id = _validate_commons_evidence(evidence)
-    folder.mkdir(parents=True, exist_ok=True)
-    for stale in [*folder.glob("source.*"), folder / "source-video-metadata.json"]:
-        if stale.is_file():
-            stale.unlink()
-    extension = Path(urlsplit(media_url).path).suffix.lower()
-    target = folder / ("source" + extension)
-    digest = hashlib.sha256()
-    downloaded = 0
-    request = urllib.request.Request(media_url, headers={"User-Agent": "BQI-Agent/1.0 (media ingestion; contact via repository issues)"})
-    try:
-        with urllib.request.urlopen(request, timeout=60) as response:
-            final_url = str(response.geturl())
-            final = _validate_https_url(final_url, {"upload.wikimedia.org"})
-            if not final.path.lower().endswith((".mp4", ".webm", ".mov", ".mkv")):
-                raise ValueError("Commons redirect không còn trỏ tới tệp video trên upload.wikimedia.org.")
-            with target.open("wb") as output:
-                while True:
-                    chunk = response.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    downloaded += len(chunk)
-                    if downloaded > max_filesize:
-                        raise ValueError("Commons media vượt giới hạn dung lượng.")
-                    digest.update(chunk)
-                    output.write(chunk)
-        if downloaded <= 0:
-            raise ValueError("Commons trả về tệp media rỗng.")
-    except Exception:
-        target.unlink(missing_ok=True)
-        raise
-    metadata = {
-        "status": "downloaded", "source_url": page_url,
-        "platform": "Wikimedia Commons", "title": str(evidence.get("working_title_vi") or evidence.get("title") or ""),
-        "uploader": str(evidence.get("creator")), "creator": str(evidence.get("creator")),
-        "duration_seconds": evidence.get("duration_seconds"), "local_path": str(target),
-        "file_size_bytes": downloaded, "sha256": digest.hexdigest(),
-        "authorization_basis": str(evidence.get("download_authorization_basis")),
-        "download_method": "direct Wikimedia Commons upload host",
-        "license": license_id, "license_url": str(evidence.get("license_url")),
-        "attribution": str(evidence.get("attribution")),
-        "media_download_url": media_url, "savetik_used": False,
-    }
-    (folder / "source-video-metadata.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
-    return metadata
-
-
 def _copy_owner_supplied_media(evidence: dict[str, Any], folder: Path, max_filesize: int) -> dict[str, Any] | None:
     """Use a media file supplied by the rights holder/editor; never fetch a third-party page."""
     raw_path = str(evidence.get("provided_media_path") or "").strip()
@@ -319,11 +204,9 @@ def download_source_video(
     bypasses are used. SaveTik remains a manual browser option only.
     """
     provider = str(evidence.get("platform") or "Douyin").strip().casefold()
-    folder = Path(output_dir)
-    if provider in {"wikimedia commons", "wikimedia_commons", "commons"}:
-        return _download_commons_media(evidence, folder, max_filesize)
     if provider != "douyin":
-        raise ValueError("BLOCKED: nền tảng nguồn không được hỗ trợ.")
+        raise ValueError("BLOCKED: BQI-Agent chỉ chấp nhận video có nguồn Douyin.")
+    folder = Path(output_dir)
     url = _validate_evidence(evidence)
     supplied = _copy_owner_supplied_media(evidence, folder, max_filesize)
     if supplied is not None:
