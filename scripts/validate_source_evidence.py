@@ -7,9 +7,6 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from bqi_agent.rights import asset_rights_review_passed
-from bqi_agent.source_downloader import COMMONS_LICENSES
-
 SUPPORTED_SOURCE_HOSTS = {"douyin.com", "www.douyin.com", "v.douyin.com"}
 
 
@@ -91,7 +88,9 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
     platform = str(value.get("platform", "")).strip().casefold()
     source_path = ""
     source_id_required = platform == "douyin"
-    if platform == "douyin":
+    if platform != "douyin":
+        errors.append("platform chỉ được phép là Douyin; mọi nguồn video khác đều bị từ chối.")
+    else:
         try:
             parsed = urlsplit(source_url)
             source_path = parsed.path
@@ -109,38 +108,6 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
                 "source_url phải là HTTPS từ Douyin (douyin.com, www.douyin.com hoặc v.douyin.com); "
                 "không chấp nhận nền tảng khác, thông tin đăng nhập, cổng tùy chỉnh hoặc fragment."
             )
-    elif platform in {"wikimedia commons", "wikimedia_commons", "commons"}:
-        try:
-            parsed = urlsplit(source_url)
-            media = urlsplit(str(value.get("media_download_url", "")).strip())
-            invalid_page = (
-                parsed.scheme.lower() != "https" or parsed.hostname != "commons.wikimedia.org"
-                or not re.fullmatch(r"/wiki/File:[^?#]+", parsed.path)
-                or parsed.username is not None or parsed.password is not None
-                or parsed.port is not None or bool(parsed.fragment)
-            )
-            invalid_media = (
-                media.scheme.lower() != "https" or media.hostname != "upload.wikimedia.org"
-                or media.username is not None or media.password is not None or media.port is not None
-                or not media.path.lower().endswith((".mp4", ".webm", ".mov", ".mkv"))
-            )
-        except ValueError:
-            invalid_page = invalid_media = True
-        if invalid_page:
-            errors.append("Commons source_url phải là HTTPS trang File: chính thức trên commons.wikimedia.org.")
-        if invalid_media:
-            errors.append("media_download_url phải là URL tệp video trực tiếp từ upload.wikimedia.org.")
-        license_id = str(value.get("license", "")).strip()
-        if license_id not in COMMONS_LICENSES or value.get("license_url") != COMMONS_LICENSES.get(license_id):
-            errors.append("Commons phải khai báo giấy phép CC BY/CC BY-SA 3.0 hoặc 4.0 với URL chuẩn khớp.")
-        if not str(value.get("creator", "")).strip():
-            errors.append("Commons thiếu creator.")
-        if not str(value.get("attribution", "")).strip():
-            errors.append("Commons thiếu attribution.")
-        if not asset_rights_review_passed(value):
-            errors.append("Commons cần rights_review được người kiểm tra phê duyệt, có thời gian, căn cứ và clearance.")
-    else:
-        errors.append("platform phải là Douyin hoặc Wikimedia Commons.")
     source_video_id = str(value.get("source_video_id") or "").strip()
     if source_id_required and not source_video_id:
         match = re.search(r"/video/(\d+)", source_path) if source_path else None
