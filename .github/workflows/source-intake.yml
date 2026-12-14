@@ -1,0 +1,124 @@
+name: BQI Authorized Source Intake
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 1 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bqi-authorized-source-intake
+  cancel-in-progress: false
+
+jobs:
+  inspect-authorized-release-assets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Install media inspection tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+
+      - name: Download and verify the two owner-authorized originals
+        env:
+          RELEASE_TAG: daily-sources-20261213
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, pathlib, urllib.request
+          repo = "sdfsfsdfssssf/BQI-Agent"
+          tag = os.environ["RELEASE_TAG"]
+          expected = {
+              "SaveTik.io_7703599524312386866.mp4": {
+                  "size": 23744535,
+                  "sha256": "1cb6d789e6cec1e3140d2139155c650a21616fb53748f7aa520a33f25473953f",
+              },
+              "SaveTik.io_7704327841667730729.mp4": {
+                  "size": 20811917,
+                  "sha256": "3b50dfd5f18edede608f5a6b1e45eb65ea9209f549875b07a491dc03adaeadce",
+              },
+          }
+          def get(url, accept="application/vnd.github+json"):
+              req = urllib.request.Request(url, headers={
+                  "Accept": accept,
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "User-Agent": "BQI-Agent-authorized-source-intake",
+              })
+              return urllib.request.urlopen(req, timeout=60)
+          with get(f"https://api.github.com/repos/{repo}/releases/tags/{tag}") as r:
+              release = json.load(r)
+          if release.get("tag_name") != tag or release.get("draft") or release.get("prerelease"):
+              raise SystemExit("Expected a published, non-prerelease Release.")
+          assets = release.get("assets", [])
+          out = pathlib.Path("source-intake")
+          out.mkdir(exist_ok=True)
+          report = {"release_tag": tag, "assets": []}
+          for name, spec in expected.items():
+              matches = [a for a in assets if a.get("name") == name]
+              if len(matches) != 1:
+                  raise SystemExit(f"Expected exactly one Release asset named {name}.")
+              asset = matches[0]
+              if asset.get("state") != "uploaded" or asset.get("size") != spec["size"]:
+                  raise SystemExit(f"Release metadata mismatch for {name}.")
+              url = asset.get("browser_download_url", "")
+              if not url.startswith(f"https://github.com/{repo}/releases/download/{tag}/"):
+                  raise SystemExit(f"Unexpected asset download host/path for {name}.")
+              path = out / name
+              digest = hashlib.sha256()
+              total = 0
+              with get(url, "application/octet-stream") as response, path.open("wb") as f:
+                  while True:
+                      chunk = response.read(1024 * 1024)
+                      if not chunk:
+                          break
+                      total += len(chunk)
+                      if total > spec["size"]:
+                          raise SystemExit(f"Downloaded asset exceeds expected size: {name}")
+                      digest.update(chunk)
+                      f.write(chunk)
+              actual = digest.hexdigest()
+              if total != spec["size"] or actual != spec["sha256"]:
+                  path.unlink(missing_ok=True)
+                  raise SystemExit(f"Size/SHA-256 verification failed for {name}.")
+              report["assets"].append({
+                  "name": name, "size": total, "sha256": actual,
+                  "verification": "passed", "release_asset_id": asset.get("id")
+              })
+          (out / "intake-verification.json").write_text(
+              json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+          )
+          print(json.dumps(report, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Probe media and extract review contact sheets
+        run: |
+          mkdir -p source-intake/inspection
+          for video in source-intake/*.mp4; do
+            [ -f "$video" ] || continue
+            base="$(basename "$video" .mp4)"
+            ffprobe -v error -show_entries format=duration,size:stream=codec_name,width,height,codec_type -of json "$video" > "source-intake/inspection/$base.ffprobe.json"
+            duration="$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$video")"
+            ffmpeg -hide_banner -loglevel error -i "$video" -vf "fps=1/20,scale=480:-1,tile=3x3" -frames:v 1 "source-intake/inspection/$base-contact-sheet.jpg"
+            echo "Inspected $base; duration=$duration seconds"
+          done
+
+      - name: Upload verified originals and inspection images for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: bqi-authorized-source-intake-${{ github.run_id }}
+          path: source-intake/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Summarize intake
+        if: always()
+        run: |
+          {
+            echo "## BQI authorized source intake"
+            echo "This job only retrieves the two previously owner-authorized Release assets, verifies exact byte sizes and SHA-256, and creates inspection metadata/contact sheets."
+            echo "It does not create scripts, claim translation verification, render deliverables, or publish to YouTube."
+          } >> "$GITHUB_STEP_SUMMARY"
