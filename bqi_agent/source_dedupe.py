@@ -76,7 +76,11 @@ def filter_reusable_source_ideas(ideas: Any, ledger: Any) -> tuple[list[dict[str
             uncertain += 1
             continue
         # Do not repurpose a source already published in the opposite format.
-        if any(
+        distinct_sources = bool(
+            source_urls.get("long") and source_urls.get("short")
+            and source_urls["long"] != source_urls["short"]
+        )
+        if distinct_sources and any(
             state["uploaded"] - {fmt}
             for fmt, state in states.items()
         ):
