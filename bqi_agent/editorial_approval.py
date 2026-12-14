@@ -4,11 +4,6 @@ import hashlib
 import json
 from datetime import datetime
 from typing import Any
-from urllib.parse import urlsplit
-
-from bqi_agent.rights import asset_rights_review_passed
-from bqi_agent.source_downloader import COMMONS_LICENSES
-
 
 def scripts_sha256(scripts: dict[str, Any]) -> str:
     payload = {
@@ -82,33 +77,20 @@ def attach_automated_quality_approval(scripts: dict[str, Any], evidence: dict[st
         if (source.get("content_verified") is not True
                 or source.get("human_visual_reviewed") is not True
                 or not str(source.get("verification_method", "")).strip()
-                or not source_url.startswith("https://")
                 or source.get("download_authorized") is not True):
             return False
-        platform = str(source.get("platform", "")).strip().casefold()
-        if platform == "douyin":
-            return True
-        if platform in {"wikimedia commons", "wikimedia_commons", "commons"}:
-            license_id = str(source.get("license", "")).strip()
-            media_url = str(source.get("media_download_url", "")).strip()
-            try:
-                page = urlsplit(source_url)
-                media = urlsplit(media_url)
-            except ValueError:
-                return False
+        try:
+            parsed = urlsplit(source_url)
+            host = (parsed.hostname or "").lower()
             return (
-                page.hostname == "commons.wikimedia.org"
-                and page.path.startswith("/wiki/File:")
-                and media.scheme == "https"
-                and media.hostname == "upload.wikimedia.org"
-                and media.path.lower().endswith((".mp4", ".webm", ".mov", ".mkv"))
-                and license_id in COMMONS_LICENSES
-                and source.get("license_url") == COMMONS_LICENSES[license_id]
-                and bool(str(source.get("creator", "")).strip())
-                and bool(str(source.get("attribution", "")).strip())
-                and asset_rights_review_passed(source)
+                parsed.scheme.lower() == "https"
+                and host in {"douyin.com", "www.douyin.com", "v.douyin.com"}
+                and parsed.username is None and parsed.password is None
+                and parsed.port is None and not parsed.fragment
+                and str(source.get("platform", "")).strip().casefold() == "douyin"
             )
-        return False
+        except ValueError:
+            return False
 
     source_urls = [
         str(source.get("source_url", "")).strip()
