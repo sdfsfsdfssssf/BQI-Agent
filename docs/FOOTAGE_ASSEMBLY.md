@@ -1,0 +1,66 @@
+# Dựng nhiều đoạn footage thật (manual edit plan)
+
+BQI-Agent có bộ dựng thử nghiệm nhận danh sách đoạn cắt cụ thể do người biên tập chọn. Công cụ không tự chọn cảnh, không tạo cảnh AI, không lặp video nguồn và không tự đăng.
+
+## 1. Tạo edit plan
+
+Tạo JSON cạnh các tệp media, ví dụ `input/long-edit-plan.json`:
+
+```json
+{
+  "version": 1,
+  "video_format": "long",
+  "voiceover": "long-voice.wav",
+  "subtitles": "long.vi.srt",
+  "source_origin": "unknown",
+  "reuse_rights_status": "unknown",
+  "human_review_status": "pending",
+  "segments": [
+    {
+      "source": "source-a.mp4",
+      "sha256": "THAY_BANG_SHA256_THUC_CUA_TEP",
+      "in_seconds": 12.5,
+      "out_seconds": 24.0
+    },
+    {
+      "source": "source-b.mp4",
+      "sha256": "THAY_BANG_SHA256_THUC_CUA_TEP",
+      "in_seconds": 41.0,
+      "out_seconds": 55.0
+    }
+  ]
+}
+```
+
+Đường dẫn media được tính tương đối từ thư mục chứa edit plan. Mỗi SHA-256 phải là giá trị thực của tệp; placeholder ở trên không hợp lệ. Các mốc cắt phải nằm trong thời lượng nguồn. Thời lượng tổng footage phải khớp voiceover trong sai số mặc định 1,5 giây. Phụ đề phải có timestamp và không vượt timeline video.
+
+## 2. Chạy dựng preview
+
+```bash
+python scripts/render_footage_assembly.py input/long-edit-plan.json
+```
+
+Tùy chọn đường dẫn đầu ra:
+
+```bash
+python scripts/render_footage_assembly.py input/long-edit-plan.json --output output/long-preview.mp4
+```
+
+Kết quả là MP4 preview cùng file `.render-report.json`. Báo cáo luôn ghi `publishable: false`; trạng thái quyền sử dụng không được tự suy đoán hoặc nâng cấp.
+
+## 3. Tách nguồn video dài và Shorts
+
+Tạo một edit plan riêng cho `long` và một edit plan riêng cho `short`, với các video nguồn khác nhau. Kiểm tra trước khi bàn giao:
+
+```bash
+python scripts/verify_distinct_footage_plans.py input/long-edit-plan.json input/short-edit-plan.json
+```
+
+Lệnh sẽ từ chối nếu hai plan có bất kỳ SHA-256 nguồn nào trùng nhau.
+
+## Lưu ý vận hành
+
+- Đây là bộ dựng theo edit decision list, chưa tự động chọn cảnh hoặc tự xác định người nói.
+- Bảng visual review và cue sheet là tài liệu để người biên tập chọn đoạn, đối chiếu lời thoại và map giọng.
+- Không dùng footage bị giữ lại do không phù hợp chủ đề; nguồn có nội dung tôn giáo vẫn bị loại theo bộ lọc biên tập hiện hành.
+- Dựng preview nội bộ không đồng nghĩa có quyền đăng công khai. Tính năng xuất bản vẫn bị khóa nếu chưa được chủ kênh duyệt.
