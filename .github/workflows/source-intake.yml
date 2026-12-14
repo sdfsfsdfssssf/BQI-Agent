@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - .github/workflows/source-intake.yml
+      - requirements-intake.txt
+      - scripts/transcribe_source_intake.py
   workflow_dispatch:
   schedule:
     - cron: "30 1 * * *"
