@@ -54,8 +54,8 @@
   "minimum_score": 2,
   "bilibili_queries": [],
   "publishing": {
-    "enabled": true,
-    "reason": "Chỉ chuẩn bị và kiểm tra video; lịch tự động không đăng công khai. Chỉ upload công khai khi chủ kênh chạy workflow thủ công và bật publish sau khi xem xét.",
+    "enabled": false,
+    "reason": "Chỉ tạo bản nháp và kiểm tra chất lượng. Không tự động tải lên hoặc đăng công khai; chỉ bật bằng thao tác thủ công sau khi chủ kênh duyệt.",
     "requires_explicit_manual_approval": true,
     "automatic_public_upload": false
   },
@@ -85,7 +85,7 @@
       "ceid": "CN:zh-Hans"
     }
   ],
-  "research_scope": "Chỉ khám phá và lấy footage từ Douyin. Các kết quả tìm kiếm bên ngoài nếu có chỉ là tín hiệu tham khảo; không được dùng làm URL video nguồn. Chỉ sản xuất khi có link Douyin công khai và căn cứ quyền tải, biên tập, tái sử dụng phù hợp.",
+  "research_scope": "Ưu tiên khám phá nguồn Douyin công khai. Không dùng xác minh quyền sử dụng làm điều kiện chặn các bước nghiên cứu, phân tích nội dung, xử lý nội bộ và tạo bản nháp từ footage đã có trong workspace. Trạng thái nguồn gốc/quyền vẫn phải được ghi nhận trung thực; không suy diễn rằng nội dung công khai đồng nghĩa được cấp phép. Không vượt qua đăng nhập, DRM, giới hạn vùng hoặc cơ chế kiểm soát truy cập. Không đăng công khai tự động.",
   "douyin_queries": [
     "搞笑短剧",
     "中国微短剧",
