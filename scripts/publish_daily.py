@@ -48,6 +48,10 @@ def publish_daily(output_dir="output", environ=None):
                 return {"status": "blocked", "privacy_status": privacy, "videos": results,
                         "reason": f"Manifest {fmt} không đọc được: {exc}"}
 
+        source_metadata = manifest.get("source_video_metadata") or {}
+        format_source_url = str(
+            source_metadata.get("source_url") or selected_idea.get("source_url") or ""
+        ).strip()
         key = source_key(selected_idea, manifest)
         if not key:
             return {"status": "blocked", "privacy_status": privacy, "videos": results,
@@ -69,7 +73,7 @@ def publish_daily(output_dir="output", environ=None):
         existing_id = manifest.get("youtube_video_id")
         status = manifest.get("publishing_status")
         if status == "uploaded" and existing_id:
-            record_entry(ledger, key, fmt, "uploaded", existing_id, manifest.get("youtube_url"), selected_idea.get("source_url"))
+            record_entry(ledger, key, fmt, "uploaded", existing_id, manifest.get("youtube_url"), format_source_url)
             save_ledger(ledger, ledger_path)
             results.append({"format": fmt, "upload_status": "already_uploaded",
                             "video_id": existing_id, "url": manifest.get("youtube_url"),
@@ -86,7 +90,7 @@ def publish_daily(output_dir="output", environ=None):
 
         # Persist intent before the network call. If the runner is interrupted,
         # the next run fails closed instead of silently uploading a duplicate.
-        record_entry(ledger, key, fmt, "uploading", source_url=selected_idea.get("source_url"))
+        record_entry(ledger, key, fmt, "uploading", source_url=format_source_url)
         save_ledger(ledger, ledger_path)
         video = folder / "production" / f"idea-{rank:02d}-{fmt}" / f"preview-{fmt}.mp4"
         try:
