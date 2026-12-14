@@ -53,3 +53,7 @@ Only public Douyin share URLs are accepted for production. The source owner must
 The daily research configuration now searches public Douyin web results using the configured Chinese topic queries. Search results are discovery leads only: the agent records a Douyin URL and video ID but does not claim that the video content, creator identity, AI label, or reuse rights have been verified. The public web search adapter uses no login cookies, private APIs, proxies, forged signatures, or access-control bypasses. If Douyin returns a login wall, rate limit, or an unrecognized page, the provider reports the failure and does not fabricate results.
 
 A discovered Douyin link is not automatically a production-ready source. Before download/editing, the source package still needs content review, accurate transcript/translation metadata, a human-reviewed speaker map, and a truthful basis for download and reuse authorization. Public visibility alone is not permission to republish. AI-generated and unknown-origin footage may be accepted as content types when accurately labelled; unknown origin does not imply reuse rights.
+
+## Dựng footage theo edit plan
+
+Công cụ dựng nhiều đoạn footage thật từ các mốc cắt do người biên tập chọn và kiểm tra SHA-256 từng nguồn: [docs/FOOTAGE_ASSEMBLY.md](docs/FOOTAGE_ASSEMBLY.md). Có lệnh kiểm tra video dài và Shorts không dùng trùng tệp nguồn. Đây là preview nội bộ; không tự chọn cảnh, không tạo cảnh AI và không tự đăng công khai.
