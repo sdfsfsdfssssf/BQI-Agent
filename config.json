@@ -52,7 +52,6 @@
   "max_items_per_feed": 15,
   "max_items_per_platform_query": 10,
   "minimum_score": 2,
-  "bilibili_queries": [],
   "publishing": {
     "enabled": false,
     "reason": "Chỉ tạo bản nháp và kiểm tra chất lượng. Không tự động tải lên hoặc đăng công khai; chỉ bật bằng thao tác thủ công sau khi chủ kênh duyệt.",
@@ -96,7 +95,6 @@
     "悬疑短剧 反转",
     "生活喜剧 短剧"
   ],
-  "enable_legacy_bilibili_discovery": false,
   "source_footage_policy": {
     "allowed_footage_types": [
       "live_action",
