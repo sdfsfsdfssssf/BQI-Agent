@@ -112,6 +112,9 @@ jobs:
       - name: Build visual and dialogue review boards
         run: python scripts/build_visual_review_board.py source-intake
 
+      - name: Generate editable source-evidence review package (not production-approved)
+        run: python scripts/build_source_evidence_review.py source-intake --output source-intake/source-evidence-review.json
+
       - name: Upload Douyin originals, manifest, inspection, ASR, translation drafts and review boards
         uses: actions/upload-artifact@v4
         with:
