@@ -6,7 +6,9 @@ on:
     paths:
       - .github/workflows/source-intake.yml
       - requirements-intake.txt
+      - requirements-translation.txt
       - scripts/transcribe_source_intake.py
+      - scripts/translate_asr_drafts.py
   workflow_dispatch:
   schedule:
     - cron: "30 1 * * *"
@@ -21,7 +23,7 @@ concurrency:
 jobs:
   inspect-authorized-release-assets:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -108,7 +110,19 @@ jobs:
         run: |
           python scripts/transcribe_source_intake.py source-intake base
 
-      - name: Upload verified originals and inspection images for review
+      - name: Install local Chinese to Vietnamese translation model
+        id: translation_model
+        continue-on-error: true
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements-translation.txt
+          python scripts/install_translation_model.py
+
+      - name: Translate ASR drafts and preserve subtitle timestamps
+        if: steps.translation_model.outcome == 'success'
+        run: |
+          python scripts/translate_asr_drafts.py source-intake/transcripts source-intake/translations
+
+      - name: Upload originals, inspection images, ASR and translation drafts
         uses: actions/upload-artifact@v4
         with:
           name: bqi-authorized-source-intake-${{ github.run_id }}
@@ -120,7 +134,12 @@ jobs:
         if: always()
         run: |
           {
-            echo "## BQI authorized source intake"
-            echo "This job retrieves the two previously owner-authorized Release assets, verifies exact byte sizes and SHA-256, creates inspection metadata/contact sheets, and drafts Chinese ASR transcripts with a free CPU model."
-            echo "ASR output is machine-generated and unverified; it does not create Vietnamese translations, claim speaker identity, verify visual alignment, render deliverables, or publish to YouTube."
+            echo "## BQI source intake"
+            echo "This job retrieves the two previously supplied Release assets, verifies exact byte sizes and SHA-256, creates FFprobe metadata/contact sheets, and drafts Chinese ASR transcripts."
+            if [ "${{ steps.translation_model.outcome }}" = "success" ]; then
+              echo "Chinese-to-Vietnamese machine translation and timestamp-preserving Vietnamese SRT drafts were generated. Human semantic, speaker and visual alignment review remains required."
+            else
+              echo "Chinese ASR was generated. Local translation model installation did not complete; Vietnamese draft translation was skipped without failing source inspection."
+            fi
+            echo "This workflow does not render finished videos or publish to YouTube."
           } >> "$GITHUB_STEP_SUMMARY"
