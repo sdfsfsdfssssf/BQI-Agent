@@ -9,9 +9,6 @@
     "footage_type": "REVIEW_REQUIRED_live_action_only",
     "creator_ai_label": "REVIEW_REQUIRED_not_ai_generated",
     "human_visual_reviewed": false,
-    "footage_type": "REVIEW_REQUIRED_live_action_only",
-    "creator_ai_label": "REVIEW_REQUIRED_not_ai_generated",
-    "human_visual_reviewed": false,
     "working_title_vi": "Tiêu đề video dài tiếng Việt",
     "translation_metadata": {
       "status": "human_supplied",
@@ -70,6 +67,9 @@
     "source_url": "https://www.douyin.com/video/REPLACE_SHORT_VIDEO_ID",
     "platform": "Douyin",
     "source_language": "zh-CN",
+    "footage_type": "REVIEW_REQUIRED_live_action_only",
+    "creator_ai_label": "REVIEW_REQUIRED_not_ai_generated",
+    "human_visual_reviewed": false,
     "working_title_vi": "Tiêu đề Short tiếng Việt",
     "translation_metadata": {
       "status": "human_supplied",
