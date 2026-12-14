@@ -117,12 +117,25 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     ranked = rank_items(raw, config)
     accepted = [item for item in ranked if item["accepted"]]
     top = accepted[:8]
-    # Production discovery is restricted to Douyin URLs only. Other discovery providers may return metadata, but those records are excluded.
-    top = [item for item in top if str(item.get("platform", "")).strip().casefold() == "douyin"
-           and (urllib.parse.urlsplit(str(item.get("url", ""))).hostname or "").lower() in {"douyin.com", "www.douyin.com", "v.douyin.com"}]
+    # Keep external discovery records as trend leads; never treat their URLs as
+    # production footage. Only a Douyin URL in source_evidence can be downloaded.
     for candidate in top:
+        try:
+            parsed_candidate = urllib.parse.urlsplit(str(candidate.get("url", "")))
+            candidate_host = (parsed_candidate.hostname or "").lower()
+            candidate["source_url_eligible"] = (
+                str(candidate.get("platform", "")).strip().casefold() == "douyin"
+                and parsed_candidate.scheme.lower() == "https"
+                and candidate_host in {"douyin.com", "www.douyin.com", "v.douyin.com"}
+                and parsed_candidate.username is None
+                and parsed_candidate.password is None
+                and parsed_candidate.port is None
+                and not parsed_candidate.fragment
+            )
+        except ValueError:
+            candidate["source_url_eligible"] = False
         candidate["public_subtitle_check"] = {"status": "not_used_douyin_only", "content_verified": False,
-            "notice": "Không dùng bộ lấy phụ đề của nền tảng khác; xác minh nội dung phải dựa trên hai gói Douyin độc lập."}
+            "notice": "Nguồn khám phá bên ngoài chỉ là tín hiệu trend; URL tải footage phải nằm trong source evidence và là Douyin công khai."}
 
     # A complete owner-supplied source pair is a valid production input even when
     # trend discovery did not independently rediscover those exact Douyin posts.
