@@ -39,7 +39,8 @@ def _douyin_index_fallback(query: str, limit: int) -> list[dict[str, Any]]:
     candidates = [href for href, _title in anchors]
     candidates.extend(re.findall(r"https?://[^\s\"'<>]*douyin\.com/video/[0-9]{8,30}[^\s\"'<>]*", html.unescape(payload), flags=re.I))
     for href in candidates:
-        href = html.unescape(href.strip())
+        original_href = html.unescape(href.strip())
+        href = original_href
         if href.startswith("//"):
             href = "https:" + href
         try:
@@ -59,7 +60,8 @@ def _douyin_index_fallback(query: str, limit: int) -> list[dict[str, Any]]:
             if url in seen:
                 continue
             seen.add(url)
-            title_match = next((title for candidate, title in anchors if candidate == href), "")
+            title_match = next((title for candidate, title in anchors
+                                if html.unescape(candidate.strip()) == original_href), "")
             title = html.unescape(re.sub(r"<[^>]+>", "", title_match)).strip()
             results.append({
                 "title": title or f"Douyin indexed result for {query} ({video_id})",
