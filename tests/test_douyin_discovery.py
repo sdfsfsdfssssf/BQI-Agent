@@ -41,5 +41,29 @@ class DouyinDiscoveryTests(unittest.TestCase):
         rows = douyin_public_search("短剧")
         self.assertIn("no parseable public video IDs", rows[0]["error"])
 
+    @patch("bqi_agent.douyin_discovery.urllib.request.urlopen")
+    def test_extracts_ids_from_json_escaped_inside_html(self, urlopen):
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, _limit):
+                return b'<script>window.data = "{\\\"aweme_id\\\":\\\"7712345678901234567\\\"}";</script>'
+        urlopen.return_value = Response()
+        rows = douyin_public_search("搞笑短剧", 5)
+        self.assertEqual([x["platform_video_id"] for x in rows], ["7712345678901234567"])
+        self.assertFalse(rows[0]["content_verified"])
+        self.assertFalse(rows[0]["rights_verified"])
+
+    @patch("bqi_agent.douyin_discovery.urllib.request.urlopen")
+    def test_extracts_ids_from_html_video_links_when_json_is_absent(self, urlopen):
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, _limit):
+                return b'<a href="https://www.douyin.com/video/7712345678901234567">video</a>'
+        urlopen.return_value = Response()
+        rows = douyin_public_search("搞笑短剧", 5)
+        self.assertEqual([x["platform_video_id"] for x in rows], ["7712345678901234567"])
+
     def test_empty_query_returns_empty(self):
         self.assertEqual(douyin_public_search(" "), [])
