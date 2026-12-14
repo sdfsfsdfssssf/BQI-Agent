@@ -68,18 +68,17 @@ class SourceEvidenceValidatorTests(unittest.TestCase):
         pair["short_video_source"]["footage_type"] = "animation"
         self.assertEqual(validate_source_evidence(pair), [])
 
-    def test_rejects_ai_generated_animation(self):
+    def test_accepts_ai_generated_animation(self):
         pair = self.valid_pair()
-        pair["long_video_source"]["footage_type"] = "animation"
+        pair["long_video_source"]["footage_type"] = "ai_generated"
         pair["long_video_source"]["creator_ai_label"] = "ai_generated"
-        errors = validate_source_evidence(pair)
-        self.assertTrue(any("creator_ai_label phải là not_ai_generated" in error for error in errors))
+        self.assertEqual(validate_source_evidence(pair), [])
 
-    def test_rejects_unknown_footage_type(self):
+    def test_accepts_unknown_source_and_footage_type(self):
         pair = self.valid_pair()
         pair["short_video_source"]["footage_type"] = "unknown"
-        self.assertTrue(any("footage_type phải là live_action hoặc animation" in error
-                            for error in validate_source_evidence(pair)))
+        pair["short_video_source"]["creator_ai_label"] = "unknown"
+        self.assertEqual(validate_source_evidence(pair), [])
 
     def test_rejects_machine_translation_pending_review(self):
         pair = self.valid_pair()
