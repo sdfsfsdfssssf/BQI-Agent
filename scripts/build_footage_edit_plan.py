@@ -56,7 +56,8 @@ def build_edit_plan(
     if video_format not in {"long", "short"}:
         raise ValueError("video_format must be long or short.")
     workspace = workspace.resolve()
-    csv_path = selections_csv.resolve()
+    csv_path = selections_csv if selections_csv.is_absolute() else workspace / selections_csv
+    csv_path = csv_path.resolve()
     try:
         csv_path.relative_to(workspace)
     except ValueError as exc:
@@ -91,7 +92,7 @@ def build_edit_plan(
             if start < 0 or end <= start:
                 raise ValueError(f"Row {row_number}: invalid trim range.")
             selected.append({
-                "source": source.name,
+                "source": source.relative_to(workspace).as_posix(),
                 "sha256": sha256_file(source),
                 "in_seconds": start,
                 "out_seconds": end,
@@ -105,8 +106,8 @@ def build_edit_plan(
     plan: dict[str, Any] = {
         "version": 1,
         "video_format": video_format,
-        "voiceover": voice.name,
-        "subtitles": subtitle.name,
+        "voiceover": voice.relative_to(workspace).as_posix(),
+        "subtitles": subtitle.relative_to(workspace).as_posix(),
         "source_origin": source_origin,
         "reuse_rights_status": reuse_rights_status,
         "human_review_status": "approved_segment_selection",
@@ -116,10 +117,8 @@ def build_edit_plan(
     }
     destination = output or (workspace / f"{video_format}-edit-plan.json")
     destination = destination.resolve()
-    try:
-        destination.relative_to(workspace)
-    except ValueError as exc:
-        raise ValueError("Output edit plan must stay inside the plan folder.") from exc
+    if destination.parent != workspace:
+        raise ValueError("Output edit plan must be written directly inside the workspace.")
     destination.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return destination
 
