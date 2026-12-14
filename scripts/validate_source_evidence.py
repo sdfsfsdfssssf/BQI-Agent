@@ -49,7 +49,7 @@ def validate_source_evidence(value: Any) -> list[str]:
             path = urlsplit(str(source.get("source_url") or "")).path
         except ValueError:
             return ""
-        match = re.search(r"/video/(\\d+)", path)
+        match = re.search(r"/video/(\d+)", path)
         return match.group(1) if match else ""
 
     long_id, short_id = source_id(long_source), source_id(short_source)
