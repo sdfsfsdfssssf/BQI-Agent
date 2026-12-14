@@ -68,14 +68,15 @@ def download_via_savetik_ui(source_url: str, expected_video_id: str, output_path
             if submit is None:
                 raise RuntimeError("Savetik's normal Download form button was not found.")
             submit.click()
-            page.wait_for_timeout(2500)
+            # Wait for the result panel to render; do not click the form's
+            # original generic Download button a second time.
+            page.wait_for_timeout(5000)
 
-            # Savetik may render a second-stage MP4 option after processing.
-            # Prefer the ordinary MP4 / [1] option; never select MP3 or HD.
+            # Select only a clearly labelled MP4 or [1] result option.
+            # Never select generic Download buttons, MP3, or HD variants.
             option_patterns = [
-                re.compile(r"\bmp4\b.*(?:\[1\]|download|tải)?|(?:\[1\]).*\bmp4\b", re.I),
-                re.compile(r"^\[1\]$", re.I),
-                re.compile(r"^(?:download|tải video)$", re.I),
+                re.compile(r"\\bmp4\\b.*(?:\\[1\\])?|(?:\\[1\\]).*\\bmp4\\b", re.I),
+                re.compile(r"^\\s*\\[1\\]\\s*$", re.I),
             ]
             download_target = None
             for pattern in option_patterns:
