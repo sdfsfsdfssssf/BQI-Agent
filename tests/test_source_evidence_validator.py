@@ -78,7 +78,20 @@ class SourceEvidenceValidatorTests(unittest.TestCase):
         pair = self.valid_pair()
         pair["short_video_source"]["footage_type"] = "unknown"
         pair["short_video_source"]["creator_ai_label"] = "unknown"
+        pair["short_video_source"]["source_origin_status"] = "unknown"
         self.assertEqual(validate_source_evidence(pair), [])
+
+    def test_rejects_unknown_origin_without_retrieval_url(self):
+        pair = self.valid_pair()
+        pair["short_video_source"]["source_origin_status"] = "unknown"
+        pair["short_video_source"]["source_url"] = ""
+        errors = validate_source_evidence(pair)
+        self.assertTrue(any("source_url phải là HTTPS từ Douyin" in error for error in errors))
+
+    def test_rejects_invalid_origin_status(self):
+        pair = self.valid_pair()
+        pair["short_video_source"]["source_origin_status"] = "guessed"
+        self.assertTrue(any("source_origin_status" in error for error in validate_source_evidence(pair)))
 
     def test_rejects_machine_translation_pending_review(self):
         pair = self.valid_pair()
