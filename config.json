@@ -28,11 +28,30 @@
     "生活喜剧"
   ],
   "excluded_topics": [
-    "chính trị", "tôn giáo", "thời trang", "công nghệ", "AI",
-    "trí tuệ nhân tạo", "robot", "phần mềm", "lập trình",
-    "thể thao", "bóng đá", "bóng rổ", "đua xe",
-    "政治", "体育", "足球", "篮球", "宗教", "时尚",
-    "科技", "人工智能", "机器人", "软件", "编程"
+    "chính trị",
+    "tôn giáo",
+    "thời trang",
+    "công nghệ",
+    "AI",
+    "trí tuệ nhân tạo",
+    "robot",
+    "phần mềm",
+    "lập trình",
+    "thể thao",
+    "bóng đá",
+    "bóng rổ",
+    "đua xe",
+    "政治",
+    "体育",
+    "足球",
+    "篮球",
+    "宗教",
+    "时尚",
+    "科技",
+    "人工智能",
+    "机器人",
+    "软件",
+    "编程"
   ],
   "rss_queries": [],
   "max_items_per_feed": 15,
@@ -71,5 +90,16 @@
       "ceid": "CN:zh-Hans"
     }
   ],
-  "research_scope": "Chỉ khám phá và lấy footage từ Douyin. Các kết quả tìm kiếm bên ngoài nếu có chỉ là tín hiệu tham khảo; không được dùng làm URL video nguồn. Chỉ sản xuất khi có link Douyin công khai và căn cứ quyền tải, biên tập, tái sử dụng phù hợp."
+  "research_scope": "Chỉ khám phá và lấy footage từ Douyin. Các kết quả tìm kiếm bên ngoài nếu có chỉ là tín hiệu tham khảo; không được dùng làm URL video nguồn. Chỉ sản xuất khi có link Douyin công khai và căn cứ quyền tải, biên tập, tái sử dụng phù hợp.",
+  "douyin_queries": [
+    "搞笑短剧",
+    "中国微短剧",
+    "现代都市短剧",
+    "反转短剧",
+    "家庭短剧 喜剧",
+    "职场短剧 喜剧",
+    "悬疑短剧 反转",
+    "生活喜剧 短剧"
+  ],
+  "enable_legacy_bilibili_discovery": false
 }
