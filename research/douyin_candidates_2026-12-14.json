@@ -184,6 +184,92 @@
       "status": "candidate_only",
       "discovery_source": "public Douyin search result; snippet only; direct page had no readable content",
       "review_note": "Potential workplace-comedy lead. Verify the actual footage, topic suitability, creator identity and permissions before any download or production."
+    },
+    {
+      "platform_video_id": "7718999809722755146",
+      "url": "https://www.douyin.com/video/7718999809722755146",
+      "title_zh": "真会说话 这样的员工谁能受得了",
+      "tags": [
+        "搞笑",
+        "职场",
+        "拍摄现场"
+      ],
+      "published_at": "2026-12-14 11:41",
+      "discovery_query": "抖音 职场搞笑短剧 真人拍摄",
+      "ai_label_seen_in_title_or_tags": false,
+      "creator": "郭金杰（隔日更）",
+      "engagement": "17.4万粉丝；201.2万获赞（搜索摘要）",
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "status": "candidate_only",
+      "discovery_source": "public Douyin search result; snippet only",
+      "review_note": "Fresh workplace-comedy lead. Search snippet suggests a workplace performance/skit; inspect full video before classifying format or topic suitability."
+    },
+    {
+      "platform_video_id": "7717451119912776680",
+      "url": "https://www.douyin.com/video/7717451119912776680",
+      "title_zh": "难得抠门同事请客 但她又有点请不明白",
+      "tags": [
+        "我在办公室的日常",
+        "办公室哪有不疯的",
+        "抠门同事搞笑视频",
+        "职场真实瞬间分享"
+      ],
+      "published_at": "2026-12-10 07:31",
+      "discovery_query": "抖音 办公室搞笑日常 同事喜剧",
+      "ai_label_seen_in_title_or_tags": false,
+      "creator": "叫我阿毛啊",
+      "engagement": "517粉丝；1.8万获赞（搜索摘要）",
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "status": "candidate_only",
+      "discovery_source": "public Douyin search result; snippet only",
+      "review_note": "Potential office-comedy source; verify the actual video and whether it is original footage before production."
+    },
+    {
+      "platform_video_id": "7718314257888684283",
+      "url": "https://www.douyin.com/video/7718314257888684283",
+      "title_zh": "严肃场合憋笑",
+      "tags": [
+        "职场戏精上线",
+        "职场搞笑日常",
+        "前台",
+        "岗位上皮一下"
+      ],
+      "published_at": "2026-12-12 15:21",
+      "discovery_query": "抖音 职场搞笑短剧 憋笑",
+      "ai_label_seen_in_title_or_tags": false,
+      "creator": "unknown",
+      "engagement": "273粉丝；4,105获赞（搜索摘要）",
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "status": "candidate_only",
+      "discovery_source": "public Douyin search result; snippet only",
+      "review_note": "Potential short-form workplace comedy; creator and full content not verified."
+    },
+    {
+      "platform_video_id": "7718535310728925107",
+      "url": "https://www.douyin.com/video/7718535310728925107",
+      "title_zh": "办公室突袭 小伙子惊艳到了",
+      "tags": [
+        "办公室突袭",
+        "办公室趣事短剧",
+        "办公室搞笑剧情"
+      ],
+      "published_at": "2026-12-13 05:39",
+      "discovery_query": "抖音 办公室搞笑剧情短剧",
+      "ai_label_seen_in_title_or_tags": false,
+      "creator": "unknown",
+      "engagement": "not available in returned search snippet",
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "status": "candidate_only",
+      "discovery_source": "public Douyin search result; snippet only",
+      "review_note": "Potential office-comedy source; verify content and creator identity before production."
     }
   ]
 }
