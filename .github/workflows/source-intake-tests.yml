@@ -32,4 +32,5 @@ jobs:
           python-version: "3.12"
       - name: Run focused Douyin intake tests
         run: |
-          python -m unittest discover -s tests -p 'test_*source*.py' -v
+          python -m unittest discover -s tests -p 'test_douyin_source_intake.py' -v
+          python -m unittest discover -s tests -p 'test_source_downloader.py' -v
