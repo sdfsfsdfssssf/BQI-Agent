@@ -50,10 +50,10 @@ def download_source_video(
     *,
     max_filesize: int = 2_000_000_000,
 ) -> dict[str, Any]:
-    """Download directly from the public Douyin URL using yt-dlp only.
+    """Download a public Douyin source with yt-dlp, then Savetik's public UI on HTTP 403.
 
-    No alternate media file, third-party source, private API, cookies, proxies,
-    or access-control bypasses are used.
+    No unrelated source, undocumented endpoint, cookie reuse, proxy, CAPTCHA
+    solving, or access-control bypass is used.
     """
     provider = str(evidence.get("platform") or "Douyin").strip().casefold()
     if provider != "douyin":
