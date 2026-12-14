@@ -8,7 +8,7 @@ Workflow `.github/workflows/daily.yml` nối research → xác minh nội dung n
 - Nguồn footage sản xuất: **chỉ Douyin** (douyin.com, www.douyin.com, v.douyin.com). Các nền tảng khác bị từ chối ở cả bước kiểm tra evidence và downloader.
 - Video dài: 16:9, H.264, AAC, phụ đề nhúng; chỉ dùng `long_video_source`.
 - Short: 9:16, H.264, AAC, phụ đề nhúng; chỉ dùng `short_video_source`. Pipeline từ chối hai URL trùng nhau và không chia/crop lại cùng một clip.
-- Chỉ nhận footage live-action (người đóng/quay thực tế) đã được người kiểm tra trực tiếp; từ chối animation, AI-generated, nhãn AI của người đăng và trường hợp không rõ. Validator yêu cầu `footage_type: live_action`, `creator_ai_label: not_ai_generated`, `human_visual_reviewed: true` cho từng nguồn.
+- Chấp nhận phim người đóng/quay thực tế (`footage_type: live_action`) và phim hoạt hình 2D/3D (`footage_type: animation`) sau khi người kiểm tra trực tiếp xác minh. Loại video có nhãn AI-generated, không rõ nguồn hoặc chưa được xem xét. Validator yêu cầu `creator_ai_label: not_ai_generated`, `human_visual_reviewed: true` cho từng nguồn; hoạt hình truyền thống không tự động bị xem là AI.
 - Không tạo cảnh video bằng AI, không thay footage bằng stock, slideshow hoặc thẻ minh họa.
 - Nhân vật phải có preset voice riêng; còn speaker chưa map sẽ chặn upload.
 - Bản dịch máy chưa được người kiểm tra sẽ không qua automated quality gate.
