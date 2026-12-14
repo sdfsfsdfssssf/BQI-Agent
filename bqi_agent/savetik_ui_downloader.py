@@ -83,7 +83,7 @@ def download_via_savetik_ui(source_url: str, expected_video_id: str, output_path
                     if not candidate.is_visible() or not candidate.is_enabled():
                         continue
                     label = (candidate.inner_text() or "").strip().casefold()
-                    if "mp3" in label or "hd" in label:
+                    if "mp3" in label or "audio" in label:
                         continue
                     download_target = candidate
                     break
@@ -98,15 +98,15 @@ def download_via_savetik_ui(source_url: str, expected_video_id: str, output_path
                         continue
                     href = candidate.get_attribute("href") or ""
                     label = (candidate.inner_text() or "").strip().casefold()
-                    if "mp3" not in label and "hd" not in label and (
-                        "download" in label or "mp4" in label or "snapcdn" in href
+                    if "mp3" not in label and "audio" not in label and (
+                        "download" in label or "mp4" in label or "hd" in label or "snapcdn" in href
                     ):
                         download_target = candidate
                         break
 
             if download_target is None:
                 raise RuntimeError(
-                    "Savetik did not expose a standard MP4 download option. "
+                    "Savetik did not expose a recognizable video-quality option (HD, Full HD, or MP4). "
                     "The workflow stopped without attempting to bypass a block."
                 )
 
@@ -116,7 +116,7 @@ def download_via_savetik_ui(source_url: str, expected_video_id: str, output_path
                 download = download_info.value
             except PlaywrightTimeoutError as exc:
                 raise RuntimeError(
-                    "Savetik's MP4 option did not produce a browser download. "
+                    "Savetik's video option did not produce a browser download. "
                     "No hidden endpoint or access-control workaround was attempted."
                 ) from exc
 
