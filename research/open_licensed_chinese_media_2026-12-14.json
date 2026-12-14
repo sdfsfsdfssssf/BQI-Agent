@@ -92,7 +92,7 @@
       "content_summary": "A paper-cut animation about Chinese New Year traditions, combining folk paper-cut imagery with 2D animation.",
       "source_review": {
         "commons_page_opened": true,
-        "creator_source_opened": false,
+        "creator_source_opened": true,
         "license_visible_on_commons": true,
         "license_reviewed_by_commons_bot": true,
         "full_video_playback_reviewed_by_agent": false,
@@ -102,7 +102,7 @@
       },
       "production_status": "licensed_candidate_pending_human_license_review_full_playback_and_media_ingest",
       "allowed_use_basis": "Wikimedia Commons page records CC BY 3.0 and an automated YouTubeReviewBot review on 8 March 2021; human review of derivative/third-party elements is still required.",
-      "notes": "Chinese animation fallback candidate, not a modern live-action microdrama. Do not mark production-ready until a human reviews the original license chain, complete video, embedded elements and territory/platform requirements. The original YouTube source page is linked on Commons but has not yet been independently opened in this review.",
+      "notes": "Chinese animation fallback candidate, not a modern live-action microdrama. Do not mark production-ready until a human reviews the original license chain, complete video, embedded elements and territory/platform requirements. The original YouTube source page was opened and its title/description matched the Commons file summary; the page's live license display was not independently confirmed.",
       "downloader_provider": "wikimedia_commons",
       "ingestion_evidence_template": {
         "platform": "Wikimedia Commons",
