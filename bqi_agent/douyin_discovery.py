@@ -12,41 +12,33 @@ from typing import Any
 DOUYIN_SEARCH_URL = "https://www.douyin.com/search/"
 
 
-def _douyin_index_fallback(query: str, limit: int) -> list[dict[str, Any]]:
-    """Find publicly indexed Douyin post URLs; never return links from other hosts."""
-    search_url = "https://html.duckduckgo.com/html/?" + urllib.parse.urlencode({
-        "q": f"site:douyin.com/video {query[:80]}",
-        "kl": "cn-zh",
-    })
-    request = urllib.request.Request(search_url, headers={
-        "User-Agent": "Mozilla/5.0 (compatible; BQI-Agent/1.0; public search index)",
-        "Accept": "text/html,application/xhtml+xml",
-        "Accept-Language": "zh-CN,zh;q=0.9",
-    })
-    try:
-        with urllib.request.urlopen(request, timeout=20) as response:
-            payload = response.read(5_000_000).decode("utf-8", errors="replace")
-    except urllib.error.HTTPError as exc:
-        return [{"error": f"Public search index returned HTTP {exc.code}; no access-control bypass attempted.", "query": query}]
-    except Exception as exc:
-        return [{"error": f"Public search index failed: {type(exc).__name__}: {exc}", "query": query}]
-    if any(marker in payload.lower() for marker in ("anomaly-modal", "captcha", "unusual traffic", "verify you are human")):
+def _parse_douyin_index_payload(payload: str, query: str, limit: int, base_url: str) -> list[dict[str, Any]]:
+    """Parse a public search result page and keep exact Douyin video URLs only."""
+    lowered = payload.lower()
+    if any(marker in lowered for marker in (
+        "anomaly-modal", "captcha", "unusual traffic", "verify you are human",
+        "our systems have detected unusual traffic", "recaptcha",
+    )):
         return [{"error": "Public search index presented an anti-bot challenge; no bypass attempted.", "query": query}]
 
     results: list[dict[str, Any]] = []
     seen: set[str] = set()
-    anchors = re.findall(r"<a\b[^>]*href=[\"']([^\"']+)[\"'][^>]*>(.*?)</a>", payload, flags=re.I | re.S)
+    anchors = re.findall(
+        r"<a\b[^>]*href=[\"']([^\"']+)[\"'][^>]*>(.*?)</a>",
+        payload, flags=re.I | re.S,
+    )
     candidates = [href for href, _title in anchors]
-    candidates.extend(re.findall(r"https?://[^\s\"'<>]*douyin\.com/video/[0-9]{8,30}[^\s\"'<>]*", html.unescape(payload), flags=re.I))
+    candidates.extend(re.findall(
+        r"https?://[^\s\"'<>]*douyin\.com/video/[0-9]{8,30}[^\s\"'<>]*",
+        html.unescape(payload), flags=re.I,
+    ))
     for href in candidates:
         original_href = html.unescape(href.strip())
-        href = original_href
-        if href.startswith("//"):
-            href = "https:" + href
+        absolute_href = urllib.parse.urljoin(base_url, original_href)
         try:
-            parsed_href = urllib.parse.urlsplit(href)
+            parsed_href = urllib.parse.urlsplit(absolute_href)
             params = urllib.parse.parse_qs(parsed_href.query)
-            target = params.get("uddg", [href])[0]
+            target = next((params[key][0] for key in ("uddg", "q", "url") if params.get(key)), absolute_href)
             target = urllib.parse.unquote(target)
             parsed = urllib.parse.urlsplit(target)
             host = (parsed.hostname or "").lower()
@@ -85,6 +77,50 @@ def _douyin_index_fallback(query: str, limit: int) -> list[dict[str, Any]]:
     if not results:
         return [{"error": "Public search index returned no valid Douyin video URLs; other platforms are excluded.", "query": query}]
     return results
+
+
+def _douyin_index_fallback(query: str, limit: int) -> list[dict[str, Any]]:
+    """Try public search indexes; returned video URLs must still be Douyin."""
+    providers = (
+        (
+            "DuckDuckGo",
+            "https://html.duckduckgo.com/html/?" + urllib.parse.urlencode({
+                "q": f"site:douyin.com/video {query[:80]}", "kl": "cn-zh",
+            }),
+            "https://html.duckduckgo.com/",
+        ),
+        (
+            "Google",
+            "https://www.google.com/search?" + urllib.parse.urlencode({
+                "q": f"site:douyin.com/video {query[:80]}", "num": 20,
+            }),
+            "https://www.google.com/",
+        ),
+    )
+    errors: list[str] = []
+    for name, search_url, base_url in providers:
+        request = urllib.request.Request(search_url, headers={
+            "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml",
+            "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.5",
+        })
+        try:
+            with urllib.request.urlopen(request, timeout=20) as response:
+                payload = response.read(5_000_000).decode("utf-8", errors="replace")
+        except urllib.error.HTTPError as exc:
+            errors.append(f"{name} HTTP {exc.code}")
+            continue
+        except Exception as exc:
+            errors.append(f"{name} {type(exc).__name__}: {exc}")
+            continue
+        parsed = _parse_douyin_index_payload(payload, query, limit, base_url)
+        if parsed and not parsed[0].get("error"):
+            return parsed
+        errors.append(f"{name}: {parsed[0].get('error', 'no result')}")
+    return [{
+        "error": "No public search index returned a Douyin video URL (" + "; ".join(errors) + "); no anti-bot or login bypass attempted.",
+        "query": query,
+    }]
 
 
 def douyin_public_search(query: str, limit: int = 10) -> list[dict[str, Any]]:
