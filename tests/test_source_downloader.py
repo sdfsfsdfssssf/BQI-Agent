@@ -114,3 +114,20 @@ class SourceDownloaderTests(unittest.TestCase):
             self.assertTrue(Path(tmp, "source-video-metadata.json").is_file())
 
 
+
+    def test_rejects_mismatched_douyin_video_id_and_removes_download(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            class WrongVideoYDL:
+                def __init__(self, options): pass
+                def __enter__(self): return self
+                def __exit__(self, *args): return False
+                def extract_info(self, url, download=True):
+                    Path(tmp, "source.mp4").write_bytes(b"wrong-video")
+                    return {"id": "987654321", "title": "Wrong", "extractor_key": "Douyin"}
+                def prepare_filename(self, info):
+                    return str(Path(tmp, "source.webm"))
+            fake_module = types.SimpleNamespace(YoutubeDL=WrongVideoYDL)
+            with patch.dict(sys.modules, {"yt_dlp": fake_module}):
+                with self.assertRaisesRegex(RuntimeError, "không khớp ID nguồn"):
+                    download_source_video(self.evidence(source_video_id="123456789"), tmp)
+            self.assertFalse(Path(tmp, "source.mp4").exists())
