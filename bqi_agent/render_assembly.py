@@ -80,7 +80,6 @@ def render_footage_assembly(
         )
 
     subtitle_text = subtitles.read_text(encoding="utf-8")
-    import re
     stamps = re.findall(r"(\d{2}):(\d{2}):(\d{2}),(\d{3})", subtitle_text)
     if not stamps:
         raise ValueError("Subtitle file has no valid timestamps.")
