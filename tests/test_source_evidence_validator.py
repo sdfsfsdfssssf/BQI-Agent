@@ -35,6 +35,21 @@ class SourceEvidenceValidatorTests(unittest.TestCase):
     def test_accepts_two_complete_independent_douyin_sources(self):
         self.assertEqual(validate_source_evidence(self.valid_pair()), [])
 
+    def test_accepts_complete_owner_supplied_pair_without_trend_metadata(self):
+        pair = self.valid_pair()
+        pair.pop("matched_trend_title")
+        self.assertEqual(validate_source_evidence(pair), [])
+
+    def test_accepts_multiple_independent_source_packages(self):
+        first = self.valid_pair()
+        second = self.valid_pair()
+        second["long_video_source"]["source_url"] = "https://www.douyin.com/video/1111111111"
+        second["short_video_source"]["source_url"] = "https://www.douyin.com/video/2222222222"
+        self.assertEqual(validate_source_evidence([first, second]), [])
+
+    def test_rejects_empty_source_package_array(self):
+        self.assertTrue(validate_source_evidence([]))
+
     def test_rejects_missing_second_source(self):
         pair = self.valid_pair()
         pair.pop("short_video_source")
