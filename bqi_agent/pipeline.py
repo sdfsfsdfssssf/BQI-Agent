@@ -15,8 +15,7 @@ from .source_adaptation import build_source_led_scripts, SourceAdaptationError
 from .translation import translate_source_evidence, TranslationError
 from .editorial_approval import attach_editorial_approval, attach_automated_quality_approval, scripts_sha256
 from .source_review import build_source_review_draft
-from .source_downloader import download_source_video, COMMONS_LICENSES
-from .rights import asset_rights_review_passed
+from .source_downloader import download_source_video
 from .render_source import render_source_video
 from .voice import synthesize_plan_item
 from .media_qc import save_video_qc
@@ -45,27 +44,10 @@ def _source_evidence_ready(item: dict[str, Any]) -> bool:
             host = (parsed.hostname or "").lower()
         except ValueError:
             return False
-        if platform == "douyin":
-            safe_url = safe_base and host in {"douyin.com", "www.douyin.com", "v.douyin.com"}
-        elif platform in {"wikimedia commons", "wikimedia_commons", "commons"}:
-            try:
-                media = urllib.parse.urlsplit(str(source.get("media_download_url", "")).strip())
-                safe_url = (
-                    safe_base and host == "commons.wikimedia.org"
-                    and parsed.path.startswith("/wiki/File:")
-                    and media.scheme.lower() == "https" and media.hostname == "upload.wikimedia.org"
-                    and media.username is None and media.password is None and media.port is None
-                    and media.path.lower().endswith((".mp4", ".webm", ".mov", ".mkv"))
-                    and str(source.get("license", "")).strip() in COMMONS_LICENSES
-                    and source.get("license_url") == COMMONS_LICENSES.get(str(source.get("license", "")).strip())
-                    and bool(str(source.get("creator", "")).strip())
-                    and bool(str(source.get("attribution", "")).strip())
-                    and asset_rights_review_passed(source)
-                )
-            except ValueError:
-                safe_url = False
-        else:
-            safe_url = False
+        safe_url = (
+            platform == "douyin" and safe_base
+            and host in {"douyin.com", "www.douyin.com", "v.douyin.com"}
+        )
         segments = source.get("segments")
         return bool(
             safe_url and source.get("content_verified") is True
