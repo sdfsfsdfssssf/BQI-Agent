@@ -42,7 +42,7 @@ def douyin_public_search(query: str, limit: int = 10) -> list[dict[str, Any]]:
     # Public search results may embed JSON in HTML with one extra layer of
     # escaped quotes or slashes. Normalize serialization escapes only; never
     # decode signatures, cookies, or private API payloads.
-    normalized_payload = html.unescape(payload).replace(r'\"', '"').replace(r'/', '/')
+    normalized_payload = html.unescape(payload).replace(r'\"', '"').replace(r'\/', '/')
     patterns = (
         r'"(?:aweme_id|awemeId)"\s*:\s*"?([0-9]{8,30})"?',
         r'douyin\.com/video/([0-9]{8,30})',
@@ -61,14 +61,14 @@ def douyin_public_search(query: str, limit: int = 10) -> list[dict[str, Any]]:
     for video_id in ids[:safe_limit]:
         title = ""
         id_match = re.search(
-            rf'"(?:aweme_id|awemeId)"\\s*:\\s*"?{re.escape(video_id)}"?',
+            rf'"(?:aweme_id|awemeId)"\s*:\s*"?{re.escape(video_id)}"?'
             normalized_payload,
         )
         if id_match:
             # Douyin commonly places the post description beside its ID in
             # public search JSON. Treat it as an unverified title only.
             context = normalized_payload[max(0, id_match.start() - 2500):id_match.end() + 2500]
-            desc_match = re.search(r'"desc"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)"', context)
+            desc_match = re.search(r'"desc"\s*:\s*"((?:\\.|[^"\\])*)"', context)
             if desc_match:
                 try:
                     title = json.loads('"' + desc_match.group(1) + '"').strip()
