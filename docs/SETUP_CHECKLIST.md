@@ -1,6 +1,6 @@
 # BQI-Agent – cấu hình để tự động tạo video dài, Short và đăng YouTube
 
-Workflow sản xuất footage chỉ nhận Douyin. Khâu media có ba phương thức theo thứ tự: (1) tệp do chủ sở hữu cung cấp qua `provided_media_path`; (2) video đã được chủ sở hữu cấp quyền, upload thành GitHub Release asset công khai trong repository BQI-Agent và khai báo `github_release_asset` kèm SHA-256; (3) yt-dlp với extractor Douyin công khai. Cả hai đều yêu cầu `download_authorized: true` và `download_authorization_basis`; không dùng cookie/proxy, downloader private API hoặc vượt kiểm soát truy cập. Tệp do chủ sở hữu cung cấp phải nằm trong workspace của runner, có đường dẫn tương đối an toàn và định dạng video hỗ trợ. Khi dùng GitHub Actions, tệp phải được đưa vào workspace của lần chạy đó; chỉ khai báo đường dẫn trong JSON secret không thể tự tải tệp lên runner.
+Workflow sản xuất chỉ tải video trực tiếp từ URL Douyin công khai bằng yt-dlp. Không nhận tệp video từ máy tính, GitHub Release, Commons, Bilibili, YouTube, stock hoặc nền tảng khác. Cả hai nguồn long/short phải là hai bài đăng Douyin riêng biệt; mỗi nguồn cần `download_authorized: true` và `download_authorization_basis` có căn cứ thật. Không dùng cookie/proxy, downloader private API hoặc vượt kiểm soát truy cập.
 
 Các thông tin xác thực thuộc chủ tài khoản không thể tự sinh hoặc tự cấp quyền thay chủ sở hữu. Không gửi khóa trong ChatGPT, issue, commit hoặc log.
 
@@ -26,22 +26,6 @@ Không dán dấu code fence, không bọc toàn bộ JSON trong dấu nháy, kh
 
 ## 2. Source evidence
 
-### Cloud media intake bằng GitHub Releases
-Repository BQI-Agent hiện là repository công khai. Để runner cloud lấy được video lớn mà không commit MP4 vào Git:
-1. Mở tab **Releases** của repository BQI-Agent và tạo một Release (không để ở trạng thái Draft).
-2. Upload hai tệp video riêng biệt làm Release assets, ví dụ `long-source.mp4` và `short-source.mp4`. Chỉ upload tệp mà bạn có quyền tải, biên tập và tái sử dụng trên YouTube.
-3. Tính SHA-256 của từng tệp trên máy của bạn; mỗi tệp phải dưới giới hạn 2 GB của pipeline.
-4. Trong object `long_video_source` và `short_video_source` của source evidence, thêm:
-```json
-"github_release_asset": {
-  "tag_name": "daily-sources-YYYYMMDD",
-  "asset_name": "long-source.mp4",
-  "sha256": "64-ky-tu-hex-SHA256-cua-tep"
-}
-```
-Dùng cùng `tag_name` được tạo ở bước 1; asset name và SHA-256 phải đúng từng tệp. Mỗi object nguồn cũng phải có `source_video_id` là ID Douyin dạng số (8–30 chữ số); với link rút gọn `v.douyin.com`, nhập ID từ trang video gốc. Đối với Short, đổi thành `short-source.mp4` và SHA-256 của tệp Short. Hai asset phải khác nhau. Downloader tra đúng Release theo tag, tìm đúng tên asset, stream tệp và kiểm tra kích thước + SHA-256 trước khi cho pipeline dùng. Không cần GitHub token vì repository hiện công khai; không bật quyền ghi hoặc thêm secret chỉ để tải asset. Nếu Release/asset không tồn tại hoặc checksum sai, job dừng an toàn và không tự lấy nhầm tệp.
-
-
 **Cách khuyến nghị để không phải thay secret mỗi ngày:** tạo một file JSON feed trên GitHub/GitLab do bạn kiểm soát, cập nhật gói nguồn đã được xác minh và cấp quyền mỗi ngày, rồi thêm URL raw của file đó thành secret `BQI_SOURCE_EVIDENCE_FEED_URL`. Workflow tải feed trước mỗi lần chạy, kiểm tra JSON và schema, sau đó mới đưa vào pipeline. Feed chỉ chấp nhận HTTPS từ `raw.githubusercontent.com`, `gist.githubusercontent.com` hoặc `gitlab.com`; redirect, host khác, cổng tùy chỉnh và file lớn hơn 2 MB bị từ chối. Nếu feed lỗi, workflow dùng `BQI_SOURCE_EVIDENCE_JSON` làm nguồn dự phòng. Feed tự cập nhật chỉ giúp tự động làm mới đầu vào; nó không tự xác minh quyền sử dụng, nội dung, bản dịch hoặc người nói. Mỗi gói vẫn phải có căn cứ thật.
 
 Sao chép `input/source_evidence.example.json` thành `input/source_evidence.json` và điền gói nội dung. Có thể dùng một JSON object hoặc một JSON array gồm các object độc lập; validator kiểm tra từng gói. Gói trend cần metadata để ghép đúng trend; gói do chủ kênh cung cấp trực tiếp không bắt buộc có metadata trend và được ghi nhận riêng là owner-supplied source. Trước khi lưu vào GitHub Secrets, chạy `python scripts/validate_source_evidence.py input/source_evidence.json`; chỉ đưa lên khi hiện `VALID SOURCE EVIDENCE`. Khi tạo secret, dán nguyên JSON: một gói là object `{...}`; nhiều gói là array `[{...}, {...}]`. Mỗi gói phải có `matched_trend_title` hoặc `matched_trend_url` trùng với một trend được khám phá. Không thêm dấu nháy bao ngoài, không dán dấu ``` và không dán đường dẫn file. Pipeline chỉ gắn gói khớp tiêu đề/URL; không trộn các phân đoạn của các nguồn khác nhau. Bắt buộc:
@@ -54,7 +38,7 @@ Sao chép `input/source_evidence.example.json` thành `input/source_evidence.jso
 - Bản dịch máy được đánh dấu `machine_translated_pending_human_review` và chặn tự đăng cho đến khi được người kiểm tra.
 - Phiếu rà soát nguồn chỉ là bản nháp; các trường bản dịch, mô tả cảnh, người nói và xác minh phải được hoàn thiện trước khi dùng làm source evidence cho sản xuất.
 
-Không dùng RSS headline làm transcript. Không tự lấy hoặc tái sử dụng clip từ Douyin/Bilibili nếu không có quyền truy cập và sử dụng phù hợp.
+Không dùng RSS headline làm transcript. Video sản xuất chỉ được tải từ bài đăng Douyin; không lấy video từ Bilibili hay nền tảng khác.
 
 ## 3. Giọng đọc nhiều nhân vật
 
@@ -76,7 +60,7 @@ Workflow hằng ngày chỉ nghiên cứu và chuẩn bị bản nháp; không t
 
 ## 5. Video nguồn gốc
 
-Mục tiêu của BQI là tải video nguồn thực tế từ nền tảng/nhà cung cấp có phương thức truy cập hợp lệ, sau đó cắt dựng chính video đó và lồng tiếng Việt. RSS headline, metadata, Pixabay/Pexels stock clip và thẻ minh họa không được coi là video nguồn. Không vượt DRM, anti-bot, paywall hoặc hạn chế nền tảng. Pipeline dùng yt-dlp để tải URL công khai được hỗ trợ, không dùng cookie/proxy hoặc né cơ chế chặn. Nếu yt-dlp không tải được và không có tệp `provided_media_path` hợp lệ, pipeline BLOCKED; không thay bằng stock hay hình minh họa. `provided_media_path` là fallback nhận tệp có sẵn, không phải dịch vụ tải tự động.
+Mục tiêu của BQI là tải video nguồn thực tế trực tiếp từ bài đăng Douyin công khai, sau đó cắt dựng chính video đó và lồng tiếng Việt. RSS headline, metadata, Pixabay/Pexels stock clip và thẻ minh họa không được coi là video nguồn. Không vượt DRM, anti-bot, paywall hoặc hạn chế nền tảng. Pipeline dùng yt-dlp để tải URL Douyin công khai, không dùng cookie/proxy hoặc né cơ chế chặn. Nếu Douyin không cho tải bằng phương thức công khai, pipeline BLOCKED; không thay bằng nguồn khác, stock hay hình minh họa.
 
 ## 6. Lịch và kiểm tra
 
