@@ -138,7 +138,7 @@ class PipelineSourceGuardTests(unittest.TestCase):
 
     @patch("bqi_agent.pipeline.collect")
     @patch("bqi_agent.pipeline.rank_items")
-    def test_bilibili_candidate_is_excluded_without_other_platform_provider(self, rank_items, collect):
+    def test_bilibili_candidate_is_kept_only_as_research_lead(self, rank_items, collect):
         candidate = {"title": "Bilibili candidate", "url": "https://www.bilibili.com/video/BV123",
                      "platform": "Bilibili", "source": "Bilibili"}
         collect.return_value = [candidate]
@@ -147,7 +147,9 @@ class PipelineSourceGuardTests(unittest.TestCase):
             "channel_name": "BQI", "channel_handle": "@bqi",
             "daily_targets": {"long_video": 1, "short_video": 1},
         })
-        self.assertEqual(plan["ideas"], [])
+        self.assertEqual(len(plan["ideas"]), 1)
+        self.assertFalse(plan["ideas"][0]["source_url_eligible"])
+        self.assertEqual(plan["ideas"][0]["production_mode"], "blocked_waiting_for_real_source_media")
         self.assertEqual(plan["source_evidence_count"], 0)
 
 
