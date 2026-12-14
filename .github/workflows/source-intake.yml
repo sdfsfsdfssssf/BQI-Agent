@@ -1,6 +1,10 @@
 name: BQI Authorized Source Intake
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/source-intake.yml
   workflow_dispatch:
   schedule:
     - cron: "30 1 * * *"
