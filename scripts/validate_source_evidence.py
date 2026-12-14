@@ -82,13 +82,13 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
 
     if str(value.get("platform", "")).strip().casefold() != "douyin":
         errors.append("platform phải là Douyin; hệ thống sản xuất không nhận nền tảng khác.")
-    # Accept human-reviewed live action and conventional animation; exclude AI-generated or unknown sources.
+    # Accept live action, conventional animation, AI-generated footage, and unknown footage/source labels; keep direct visual review mandatory.
     footage_type = str(value.get("footage_type", "")).strip().casefold()
-    if footage_type not in {"live_action", "animation"}:
-        errors.append("footage_type phải là live_action hoặc animation sau khi xem và xác minh video gốc; không nhận unknown.")
+    if footage_type not in {"live_action", "animation", "ai_generated", "unknown"}:
+        errors.append("footage_type phải là live_action, animation, ai_generated hoặc unknown.")
     creator_ai_label = str(value.get("creator_ai_label", "")).strip().casefold()
-    if creator_ai_label != "not_ai_generated":
-        errors.append("creator_ai_label phải là not_ai_generated; video bị gắn nhãn AI hoặc chưa rõ nhãn sẽ bị loại.")
+    if creator_ai_label not in {"not_ai_generated", "ai_generated", "unknown"}:
+        errors.append("creator_ai_label phải là not_ai_generated, ai_generated hoặc unknown.")
     if value.get("human_visual_reviewed") is not True:
         errors.append("human_visual_reviewed phải là true sau khi người kiểm tra trực tiếp footage; metadata không đủ để xác nhận.")
     title = str(value.get("working_title_vi", "")).strip()
