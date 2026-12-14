@@ -70,8 +70,8 @@ def sha256_file(path: Path) -> str:
 
 
 def ingest_pair(args: argparse.Namespace) -> dict:
-    long = validate_input("Video dài", args.long_url, args.long_id, args.rights_confirmed, args.long_rights_basis, args.review_only)
-    short = validate_input("Short", args.short_url, args.short_id, args.rights_confirmed, args.short_rights_basis, args.review_only)
+    long = validate_input("Video dài", args.long_url, args.long_id, args.rights_confirmed, args.long_rights_basis, getattr(args, "review_only", False))
+    short = validate_input("Short", args.short_url, args.short_id, args.rights_confirmed, args.short_rights_basis, getattr(args, "review_only", False))
     if long["source_video_id"] == short["source_video_id"] or long["source_url"].rstrip("/").casefold() == short["source_url"].rstrip("/").casefold():
         raise ValueError("Video dài và Short phải là hai video Douyin khác nhau.")
 
@@ -122,8 +122,8 @@ def ingest_pair(args: argparse.Namespace) -> dict:
         "version": 1,
         "source_policy": "douyin_only",
         "status": "downloaded_from_two_distinct_public_douyin_urls",
-        "rights_confirmation": "not_confirmed_internal_review_only" if args.review_only else "operator_attested_for_this_manual_run",
-        "production_use_approved": not args.review_only,
+        "rights_confirmation": "not_confirmed_internal_review_only" if getattr(args, "review_only", False) else "operator_attested_for_this_manual_run",
+        "production_use_approved": not getattr(args, "review_only", False),
         "assets": assets,
         "notice": "Tải thành công không thay thế việc kiểm tra nội dung, giấy phép, quyền âm thanh/hình ảnh hoặc duyệt biên tập.",
     }
