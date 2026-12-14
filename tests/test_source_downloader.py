@@ -166,6 +166,7 @@ class SourceDownloaderTests(unittest.TestCase):
             def __init__(self): self.chunks = [b"commons-", b"video", b""]
             def __enter__(self): return self
             def __exit__(self, *args): return False
+            def geturl(self): return "https://upload.wikimedia.org/wikipedia/commons/8/83/Hutong_Meow.webm"
             def read(self, size=-1): return self.chunks.pop(0)
         evidence = {
             "source_url": "https://commons.wikimedia.org/wiki/File:Hutong_Meow.webm",
