@@ -36,7 +36,7 @@ class SourceEvidenceValidatorTests(unittest.TestCase):
     def commons_source(self, file_name):
         return {
             "source_url": f"https://commons.wikimedia.org/wiki/File:{file_name}",
-            "media_download_url": "https://upload.wikimedia.org/wikipedia/commons/8/83/Hutong_Meow.webm",
+            "media_download_url": f"https://upload.wikimedia.org/wikipedia/commons/8/83/{file_name}",
             "platform": "Wikimedia Commons",
             "footage_type": "animation", "creator_ai_label": "not_ai_generated",
             "human_visual_reviewed": True,
