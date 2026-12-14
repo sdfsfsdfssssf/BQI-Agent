@@ -80,6 +80,8 @@ def _copy_owner_supplied_media(evidence: dict[str, Any], folder: Path, max_files
         "status": "downloaded",
         "source_url": str(evidence["source_url"]),
         "platform": "Douyin",
+        "source_origin_status": str(evidence.get("source_origin_status") or "identified"),
+        "source_owner_status": "unknown" if evidence.get("source_origin_status") == "unknown" else ("identified" if evidence.get("source_owner") else "not_recorded"),
         "title": str(evidence.get("working_title_vi") or ""),
         "uploader": str(evidence.get("source_owner") or ""),
         "duration_seconds": None,
