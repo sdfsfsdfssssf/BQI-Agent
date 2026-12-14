@@ -107,11 +107,12 @@ jobs:
           from scripts.validate_source_evidence import validate_source_evidence
           raw = os.environ.get("BQI_SOURCE_EVIDENCE_JSON", "").strip()
           candidates = []
+          # Explicit input for this manual run must override a previously fetched feed/file.
+          if raw:
+              candidates.append(raw)
           fallback = Path(os.environ.get("BQI_SOURCE_EVIDENCE_PATH", "input/source_evidence.json"))
           if fallback.is_file():
               candidates.append(fallback.read_text(encoding="utf-8").strip())
-          if raw:
-              candidates.append(raw)
           value = None
           errors = ["Source evidence is missing."]
           valid = False
