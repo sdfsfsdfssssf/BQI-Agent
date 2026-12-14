@@ -37,10 +37,16 @@ def _validate_evidence(evidence: dict[str, Any]) -> str:
             "Nguồn footage sản xuất chỉ chấp nhận link HTTPS Douyin công khai; "
             "không có thông tin đăng nhập; không chấp nhận cổng tùy chỉnh hoặc fragment."
         )
-    if evidence.get("download_authorized") is not True:
-        raise ValueError("BLOCKED: nguồn chưa có xác nhận quyền tải/sử dụng.")
-    if len(str(evidence.get("download_authorization_basis") or "").strip()) < 8:
-        raise ValueError("BLOCKED: thiếu căn cứ xác nhận quyền tải/sử dụng.")
+    review_only = evidence.get("internal_review_only") is True
+    if review_only:
+        basis = str(evidence.get("download_authorization_basis") or "").strip()
+        if basis != "operator-instructed internal review only; creator reuse rights unverified; no publication":
+            raise ValueError("BLOCKED: internal review mode requires its explicit non-publication basis.")
+    else:
+        if evidence.get("download_authorized") is not True:
+            raise ValueError("BLOCKED: nguồn chưa có xác nhận quyền tải/sử dụng.")
+        if len(str(evidence.get("download_authorization_basis") or "").strip()) < 8:
+            raise ValueError("BLOCKED: thiếu căn cứ xác nhận quyền tải/sử dụng.")
     return url
 
 
@@ -152,6 +158,8 @@ def download_source_video(
         "file_size_bytes": video.stat().st_size,
         "sha256": _sha256_file(video),
         "authorization_basis": str(evidence.get("download_authorization_basis")),
+        "rights_review_status": "unverified_internal_review_only" if evidence.get("internal_review_only") is True else "operator_attested",
+        "production_use_approved": evidence.get("internal_review_only") is not True and evidence.get("download_authorized") is True,
         "download_method": download_method,
         "savetik_used": savetik_used,
     }
