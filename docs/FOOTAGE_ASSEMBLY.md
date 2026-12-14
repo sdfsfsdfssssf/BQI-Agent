@@ -100,3 +100,17 @@ Workflow **BQI Authorized Source Intake** hiện không còn cố định vào h
 
 Workflow kiểm tra tên tệp, định dạng MP4, SHA-256, dung lượng tối đa 2 GiB mỗi tệp và từ chối hai tệp trùng hash trước khi phân tích. Sau đó nó tạo FFprobe, contact sheet, ASR tiếng Trung, bản dịch máy nháp, cue sheet và bảng chọn cảnh. Bản dịch máy và bảng hình–lời vẫn cần rà soát; workflow không xác nhận quyền tác giả/tái sử dụng và không xuất bản video.
 
+
+## 6. Chạy và đăng từng định dạng ở các lượt riêng
+
+Workflow `BQI Daily Video Production and YouTube Publishing` có input `publish_format`: `none`, `long` hoặc `short`. Mỗi lượt chỉ được phép chọn một định dạng; mặc định là `none` và `publish=false`, vì vậy chạy workflow không tự đăng công khai.
+
+Quy trình vận hành:
+1. Chạy workflow với `publish=false` và `publish_format=none` để nghiên cứu/chuẩn bị, không đăng.
+2. Khi video dài đã có MP4, QC, source evidence, giọng đọc theo nhân vật và duyệt nội dung hợp lệ, chạy lượt riêng với `publish=true`, `publish_format=long`.
+3. Chạy lượt khác cho Short với `publish=true`, `publish_format=short` khi Short đã sẵn sàng. Không cần chờ hai video cùng sẵn sàng.
+4. Upload ledger được khôi phục giữa các lượt; nếu ledger không khôi phục được thì upload công khai bị khóa để tránh đăng trùng.
+
+Kiểm tra MP4 và release audit chỉ áp dụng cho định dạng được chọn. Lượt `none` kiểm tra cả hai định dạng nhưng không đăng. Hai định dạng vẫn phải dùng nguồn video khác nhau theo source evidence và kiểm tra SHA-256 hiện hành.
+
+Không dùng lịch cron để tự đăng: lịch hằng ngày chỉ chạy nghiên cứu/chuẩn bị. Việc đăng công khai vẫn cần một lần workflow_dispatch có `publish=true` và chọn đúng một định dạng. Nếu một lượt lỗi, chạy lại riêng định dạng đó; không cần chạy lại định dạng còn lại.
