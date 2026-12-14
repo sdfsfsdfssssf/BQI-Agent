@@ -110,6 +110,7 @@ class ResearchTests(unittest.TestCase):
         config = {
             "rss_feeds": [{"query": "搞笑", "hl": "zh-CN", "gl": "CN", "ceid": "CN:zh-Hans"}],
             "bilibili_queries": ["搞笑短剧"],
+            "enable_legacy_bilibili_discovery": True,
         }
         items = research.collect(config)
         self.assertEqual([item["title"] for item in items], ["News result", "New Bilibili"])
@@ -123,6 +124,7 @@ class ResearchTests(unittest.TestCase):
         items, diagnostics = research.collect_with_diagnostics({
             "rss_feeds": [{"query": "搞笑", "hl": "zh-CN", "gl": "CN", "ceid": "CN:zh-Hans"}],
             "bilibili_queries": ["搞笑短剧", "反转剧情"],
+            "enable_legacy_bilibili_discovery": True,
         })
         self.assertEqual(len(items), 1)
         self.assertEqual(diagnostics["providers"]["google_news_rss"]["items"], 1)
@@ -138,6 +140,7 @@ class ResearchTests(unittest.TestCase):
         _items, diagnostics = research.collect_with_diagnostics({
             "rss_feeds": [],
             "bilibili_queries": ["搞笑短剧"],
+            "enable_legacy_bilibili_discovery": True,
         })
         self.assertEqual(len(diagnostics["errors"]), 1)
         self.assertEqual(diagnostics["errors"][0]["provider"], "bilibili")
@@ -184,6 +187,39 @@ class ResearchTests(unittest.TestCase):
         self.assertEqual(len(result), 1)
         self.assertIn("HTTP 429", result[0]["error"])
         self.assertEqual(urlopen.call_count, 1)
+
+
+    @patch("bqi_agent.research.douyin_public_search")
+    @patch("bqi_agent.research.google_news_rss")
+    def test_collect_uses_douyin_as_default_video_discovery(self, rss, douyin):
+        rss.return_value = []
+        douyin.return_value = [{
+            "title": "Douyin video 7703599524312386866",
+            "url": "https://www.douyin.com/video/7703599524312386866",
+            "platform": "Douyin",
+            "platform_video_id": "7703599524312386866",
+            "content_verified": False,
+            "rights_verified": False,
+        }]
+        items, diagnostics = research.collect_with_diagnostics({
+            "rss_feeds": [],
+            "douyin_queries": ["搞笑短剧"],
+            "max_items_per_platform_query": 10,
+        })
+        self.assertEqual(items[0]["platform"], "Douyin")
+        self.assertEqual(diagnostics["providers"]["douyin"]["queries"], 1)
+        self.assertEqual(diagnostics["providers"]["douyin"]["items"], 1)
+        douyin.assert_called_once_with("搞笑短剧", 10)
+
+    @patch("bqi_agent.research.bilibili_search")
+    @patch("bqi_agent.research.google_news_rss")
+    def test_legacy_bilibili_is_disabled_without_explicit_opt_in(self, rss, bili):
+        rss.return_value = []
+        research.collect_with_diagnostics({
+            "rss_feeds": [],
+            "bilibili_queries": ["should not run"],
+        })
+        bili.assert_not_called()
 
 
 if __name__ == "__main__":
