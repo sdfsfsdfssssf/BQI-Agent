@@ -21,7 +21,7 @@ Workflow `.github/workflows/daily.yml` nối research → xác minh nội dung n
 ## Required GitHub Actions secrets
 See [docs/SETUP_CHECKLIST.md](docs/SETUP_CHECKLIST.md) for setup:
 - `BQI_SOURCE_EVIDENCE_FEED_URL` (nếu dùng): feed chỉ được chứa các gói nguồn Douyin hợp lệ.
-- `BQI_SOURCE_EVIDENCE_JSON`: một JSON object schema v2, có `matched_trend_title`/`matched_trend_url` ở cấp ngoài và hai object `long_video_source`, `short_video_source`. Mỗi object phải có link Douyin khác nhau, phân loại footage/nhãn AI và nguồn gốc tác giả có thể là `unknown` (Douyin URL vẫn là địa chỉ truy xuất), tối thiểu 6 phân đoạn, bản dịch do người cung cấp/kiểm tra và căn cứ quyền tải-biên tập-tái sử dụng.
+- `BQI_SOURCE_EVIDENCE_JSON`: một JSON object schema v2 hoặc array các object độc lập; mỗi object có hai object `long_video_source`, `short_video_source`. `matched_trend_title`/`matched_trend_url` là tùy chọn với cặp nguồn do chủ kênh cung cấp; pipeline gắn nhãn `owner_supplied_source`, không coi đó là trend đã khám phá. Mỗi object nguồn phải có link Douyin khác nhau, phân loại footage/nhãn AI và nguồn gốc tác giả có thể là `unknown` (Douyin URL vẫn là địa chỉ truy xuất), tối thiểu 6 phân đoạn, bản dịch do người cung cấp/kiểm tra và căn cứ quyền tải-biên tập-tái sử dụng.
 - `BQI_TTS_SPEAKER_MAP_JSON`
 - `YOUTUBE_CLIENT_ID`
 - `YOUTUBE_CLIENT_SECRET`
