@@ -47,7 +47,31 @@
       },
       "production_status": "licensed_candidate_pending_media_ingest_and_full_editorial_review",
       "allowed_use_basis": "CC BY 3.0 permits sharing and adaptation with attribution, license link and disclosure of changes, subject to the license and any third-party rights.",
-      "notes": "Suitable as a Chinese animation fallback lead, not a modern live-action micro-drama. Do not mark production-ready until media is ingested, the full video and embedded elements are reviewed, and territory/platform requirements are checked."
+      "notes": "Suitable as a Chinese animation fallback lead, not a modern live-action micro-drama. Do not mark production-ready until media is ingested, the full video and embedded elements are reviewed, and territory/platform requirements are checked.",
+      "media_download_url": "https://upload.wikimedia.org/wikipedia/commons/8/83/Hutong_Meow.webm",
+      "downloader_provider": "wikimedia_commons",
+      "ingestion_evidence_template": {
+        "platform": "Wikimedia Commons",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Hutong_Meow.webm",
+        "media_download_url": "https://upload.wikimedia.org/wikipedia/commons/8/83/Hutong_Meow.webm",
+        "license": "CC BY 3.0",
+        "license_url": "https://creativecommons.org/licenses/by/3.0/",
+        "creator": "Kaide Wang",
+        "attribution": "Hutong Meow (2014), Kaide Wang, CC BY 3.0. Source: https://vimeo.com/116507165. Changes: Vietnamese narration/subtitles/editing (if applied).",
+        "download_authorized": true,
+        "download_authorization_basis": "CC BY 3.0 license displayed on the Wikimedia Commons file page; attribution and change disclosure required.",
+        "content_verified": false,
+        "verification_method": "",
+        "rights_review": {
+          "decision": "pending",
+          "reviewed_by": "",
+          "reviewed_at": "",
+          "rights_basis": "",
+          "likeness_release": "not_applicable",
+          "property_release": "not_applicable",
+          "trademark_review": "not_applicable"
+        }
+      }
     }
   ]
 }
