@@ -9,6 +9,8 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from typing import Any
 
+from .douyin_discovery import douyin_public_search
+
 
 BILIBILI_SEARCH_ENDPOINT = "https://api.bilibili.com/x/web-interface/search/type"
 BILIBILI_FALLBACK_SEARCH_ENDPOINT = "https://api.bilibili.com/x/web-interface/search/all/v2"
@@ -215,7 +217,7 @@ def gdelt_news_search(query: str, *, limit: int = 15) -> list[dict[str, Any]]:
 def collect_with_diagnostics(config: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     collected: list[dict[str, Any]] = []
     seen: set[str] = set()
-    diagnostics: dict[str, Any] = {"providers": {"google_news_rss": {"queries": 0, "items": 0}, "bilibili": {"queries": 0, "items": 0}}, "errors": [], "empty_queries": []}
+    diagnostics: dict[str, Any] = {"providers": {"google_news_rss": {"queries": 0, "items": 0}, "bilibili": {"queries": 0, "items": 0}, "douyin": {"queries": 0, "items": 0}}, "errors": [], "empty_queries": []}
     feeds = config.get("rss_feeds")
     if not feeds:
         feeds = [{
@@ -275,9 +277,30 @@ def collect_with_diagnostics(config: dict[str, Any]) -> tuple[list[dict[str, Any
                 seen.add(url)
                 collected.append(item)
 
-    # Bilibili is an additional platform-level discovery source. Its public search
-    # endpoint is best-effort and may rate-limit; RSS research remains available.
-    for query in config.get("bilibili_queries", []):
+    # Douyin is the only default platform for source-video discovery.
+    diagnostics["providers"]["douyin"] = {"queries": 0, "items": 0}
+    for query in config.get("douyin_queries", []):
+        query = str(query).strip()
+        if not query:
+            continue
+        diagnostics["providers"]["douyin"]["queries"] += 1
+        platform_items = douyin_public_search(query, int(config.get("max_items_per_platform_query", 10)))
+        valid_platform_items = [item for item in platform_items if not item.get("error")]
+        diagnostics["providers"]["douyin"]["items"] += len(valid_platform_items)
+        if not valid_platform_items and not any(item.get("error") for item in platform_items):
+            diagnostics["empty_queries"].append({"provider": "douyin", "query": query, "message": "Douyin trả về 0 kết quả công khai."})
+        for item in platform_items:
+            if item.get("error"):
+                diagnostics["errors"].append({"provider": "douyin", "query": query, "message": item["error"]})
+                continue
+            url = item.get("url", "")
+            if url and url not in seen:
+                seen.add(url)
+                collected.append(item)
+
+    # Keep the old Bilibili code available only for explicit opt-in diagnostics.
+    if config.get("enable_legacy_bilibili_discovery") is True:
+      for query in config.get("bilibili_queries", []):
         query = str(query).strip()
         if not query:
             continue
