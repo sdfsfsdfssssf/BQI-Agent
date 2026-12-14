@@ -41,18 +41,24 @@ def validate_source_evidence(value: Any) -> list[str]:
     if not long_url or not short_url or long_url.casefold() == short_url.casefold():
         errors.append("Video dài và Short phải có hai source_url Douyin khác nhau.")
 
-    def source_id(source: dict[str, Any]) -> str:
+    def source_ids(source: dict[str, Any]) -> tuple[str, str]:
         explicit = str(source.get("source_video_id") or "").strip()
-        if explicit:
-            return explicit
         try:
             path = urlsplit(str(source.get("source_url") or "")).path
         except ValueError:
-            return ""
+            path = ""
         match = re.search(r"/video/(\d+)", path)
-        return match.group(1) if match else ""
+        path_id = match.group(1) if match else ""
+        return explicit, path_id
 
-    long_id, short_id = source_id(long_source), source_id(short_source)
+    long_explicit, long_path_id = source_ids(long_source)
+    short_explicit, short_path_id = source_ids(short_source)
+    if long_explicit and long_path_id and long_explicit != long_path_id:
+        errors.append("source_video_id của video dài không khớp ID trong source_url.")
+    if short_explicit and short_path_id and short_explicit != short_path_id:
+        errors.append("source_video_id của Short không khớp ID trong source_url.")
+    long_id = long_explicit or long_path_id
+    short_id = short_explicit or short_path_id
     if long_id and short_id and long_id == short_id:
         errors.append("Video dài và Short phải có hai source_video_id Douyin khác nhau.")
 
