@@ -67,7 +67,7 @@ Lệnh sẽ từ chối nếu hai plan có bất kỳ SHA-256 nguồn nào trùn
 
 ## 4. Chuyển bảng chọn cảnh đã duyệt thành edit plan
 
-Có adapter để chuyển lựa chọn thủ công thành edit plan, tự ghim SHA-256 của video nguồn và từ chối đoạn chưa duyệt hoặc chưa gán speaker/voice. Tạo CSV theo mẫu `docs/FOOTAGE_SELECTION_TEMPLATE.csv` với các cột:
+Source-intake hiện tạo thêm CSV chọn cảnh từ mỗi visual-review board bằng `scripts/build_footage_selection_templates.py`; mọi dòng mặc định `include=false`, `review_status=pending`, speaker/voice để trống. Có adapter `scripts/build_footage_edit_plan.py` để chuyển lựa chọn thủ công đã duyệt thành edit plan, tự ghim SHA-256 của video nguồn và từ chối đoạn chưa duyệt hoặc chưa gán speaker/voice. Tạo CSV theo mẫu `docs/FOOTAGE_SELECTION_TEMPLATE.csv` với các cột:
 
 - `include`: `true` nếu chọn đoạn, `false` nếu bỏ qua.
 - `in_seconds`, `out_seconds`: mốc cắt trên video nguồn.
