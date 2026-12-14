@@ -134,7 +134,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     accepted = [item for item in ranked if item["accepted"]]
     top = accepted[:8]
     # Keep external discovery records as trend leads; never treat their URLs as
-    # production footage. Only a validated Douyin or licensed Commons URL in source_evidence can be downloaded.
+    # production footage. Only validated Douyin URLs in source_evidence can be downloaded.
     for candidate in top:
         try:
             parsed_candidate = urllib.parse.urlsplit(str(candidate.get("url", "")))
