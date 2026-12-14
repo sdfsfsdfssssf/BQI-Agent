@@ -41,8 +41,8 @@ class DouyinSourceIntakeTests(unittest.TestCase):
                 folder.mkdir(parents=True, exist_ok=True)
                 path = folder / "source.mp4"
                 path.write_bytes(evidence["source_video_id"].encode())
-                return {"local_path": str(path), "duration_seconds": 42,
-                        "download_method": "test fake"}
+                return {"local_path": str(path), "video_id": evidence["source_video_id"],
+                        "duration_seconds": 42, "download_method": "test fake"}
             args = argparse.Namespace(
                 long_url="https://www.douyin.com/video/1234567890",
                 long_id="1234567890",
