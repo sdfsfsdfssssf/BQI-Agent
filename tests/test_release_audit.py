@@ -118,6 +118,26 @@ class ReleaseAuditTests(unittest.TestCase):
             self.assertTrue(report["formats"]["long"]["speaker_mapping_passed"])
             self.assertFalse(report["publish_public_ready"])
 
+    def test_selected_format_audit_is_independent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan, config = self._package(Path(tmp), approved=True)
+            short_qc = Path(tmp) / "production/idea-01-short/preview-short.qc.json"
+            short_qc.write_text(json.dumps({
+                "passed_preview_technical_qc": False,
+                "checks": {"has_audio": False, "has_embedded_subtitles": False},
+            }), encoding="utf-8")
+            env = {name: "configured" for name in (
+                "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"
+            )}
+            env["BQI_PUBLISH_FORMAT"] = "long"
+            report = build_release_audit(plan, config, env)
+            self.assertTrue(report["publish_private_ready"])
+            self.assertEqual(set(report["formats"]), {"long"})
+            env["BQI_PUBLISH_FORMAT"] = "short"
+            short_report = build_release_audit(plan, config, env)
+            self.assertFalse(short_report["publish_private_ready"])
+            self.assertEqual(set(short_report["formats"]), {"short"})
+
     def test_automated_quality_gate_can_pass_release_audit(self):
         with tempfile.TemporaryDirectory() as tmp:
             plan, config = self._package(Path(tmp), approved=True)
