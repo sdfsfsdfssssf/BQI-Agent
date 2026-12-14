@@ -39,9 +39,21 @@ def douyin_public_search(query: str, limit: int = 10) -> list[dict[str, Any]]:
 
     if "登录后" in payload or ("login" in payload[:300_000].lower() and "search" in payload[:300_000].lower()):
         return [{"error": "Douyin public search page appears to require login; agent will not bypass the login wall.", "query": query}]
-    ids = list(dict.fromkeys(re.findall(r'"(?:aweme_id|awemeId)"\s*:\s*"?([0-9]{8,30})"?', payload)))
-    if not ids:
-        ids = list(dict.fromkeys(re.findall(r'douyin\.com/video/([0-9]{8,30})', html.unescape(payload))))
+    # Public search results may embed JSON in HTML with one extra layer of
+    # escaped quotes or slashes. Normalize serialization escapes only; never
+    # decode signatures, cookies, or private API payloads.
+    normalized_payload = html.unescape(payload).replace(r'\\"', '"').replace(r'\\/', '/')
+    patterns = (
+        r'"(?:aweme_id|awemeId)"\s*:\s*"?([0-9]{8,30})"?',
+        r'douyin\.com/video/([0-9]{8,30})',
+    )
+    ids: list[str] = []
+    for pattern in patterns:
+        for video_id in re.findall(pattern, normalized_payload):
+            if video_id not in ids:
+                ids.append(video_id)
+        if ids:
+            break
     if not ids:
         return [{"error": "Douyin search page returned no parseable public video IDs; page format may have changed or results may require login.", "query": query}]
 
