@@ -123,6 +123,44 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
     for candidate in top:
         candidate["public_subtitle_check"] = {"status": "not_used_douyin_only", "content_verified": False,
             "notice": "Không dùng bộ lấy phụ đề của nền tảng khác; xác minh nội dung phải dựa trên hai gói Douyin độc lập."}
+
+    # A complete owner-supplied source pair is a valid production input even when
+    # trend discovery did not independently rediscover those exact Douyin posts.
+    # Keep it explicitly labelled as supplied-source intake, never as a trend hit.
+    for package in external_evidence or []:
+        if not isinstance(package, dict) or not _source_evidence_ready({"source_evidence": package}):
+            continue
+        package_title = str(package.get("matched_trend_title") or "").strip()
+        package_url = str(package.get("matched_trend_url") or "").strip()
+        already_matched = any(
+            (package_title and str(candidate.get("title", "")).strip().casefold() == package_title.casefold())
+            or (package_url and str(candidate.get("url", "")).strip() == package_url)
+            for candidate in top
+        )
+        if already_matched:
+            continue
+        long_source = package["long_video_source"]
+        supplied_title = package_title or str(long_source.get("working_title_vi") or "").strip()
+        supplied_url = package_url or str(long_source.get("source_url") or "").strip()
+        if not supplied_title or not supplied_url:
+            continue
+        top.append({
+            "title": supplied_title,
+            "url": supplied_url,
+            "source": "BQI owner-supplied Douyin source pair",
+            "language": "zh-CN",
+            "region": "CN",
+            "platform": "Douyin",
+            "discovery_type": "owner_supplied_source",
+            "score": 0,
+            "reasons": ["Nguồn Douyin do chủ kênh cung cấp; không được tính là phát hiện xu hướng."],
+            "public_subtitle_check": {
+                "status": "not_used_douyin_only",
+                "content_verified": False,
+                "notice": "Nội dung được lấy từ gói source evidence do chủ kênh cung cấp, không phải kết quả khám phá xu hướng.",
+            },
+        })
+
     ideas = []
     evidence_packages = [external_evidence] if isinstance(external_evidence, dict) else (external_evidence or [])
     for index, original_item in enumerate(top, start=1):
