@@ -483,6 +483,92 @@
       "reuse_rights_verified": false,
       "status": "candidate_only",
       "review_note": "Fresh live-action short-drama candidate. Search result metadata only; no playback, duration, creator ownership or reuse authorization verified."
+    },
+    {
+      "platform_video_id": "7713393000990133547",
+      "url": "https://www.douyin.com/video/7713393000990133547",
+      "title_zh": "这部经典都市短剧，全程高能反转，打脸一波儿接着一波儿!",
+      "tags": [
+        "都市短剧",
+        "高能反转"
+      ],
+      "published_at": "2026-11-29 09:04",
+      "discovery_query": "site:douyin.com/video 都市短剧 高能反转",
+      "creator": "嘉宁漫剧场",
+      "engagement": "搜索摘要显示约3.1万粉丝、18.2万获赞",
+      "discovery_source": "public Douyin-indexed web search, 2026-12-14",
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "status": "candidate_only",
+      "review_note": "都市反转剧情候选；未直接观看，需核验画面类型、内容及可复用权限。"
+    },
+    {
+      "platform_video_id": "7714568995739186934",
+      "url": "https://www.douyin.com/video/7714568995739186934",
+      "title_zh": "全小区都在嗑我俩，但我们真的没事啊",
+      "tags": [
+        "都市生活",
+        "邻里误会",
+        "搞笑短剧",
+        "反转喜剧"
+      ],
+      "published_at": "2026-12-02 13:07",
+      "discovery_query": "site:douyin.com/video 都市生活 搞笑短剧 反转喜剧",
+      "creator": "不一样的烟火",
+      "engagement": "搜索摘要显示约65粉丝、261获赞",
+      "discovery_source": "public Douyin-indexed web search, 2026-12-14",
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "status": "candidate_only",
+      "review_note": "邻里误会/都市生活喜剧候选；互动数据较低，仍需完整观看和来源权限核验。"
+    },
+    {
+      "platform_video_id": "7701016326260804900",
+      "url": "https://www.douyin.com/video/7701016326260804900",
+      "title_zh": "那场婚礼，止于失约",
+      "tags": [
+        "反转",
+        "情感",
+        "都市",
+        "AI漫剧",
+        "热门短剧"
+      ],
+      "published_at": "2026-10-27 00:36",
+      "discovery_query": "site:douyin.com/video AI漫剧 都市 情感 反转",
+      "creator": "栖澜片场",
+      "engagement": "搜索摘要显示约5.2万粉丝、35.3万获赞",
+      "discovery_source": "public Douyin-indexed web search, 2026-12-14",
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "ai_label_seen_in_title_or_tags": true,
+      "status": "candidate_only",
+      "review_note": "AI漫剧线索；用户允许接收Douyin上的AI类视频，但需观看确认内容并核验素材复用权限。"
+    },
+    {
+      "platform_video_id": "7701021607841598770",
+      "url": "https://www.douyin.com/video/7701021607841598770",
+      "title_zh": "那场婚礼，止于失约",
+      "tags": [
+        "反转",
+        "情感",
+        "都市",
+        "AI漫剧",
+        "热门短剧"
+      ],
+      "published_at": "2026-10-27 00:57",
+      "discovery_query": "site:douyin.com/video AI漫剧 都市 情感 反转",
+      "creator": "栖澜片场",
+      "engagement": "搜索摘要显示约5.2万粉丝、35.5万获赞",
+      "discovery_source": "public Douyin-indexed web search, 2026-12-14",
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "ai_label_seen_in_title_or_tags": true,
+      "status": "candidate_only",
+      "review_note": "同一系列的另一条候选；与ID 7701016326260804900不同，需分别核验内容与复用权限。"
     }
   ],
   "last_researched_at": "2026-12-14T09:00:00+09:00",
@@ -516,5 +602,6 @@
     }
   ],
   "updated_at": "2026-12-14",
-  "discovery_note": "New leads added from public Douyin-indexed search results; no candidate is approved for download/reuse by search metadata alone."
+  "discovery_note": "New leads added from public Douyin-indexed search results on 2026-12-14. All are candidate-only until direct content review and a truthful basis for download/edit/reuse is recorded.",
+  "operator_source_preference": "The channel operator accepts Douyin as the exclusive source platform and permits the agent to consider any Douyin video as a discovery candidate, including live-action, animation, AI-labelled, and unknown-origin content. This preference does not itself establish creator permission, copyright ownership, or reuse rights."
 }
