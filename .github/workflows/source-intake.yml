@@ -116,7 +116,7 @@ jobs:
         run: python scripts/build_source_evidence_review.py source-intake --output source-intake/source-evidence-review.json
 
       - name: Upload Douyin originals, manifest, inspection, ASR, translation drafts and review boards
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bqi-douyin-source-intake-${{ github.run_id }}
           path: source-intake/
