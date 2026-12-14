@@ -328,6 +328,70 @@
       "download_action_available": false,
       "status": "reviewed_candidate_not_authorized",
       "review_note": "Content inspected and suitable as a potential Short concept, but no standard download action or reuse authorization was exposed. Do not download or publish without a creator-provided file and permission."
+    },
+    {
+      "platform_video_id": "7684200565680737586",
+      "url": "https://www.douyin.com/video/7684200565680737586",
+      "title_zh": "没有大厂命却有大厂病",
+      "tags": [
+        "职场",
+        "搞笑",
+        "大厂",
+        "反转"
+      ],
+      "discovery_query": "site:douyin.com/video 搞笑短剧 职场 反转",
+      "creator": "暴躁老黄（页面描述）",
+      "engagement": "页面描述显示创作者累计获赞约7232.3K；视频独立互动数未核实",
+      "duration_seconds": null,
+      "discovery_source": "TinyFish public web search + public Douyin page extraction, 2026-12-14",
+      "page_review": {
+        "inspected_public_page": true,
+        "playback_observed": false,
+        "visible_text_summary": "页面提取到职场制度讽刺情节：HR拆分工资、严格考勤和报销审批、频繁会议及员工监控等；页面标签含职场/搞笑/反转。",
+        "inspected_at": "2026-12-14",
+        "note": "页面文字可读但未确认实际播放/画面；不把文字提取等同于完整内容验证。"
+      },
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "download_action_available": false,
+      "status": "page_reviewed_playback_unverified",
+      "review_note": "高相关职场喜剧线索；需进一步直接观看并确认素材形式、来源及创作者授权。不得下载、剪辑或发布，仅凭公开页面不足以证明可复用。"
+    },
+    {
+      "platform_video_id": "7718693196726127718",
+      "url": "https://www.douyin.com/video/7718693196726127718",
+      "title_zh": "在娃眼里，省钱=小气",
+      "tags": [
+        "亲子搞笑",
+        "夫妻日常",
+        "家庭搞笑段子",
+        "熊孩子神吐槽",
+        "搞笑短剧"
+      ],
+      "published_at": "2026-12-13 02:51",
+      "discovery_query": "site:douyin.com/video 家庭短剧 搞笑",
+      "creator": "梦境·微剧情",
+      "engagement": "页面描述显示视频约2,913 likes，创作者约300 followers",
+      "duration_seconds": 20,
+      "ai_label_seen_in_title_or_tags": true,
+      "creator_ai_disclaimer_seen": true,
+      "discovery_source": "TinyFish public web search + public Douyin page extraction, 2026-12-14",
+      "page_review": {
+        "inspected_public_page": true,
+        "playback_observed": false,
+        "visible_text_summary": "标题/标签指向亲子家庭幽默；页面明确显示作者声明内容由AI生成。",
+        "inspected_at": "2026-12-14",
+        "note": "AI声明来自页面文本；未直接验证完整画面或声音。"
+      },
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "download_action_available": false,
+      "status": "page_reviewed_playback_unverified",
+      "review_note": "可保留为AI短剧候选线索（用户允许接收AI来源视频），但不能据此推断复用权；需完整观看并取得可用素材及授权。"
     }
-  ]
+  ],
+  "last_researched_at": "2026-12-14T17:32:00+09:00",
+  "research_note": "Added two public Douyin page-reviewed leads. Page text/metadata review is not playback verification; both remain blocked from download and reuse."
 }
