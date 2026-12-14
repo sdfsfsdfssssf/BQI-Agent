@@ -1,0 +1,65 @@
+import argparse
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from scripts.douyin_source_intake import ingest_pair, validate_input
+
+
+class DouyinSourceIntakeTests(unittest.TestCase):
+    def test_rejects_non_douyin_hosts(self):
+        with self.assertRaisesRegex(ValueError, "chỉ nhận HTTPS Douyin"):
+            validate_input("long", "https://www.bilibili.com/video/BV123456", "1234567890", True, "I own this")
+
+    def test_requires_explicit_rights_confirmation(self):
+        with self.assertRaisesRegex(ValueError, "cần xác nhận có quyền"):
+            validate_input("long", "https://www.douyin.com/video/1234567890", "1234567890", False, "I own this")
+
+    def test_rejects_id_mismatch(self):
+        with self.assertRaisesRegex(ValueError, "không khớp URL"):
+            validate_input("long", "https://www.douyin.com/video/1234567890", "1234567891", True, "I own this")
+
+    def test_rejects_duplicate_long_and_short_sources(self):
+        args = argparse.Namespace(
+            long_url="https://www.douyin.com/video/1234567890",
+            long_id="1234567890",
+            short_url="https://www.douyin.com/video/1234567890",
+            short_id="1234567890",
+            rights_confirmed=True,
+            long_rights_basis="Owned by channel",
+            short_rights_basis="Owned by channel",
+            output_dir="unused",
+        )
+        with self.assertRaisesRegex(ValueError, "hai video Douyin khác nhau"):
+            ingest_pair(args)
+
+    def test_downloads_distinct_douyin_sources_and_writes_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def fake_download(evidence, output_dir):
+                folder = Path(output_dir)
+                folder.mkdir(parents=True, exist_ok=True)
+                path = folder / "source.mp4"
+                path.write_bytes(evidence["source_video_id"].encode())
+                return {"local_path": str(path), "duration_seconds": 42,
+                        "download_method": "test fake"}
+            args = argparse.Namespace(
+                long_url="https://www.douyin.com/video/1234567890",
+                long_id="1234567890",
+                short_url="https://www.douyin.com/video/9876543210",
+                short_id="9876543210",
+                rights_confirmed=True,
+                long_rights_basis="Owned by channel",
+                short_rights_basis="Creator permission documented",
+                output_dir=tmp,
+            )
+            with patch("scripts.douyin_source_intake.download_source_video", side_effect=fake_download):
+                manifest = ingest_pair(args)
+            self.assertEqual(manifest["source_policy"], "douyin_only")
+            self.assertEqual([x["filename"] for x in manifest["assets"]], ["long.mp4", "short.mp4"])
+            self.assertNotEqual(manifest["assets"][0]["sha256"], manifest["assets"][1]["sha256"])
+            self.assertTrue((Path(tmp) / "douyin-intake-manifest.json").is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()
