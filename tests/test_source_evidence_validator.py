@@ -85,6 +85,14 @@ class SourceEvidenceValidatorTests(unittest.TestCase):
         errors = validate_source_evidence(pair)
         self.assertTrue(any("source_url phải là HTTPS từ Douyin" in error for error in errors))
 
+    def test_rejects_external_media_injection(self):
+        pair = self.valid_pair()
+        pair["long_video_source"]["github_release_asset"] = {
+            "tag_name": "release", "asset_name": "long.mp4", "sha256": "a" * 64
+        }
+        self.assertTrue(any("Không nhận media qua tệp ngoài" in error
+                            for error in validate_source_evidence(pair)))
+
     def test_rejects_commons_as_video_source(self):
         pair = self.valid_pair()
         pair["long_video_source"]["platform"] = "Wikimedia Commons"
