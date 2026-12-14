@@ -82,6 +82,12 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
 
     if str(value.get("platform", "")).strip().casefold() != "douyin":
         errors.append("platform phải là Douyin; hệ thống sản xuất không nhận nền tảng khác.")
+    # The Douyin post remains the retrieval locator; original creator/origin may be unknown.
+    origin_status = str(value.get("source_origin_status", "identified")).strip().casefold()
+    if origin_status not in {"identified", "unknown"}:
+        errors.append("source_origin_status phải là identified hoặc unknown; unknown không được suy diễn thành identified.")
+    if origin_status == "unknown" and not source_url:
+        errors.append("Nguồn gốc có thể unknown, nhưng vẫn cần source_url Douyin công khai làm địa chỉ truy xuất.")
     # Accept live action, conventional animation, AI-generated footage, and unknown footage/source labels; keep direct visual review mandatory.
     footage_type = str(value.get("footage_type", "")).strip().casefold()
     if footage_type not in {"live_action", "animation", "ai_generated", "unknown"}:
