@@ -7,7 +7,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-# The production system accepts footage URLs from Douyin only.
+from bqi_agent.rights import asset_rights_review_passed
+from bqi_agent.source_downloader import COMMONS_LICENSES
+
 SUPPORTED_SOURCE_HOSTS = {"douyin.com", "www.douyin.com", "v.douyin.com"}
 
 
@@ -39,7 +41,7 @@ def validate_source_evidence(value: Any) -> list[str]:
     long_url = str(long_source.get("source_url", "")).strip().rstrip("/")
     short_url = str(short_source.get("source_url", "")).strip().rstrip("/")
     if not long_url or not short_url or long_url.casefold() == short_url.casefold():
-        errors.append("Video dài và Short phải có hai source_url Douyin khác nhau.")
+        errors.append("Video dài và Short phải có hai source_url độc lập khác nhau.")
 
     def source_ids(source: dict[str, Any]) -> tuple[str, str]:
         explicit = str(source.get("source_video_id") or "").strip()
@@ -82,43 +84,72 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
     if not isinstance(value, dict):
         return ["Gói source evidence phải là JSON object."]
     source_url = str(value.get("source_url", "")).strip()
+    platform = str(value.get("platform", "")).strip().casefold()
     source_path = ""
-    try:
-        parsed_source_url = urlsplit(source_url)
-        source_path = parsed_source_url.path
-        source_host = (parsed_source_url.hostname or "").lower()
-        source_port = parsed_source_url.port
-        invalid_source_url = (
-            parsed_source_url.scheme.lower() != "https"
-            or source_host not in SUPPORTED_SOURCE_HOSTS
-            or parsed_source_url.username is not None
-            or parsed_source_url.password is not None
-            or source_port is not None
-            or bool(parsed_source_url.fragment)
-        )
-    except ValueError:
-        invalid_source_url = True
-    if invalid_source_url:
-        errors.append(
-            "source_url phải là HTTPS từ Douyin (douyin.com, www.douyin.com hoặc v.douyin.com); "
-            "không chấp nhận nền tảng khác, thông tin đăng nhập, cổng tùy chỉnh hoặc fragment."
-        )
+    source_id_required = platform == "douyin"
+    if platform == "douyin":
+        try:
+            parsed = urlsplit(source_url)
+            source_path = parsed.path
+            source_host = (parsed.hostname or "").lower()
+            source_port = parsed.port
+            invalid_source_url = (
+                parsed.scheme.lower() != "https" or source_host not in SUPPORTED_SOURCE_HOSTS
+                or parsed.username is not None or parsed.password is not None
+                or source_port is not None or bool(parsed.fragment)
+            )
+        except ValueError:
+            invalid_source_url = True
+        if invalid_source_url:
+            errors.append(
+                "source_url phải là HTTPS từ Douyin (douyin.com, www.douyin.com hoặc v.douyin.com); "
+                "không chấp nhận nền tảng khác, thông tin đăng nhập, cổng tùy chỉnh hoặc fragment."
+            )
+    elif platform in {"wikimedia commons", "wikimedia_commons", "commons"}:
+        try:
+            parsed = urlsplit(source_url)
+            media = urlsplit(str(value.get("media_download_url", "")).strip())
+            invalid_page = (
+                parsed.scheme.lower() != "https" or parsed.hostname != "commons.wikimedia.org"
+                or not re.fullmatch(r"/wiki/File:[^?#]+", parsed.path)
+                or parsed.username is not None or parsed.password is not None
+                or parsed.port is not None or bool(parsed.fragment)
+            )
+            invalid_media = (
+                media.scheme.lower() != "https" or media.hostname != "upload.wikimedia.org"
+                or media.username is not None or media.password is not None or media.port is not None
+                or not media.path.lower().endswith((".mp4", ".webm", ".mov", ".mkv"))
+            )
+        except ValueError:
+            invalid_page = invalid_media = True
+        if invalid_page:
+            errors.append("Commons source_url phải là HTTPS trang File: chính thức trên commons.wikimedia.org.")
+        if invalid_media:
+            errors.append("media_download_url phải là URL tệp video trực tiếp từ upload.wikimedia.org.")
+        license_id = str(value.get("license", "")).strip()
+        if license_id not in COMMONS_LICENSES or value.get("license_url") != COMMONS_LICENSES.get(license_id):
+            errors.append("Commons phải khai báo giấy phép CC BY/CC BY-SA 3.0 hoặc 4.0 với URL chuẩn khớp.")
+        if not str(value.get("creator", "")).strip():
+            errors.append("Commons thiếu creator.")
+        if not str(value.get("attribution", "")).strip():
+            errors.append("Commons thiếu attribution.")
+        if not asset_rights_review_passed(value):
+            errors.append("Commons cần rights_review được người kiểm tra phê duyệt, có thời gian, căn cứ và clearance.")
+    else:
+        errors.append("platform phải là Douyin hoặc Wikimedia Commons.")
     source_video_id = str(value.get("source_video_id") or "").strip()
-    if not source_video_id:
+    if source_id_required and not source_video_id:
         match = re.search(r"/video/(\d+)", source_path) if source_path else None
         source_video_id = match.group(1) if match else ""
-    if not re.fullmatch(r"\d{8,30}", source_video_id):
+    if source_id_required and not re.fullmatch(r"\d{8,30}", source_video_id):
         errors.append("Cần source_video_id dạng số (8–30 chữ số), nhất là khi source_url là link rút gọn v.douyin.com.")
 
-    if str(value.get("platform", "")).strip().casefold() != "douyin":
-        errors.append("platform phải là Douyin; hệ thống sản xuất không nhận nền tảng khác.")
-    # The Douyin post remains the retrieval locator; original creator/origin may be unknown.
-    origin_status = str(value.get("source_origin_status", "identified")).strip().casefold()
-    if origin_status not in {"identified", "unknown"}:
-        errors.append("source_origin_status phải là identified hoặc unknown; unknown không được suy diễn thành identified.")
-    if origin_status == "unknown" and not source_url:
-        errors.append("Nguồn gốc có thể unknown, nhưng vẫn cần source_url Douyin công khai làm địa chỉ truy xuất.")
-    # Accept live action, conventional animation, AI-generated footage, and unknown footage/source labels; keep direct visual review mandatory.
+    if platform == "douyin":
+        origin_status = str(value.get("source_origin_status", "identified")).strip().casefold()
+        if origin_status not in {"identified", "unknown"}:
+            errors.append("source_origin_status phải là identified hoặc unknown; unknown không được suy diễn thành identified.")
+        if origin_status == "unknown" and not source_url:
+            errors.append("Nguồn gốc có thể unknown, nhưng vẫn cần source_url Douyin công khai làm địa chỉ truy xuất.")
     footage_type = str(value.get("footage_type", "")).strip().casefold()
     if footage_type not in {"live_action", "animation", "ai_generated", "unknown"}:
         errors.append("footage_type phải là live_action, animation, ai_generated hoặc unknown.")
@@ -159,11 +190,8 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
             checksum = str(release_asset.get("sha256") or "").strip().lower()
             if not re.fullmatch(r"[A-Za-z0-9._-]{1,100}", tag):
                 errors.append("github_release_asset.tag_name không hợp lệ.")
-            if (
-                not asset_name
-                or asset_name != Path(asset_name).name
-                or Path(asset_name).suffix.lower() not in {".mp4", ".mov", ".mkv", ".webm"}
-            ):
+            if (not asset_name or asset_name != Path(asset_name).name
+                    or Path(asset_name).suffix.lower() not in {".mp4", ".mov", ".mkv", ".webm"}):
                 errors.append("github_release_asset.asset_name phải là tên tệp video đơn, không chứa đường dẫn.")
             if not re.fullmatch(r"[a-f0-9]{64}", checksum):
                 errors.append("github_release_asset.sha256 phải là SHA-256 gồm 64 ký tự hex.")
@@ -174,7 +202,7 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate one or more BQI Douyin source evidence JSON packages.")
+    parser = argparse.ArgumentParser(description="Validate one or more BQI Douyin-first source evidence JSON packages.")
     parser.add_argument("path", nargs="?", default="input/source_evidence.json")
     args = parser.parse_args()
     path = Path(args.path)
@@ -190,7 +218,7 @@ def main() -> int:
             print(f"- {error}")
         return 1
     count = len(value) if isinstance(value, list) else 1
-    print(f"VALID DOUYIN SOURCE EVIDENCE: {count} independent package(s) passed.")
+    print(f"VALID SOURCE EVIDENCE: {count} independent package(s) passed.")
     print("Discovery metadata is never treated as proof of source content or reuse authorization.")
     return 0
 
