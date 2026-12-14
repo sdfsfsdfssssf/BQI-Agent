@@ -14,19 +14,20 @@
 - [ ] Bổ sung mô hình ngôn ngữ để tạo lời thoại tự nhiên, có kiểm tra đầu ra
 - [ ] Kiểm tra trùng lặp giữa các kịch bản qua lịch sử dài hạn
 
-## Phase 3 – Video production (đã có nền chuẩn bị)
+## Phase 3 – Video production (nền dựng có, chưa hoàn tất end-to-end)
 - [x] Chuyển đoạn thoại có mốc thời gian thành phụ đề SRT.
 - [x] Tạo manifest cho từng video dài/Short, ghi trạng thái giọng đọc, quyền sử dụng và kết xuất.
-- [x] Chặn trạng thái sản xuất khi chưa khai báo và xác minh giấy phép tài nguyên.
-- [x] Tạo thẻ hình ảnh gốc bằng Pillow làm fallback preview.
-- [x] Tích hợp Pixabay API để tìm và tải footage thật, lưu creator/source/license vào manifest.
-- [x] Dựng video từ footage thật + voice-over + phụ đề bằng FFmpeg.
-- [ ] Chủ kênh cấu hình PIXABAY_API_KEY và xác nhận quyền dùng từng nhóm tư liệu trước khi publish.
-- [x] Tích hợp VieNeu-TTS v3 Turbo preset voice Apache-2.0; Piper giữ vai trò fallback.
-- [ ] Nghe thử giọng trên artifact thật, điều chỉnh lựa chọn giọng và ngữ điệu trước khi bật public upload.
-- [ ] Kiểm tra phát âm và căn chỉnh voice-over với nhịp dựng.
-- [ ] Dựng video hoàn chỉnh từ cảnh gốc/tư liệu được cấp phép.
-- [ ] QC âm thanh, hình ảnh, phụ đề, thời lượng và định dạng.
+- [x] Tích hợp bộ dựng FFmpeg cho footage nguồn + voice-over + phụ đề.
+- [x] Tích hợp VieNeu-TTS và cơ chế ánh xạ voice theo nhân vật; mapping thực tế vẫn cần cấu hình/kiểm thử.
+- [x] Tạo quy trình source intake: FFprobe, contact sheet, ASR tiếng Trung, bản dịch nháp và cue sheet.
+- [x] Tạo CSV chọn cảnh, adapter edit plan và kiểm tra không trùng SHA-256 giữa long/Short.
+- [x] Giữ chính sách nguồn sản xuất Douyin-only; không thay bằng Pixabay/stock, slideshow hoặc ảnh minh họa.
+- [ ] Cải thiện Douyin discovery để cung cấp metadata đủ tin cậy và kiểm tra trực tiếp nội dung/định dạng.
+- [ ] Có hai MP4 Douyin mới riêng biệt được cung cấp hợp lệ cho long và Short.
+- [ ] Hoàn tất kiểm tra transcript, bản dịch, speaker map và đồng bộ hình–tiếng trên footage thật.
+- [ ] Nghe thử giọng VieNeu trên artifact thật, điều chỉnh phát âm/ngữ điệu và timing.
+- [ ] Render hai MP4 hoàn chỉnh, chạy QC âm thanh/hình ảnh/phụ đề/thời lượng/định dạng và xem lại toàn bộ.
+- [ ] Kiểm tra nguồn/quyền tái sử dụng theo căn cứ có thật trước khi cho phép upload công khai.
 
 ## Phase 4 – YouTube integration
 - [x] Adapter OAuth chính thức qua YouTube Data API.
@@ -58,3 +59,11 @@ Không tải lại hoặc tái sử dụng video bên thứ ba khi chưa có quy
 - [ ] Render hai bản MP4 riêng, chạy QC thực tế và kiểm thử upload private; public publishing vẫn tắt cho đến khi chủ kênh duyệt.
 
 > Lưu ý: trạng thái `success` của workflow nghiên cứu chỉ xác nhận job nghiên cứu và kiểm tra đã hoàn tất; không có nghĩa video đã được dựng hoặc đăng. Lượt chạy 2026-12-14 là `RESEARCH ONLY`, không tạo MP4.
+
+
+## Trạng thái cập nhật — 2026-12-14 (lần rà soát tiếp theo)
+
+- [x] Đối chiếu lại roadmap với README và pipeline: nguồn footage cho sản xuất là Douyin-only; các mục Pixabay/ảnh minh họa cũ không còn là đầu ra của dự án và đã được loại khỏi lộ trình hiện hành.
+- [x] Bổ sung hai lead Douyin mới vào `research/douyin_candidates_2026-12-14.json`: một clip hài công sở có văn bản trang trích xuất được và một clip hài gia đình có nhãn tác giả AI.
+- [ ] Hai lead mới chỉ được rà soát metadata/văn bản trang, chưa quan sát playback; giữ `content_verified=false`, `download_authorized=false`, `reuse_rights_verified=false`.
+- [ ] Chưa có MP4 nguồn mới; chưa thể dựng hoặc xác nhận hai video hoàn chỉnh.
