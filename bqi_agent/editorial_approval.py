@@ -80,6 +80,7 @@ def attach_automated_quality_approval(scripts: dict[str, Any], evidence: dict[st
             return False
         source_url = str(source.get("source_url", "")).strip()
         if (source.get("content_verified") is not True
+                or source.get("human_visual_reviewed") is not True
                 or not str(source.get("verification_method", "")).strip()
                 or not source_url.startswith("https://")
                 or source.get("download_authorized") is not True):
