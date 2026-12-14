@@ -83,8 +83,11 @@ def _source_evidence_ready(item: dict[str, Any]) -> bool:
 
     long_url = str(long_source.get("source_url", "")).strip().rstrip("/")
     short_url = str(short_source.get("source_url", "")).strip().rstrip("/")
+    long_media = str(long_source.get("media_download_url", "")).strip().rstrip("/")
+    short_media = str(short_source.get("media_download_url", "")).strip().rstrip("/")
+    distinct_media = not (long_media and short_media and long_media.casefold() == short_media.casefold())
     return bool(long_url and short_url and long_url.casefold() != short_url.casefold()
-                and valid(long_source) and valid(short_source))
+                and distinct_media and valid(long_source) and valid(short_source))
 
 
 def _load_external_source_evidence() -> list[dict[str, Any]] | None:
@@ -457,16 +460,16 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
             long_evidence = evidence.get("long_video_source") if isinstance(evidence, dict) else None
             short_evidence = evidence.get("short_video_source") if isinstance(evidence, dict) else None
             if not isinstance(long_evidence, dict) or not isinstance(short_evidence, dict):
-                raise RuntimeError("Thiếu hai gói nguồn Douyin độc lập.")
+                raise RuntimeError("Thiếu hai gói nguồn độc lập đã được xác minh.")
             long_url = str(long_evidence.get("source_url", "")).strip().rstrip("/")
             short_url = str(short_evidence.get("source_url", "")).strip().rstrip("/")
             if not long_url or not short_url or long_url.casefold() == short_url.casefold():
-                raise RuntimeError("Video dài và Short bắt buộc dùng hai URL Douyin khác nhau.")
+                raise RuntimeError("Video dài và Short bắt buộc dùng hai URL nguồn khác nhau.")
             for video_format, source_evidence in (("long", long_evidence), ("short", short_evidence)):
                 source_meta = download_source_video(
                     source_evidence, output_dir / "production" / f"idea-{int(top_idea['rank']):02d}" / video_format / "source"
                 )
-                print(f"Douyin source downloaded for {video_format}: {source_meta['local_path']} ({source_meta['file_size_bytes']} bytes)")
+                print(f"{source_meta['platform']} source downloaded for {video_format}: {source_meta['local_path']} ({source_meta['file_size_bytes']} bytes)")
                 voice = synthesize_plan_item(json_path, int(top_idea["rank"]), video_format)
                 subtitle = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}.srt"
                 target = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}" / f"preview-{video_format}.mp4"
@@ -477,7 +480,7 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
                 manifest.update({
                     "source_video_metadata": source_meta,
                     "source_url": source_evidence.get("source_url"),
-                    "source_platform": "Douyin",
+                    "source_platform": source_meta["platform"],
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
                     "preview_file": str(rendered),
                     "audio_included": True,
