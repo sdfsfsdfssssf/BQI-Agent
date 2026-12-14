@@ -176,6 +176,11 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
                 ) or (
                     str(package.get("matched_trend_url", "")).strip()
                     and str(package.get("matched_trend_url", "")).strip() == discovered_url
+                ) or (
+                    not str(package.get("matched_trend_title", "")).strip()
+                    and not str(package.get("matched_trend_url", "")).strip()
+                    and item.get("discovery_type") == "owner_supplied_source"
+                    and str((package.get("long_video_source") or {}).get("source_url", "")).strip() == discovered_url
                 )
             ), None)
             if matched_evidence is not None:
