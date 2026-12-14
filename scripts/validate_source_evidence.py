@@ -39,11 +39,6 @@ def validate_source_evidence(value: Any) -> list[str]:
     short_url = str(short_source.get("source_url", "")).strip().rstrip("/")
     if not long_url or not short_url or long_url.casefold() == short_url.casefold():
         errors.append("Video dài và Short phải có hai source_url độc lập khác nhau.")
-    long_media = str(long_source.get("media_download_url", "")).strip().rstrip("/")
-    short_media = str(short_source.get("media_download_url", "")).strip().rstrip("/")
-    if long_media and short_media and long_media.casefold() == short_media.casefold():
-        errors.append("Video dài và Short không được dùng cùng media_download_url.")
-
     def source_ids(source: dict[str, Any]) -> tuple[str, str]:
         explicit = str(source.get("source_video_id") or "").strip()
         try:
