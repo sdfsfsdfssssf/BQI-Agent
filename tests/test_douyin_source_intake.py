@@ -61,5 +61,30 @@ class DouyinSourceIntakeTests(unittest.TestCase):
             self.assertTrue((Path(tmp) / "douyin-intake-manifest.json").is_file())
 
 
+    def test_rejects_downloaded_video_id_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def fake_download(evidence, output_dir):
+                folder = Path(output_dir)
+                folder.mkdir(parents=True, exist_ok=True)
+                path = folder / "source.mp4"
+                path.write_bytes(b"wrong video")
+                return {"local_path": str(path), "video_id": "1111111111"}
+            args = argparse.Namespace(
+                long_url="https://www.douyin.com/video/1234567890",
+                long_id="1234567890",
+                short_url="https://www.douyin.com/video/9876543210",
+                short_id="9876543210",
+                rights_confirmed=True,
+                long_rights_basis="Owned by channel",
+                short_rights_basis="Creator permission documented",
+                output_dir=tmp,
+            )
+            with patch("scripts.douyin_source_intake.download_source_video", side_effect=fake_download):
+                with self.assertRaisesRegex(ValueError, "ID Douyin trả về sau tải"):
+                    ingest_pair(args)
+            self.assertFalse((Path(tmp) / "long.mp4").exists())
+
+
+
 if __name__ == "__main__":
     unittest.main()
