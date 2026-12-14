@@ -7,8 +7,6 @@ from typing import Any
 from urllib.parse import urlsplit
 
 _ALLOWED_HOSTS = {
-    "bilibili.com", "www.bilibili.com", "m.bilibili.com",
-    "youtube.com", "www.youtube.com", "youtu.be",
     "douyin.com", "www.douyin.com", "v.douyin.com",
 }
 _TIMESTAMP = re.compile(
