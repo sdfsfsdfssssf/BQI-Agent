@@ -37,7 +37,7 @@ def douyin_public_search(query: str, limit: int = 10) -> list[dict[str, Any]]:
     except Exception as exc:
         return [{"error": f"Douyin public search failed: {type(exc).__name__}: {exc}", "query": query}]
 
-    if "login" in payload[:300_000].lower() and ("登录后" in payload or "login" in payload.lower()):
+    if "登录后" in payload or ("login" in payload[:300_000].lower() and "search" in payload[:300_000].lower()):
         return [{"error": "Douyin public search page appears to require login; agent will not bypass the login wall.", "query": query}]
     ids = list(dict.fromkeys(re.findall(r'"(?:aweme_id|awemeId)"\s*:\s*"?([0-9]{8,30})"?', payload)))
     if not ids:
@@ -48,7 +48,8 @@ def douyin_public_search(query: str, limit: int = 10) -> list[dict[str, Any]]:
     results: list[dict[str, Any]] = []
     for video_id in ids[:safe_limit]:
         results.append({
-            "title": f"Douyin video {video_id}",
+            "title": f"Douyin search result for {query} ({video_id})",
+            "description": f"Search keyword: {query}. Original title and content are not yet verified.",
             "url": f"https://www.douyin.com/video/{video_id}",
             "source": "Douyin public web search",
             "platform": "Douyin",
