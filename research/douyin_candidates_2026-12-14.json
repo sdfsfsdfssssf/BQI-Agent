@@ -162,6 +162,28 @@
       "download_authorized": false,
       "reuse_rights_verified": false,
       "status": "candidate_only"
+    },
+    {
+      "platform_video_id": "7714280379925977842",
+      "url": "https://www.douyin.com/video/7714280379925977842",
+      "title_zh": "假如职场像电视剧",
+      "tags": [
+        "真人出镜拍视频",
+        "当代职场现状",
+        "职场发疯文学",
+        "搞笑瞬间"
+      ],
+      "published_at": "2026-12-01 18:27",
+      "discovery_query": "抖音 职场搞笑短剧 真人出镜 反转",
+      "ai_label_seen_in_title_or_tags": false,
+      "creator": "unknown",
+      "engagement": "search snippet reports 2,943 followers and 1,141 likes",
+      "content_verified": false,
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "status": "candidate_only",
+      "discovery_source": "public Douyin search result; snippet only; direct page had no readable content",
+      "review_note": "Potential workplace-comedy lead. Verify the actual footage, topic suitability, creator identity and permissions before any download or production."
     }
   ]
 }
