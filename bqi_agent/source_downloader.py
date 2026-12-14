@@ -85,6 +85,18 @@ def download_source_video(
         info = ydl.extract_info(url, download=True)
         if not isinstance(info, dict):
             raise RuntimeError("Nguồn không trả về metadata video hợp lệ.")
+        expected_id = str(evidence.get("source_video_id") or "").strip()
+        if not expected_id:
+            path_match = re.search(r"/video/(\\d{8,30})(?:/|$)", urlsplit(url).path)
+            expected_id = path_match.group(1) if path_match else ""
+        returned_id = str(info.get("id") or "").strip()
+        if expected_id and returned_id != expected_id:
+            raise RuntimeError(
+                f"Douyin trả về video ID {returned_id or 'không có'} không khớp ID nguồn {expected_id}; từ chối tệp."
+            )
+        extractor = str(info.get("extractor_key") or info.get("extractor") or "").strip()
+        if extractor and "douyin" not in extractor.casefold():
+            raise RuntimeError(f"Nguồn được yt-dlp nhận diện là {extractor}, không phải Douyin; từ chối tệp.")
         prepared = Path(ydl.prepare_filename(info))
         candidates = [prepared, prepared.with_suffix(".mp4"), *folder.glob("source.*")]
         video = next((p for p in candidates if p.is_file() and p.stat().st_size > 0), None)
