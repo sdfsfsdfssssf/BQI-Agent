@@ -1,0 +1,53 @@
+{
+  "generated_at": "2026-12-14",
+  "purpose": "Fallback catalog of independently sourced Chinese media with explicit reuse terms; candidates are not automatically approved for every territory or monetization context.",
+  "fallback_policy": {
+    "primary_source": "Douyin",
+    "fallback_source": "Wikimedia Commons / creator-published open-license media",
+    "required_checks": [
+      "open the original file page and confirm the exact license",
+      "record creator, original source URL, attribution text and license URL",
+      "check territory-specific copyright and platform monetization restrictions",
+      "inspect the complete video and all third-party elements",
+      "retain a copy of the license evidence and file checksum"
+    ],
+    "never_infer_permission_from": [
+      "public visibility",
+      "a downloader returning an MP4",
+      "search-result snippets",
+      "an AI-generated label"
+    ]
+  },
+  "candidates": [
+    {
+      "id": "commons-hutong-meow-2014",
+      "title": "Hutong Meow",
+      "title_zh": "胡同猫",
+      "format": "Chinese stop-motion animated short",
+      "year": 2014,
+      "duration_seconds": 184,
+      "resolution": "1280x720",
+      "file_size_bytes": 27817786,
+      "creator": "Kaide Wang",
+      "original_creator_page": "https://vimeo.com/116507165",
+      "commons_file_page": "https://commons.wikimedia.org/wiki/File:Hutong_Meow.webm",
+      "download_page": "https://commons.wikimedia.org/wiki/Special:FilePath/Hutong_Meow.webm",
+      "license": "CC BY 3.0",
+      "license_url": "https://creativecommons.org/licenses/by/3.0/",
+      "required_attribution": "Hutong Meow (2014), Kaide Wang, CC BY 3.0. Source: https://vimeo.com/116507165. Changes: Vietnamese narration/subtitles/editing (if applied).",
+      "content_summary": "A homeless cat explores old Beijing over the course of a day.",
+      "source_review": {
+        "commons_page_opened": true,
+        "creator_source_opened": true,
+        "license_visible_on_commons": true,
+        "license_reviewed_by_commons_bot": true,
+        "full_video_playback_reviewed_by_agent": false,
+        "third_party_elements_reviewed": false,
+        "territory_review_completed": false
+      },
+      "production_status": "licensed_candidate_pending_media_ingest_and_full_editorial_review",
+      "allowed_use_basis": "CC BY 3.0 permits sharing and adaptation with attribution, license link and disclosure of changes, subject to the license and any third-party rights.",
+      "notes": "Suitable as a Chinese animation fallback lead, not a modern live-action micro-drama. Do not mark production-ready until media is ingested, the full video and embedded elements are reviewed, and territory/platform requirements are checked."
+    }
+  ]
+}
