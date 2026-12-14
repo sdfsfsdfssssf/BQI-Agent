@@ -72,6 +72,34 @@ class PublishDailyTests(unittest.TestCase):
             self.assertEqual(upload.call_count, 2)
             self.assertIs(upload.call_args.kwargs["environ"], env)
 
+    def test_can_publish_only_long_or_short_per_run(self):
+        for fmt in ("long", "short"):
+            with self.subTest(fmt=fmt), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                self._ready(root)
+                self._approved_plan(root)
+                env = self._env()
+                env["BQI_PUBLISH_FORMAT"] = fmt
+                with patch("scripts.publish_daily.upload_approved_plan_item",
+                           return_value={"upload_status": "uploaded", "video_id": fmt + "123"}) as upload:
+                    result = publish_daily(root, env)
+                self.assertEqual(result["status"], "uploaded")
+                self.assertEqual(upload.call_count, 1)
+                self.assertEqual(upload.call_args.args[2], fmt)
+                self.assertEqual(result["videos"][0]["format"], fmt)
+
+    def test_rejects_invalid_publish_format_before_upload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._ready(root)
+            self._approved_plan(root)
+            env = self._env()
+            env["BQI_PUBLISH_FORMAT"] = "reel"
+            with patch("scripts.publish_daily.upload_approved_plan_item") as upload:
+                result = publish_daily(root, env)
+            self.assertEqual(result["status"], "blocked")
+            upload.assert_not_called()
+
     def test_retry_skips_video_already_uploaded(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
