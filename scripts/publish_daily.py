@@ -49,10 +49,21 @@ def publish_daily(output_dir="output", environ=None):
                         "reason": f"Manifest {fmt} không đọc được: {exc}"}
 
         source_metadata = manifest.get("source_video_metadata") or {}
+        scripts = selected_idea.get("scripts") or {}
+        evidence = scripts.get("source_evidence") or {}
+        evidence_key = "long_video_source" if fmt == "long" else "short_video_source"
+        format_evidence = evidence.get(evidence_key) if isinstance(evidence, dict) else {}
+        if not isinstance(format_evidence, dict):
+            format_evidence = {}
         format_source_url = str(
-            source_metadata.get("source_url") or format_source_url or ""
+            source_metadata.get("source_url")
+            or format_evidence.get("source_url")
+            or selected_idea.get("source_url")
+            or ""
         ).strip()
-        key = source_key(selected_idea, manifest)
+        format_idea = dict(selected_idea)
+        format_idea["source_url"] = format_source_url
+        key = source_key(format_idea, manifest)
         if not key:
             return {"status": "blocked", "privacy_status": privacy, "videos": results,
                     "reason": f"{fmt}: thiếu source key ổn định; chặn upload để tránh đăng trùng."}
