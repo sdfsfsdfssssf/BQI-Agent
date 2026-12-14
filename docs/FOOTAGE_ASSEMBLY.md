@@ -64,3 +64,28 @@ Lệnh sẽ từ chối nếu hai plan có bất kỳ SHA-256 nguồn nào trùn
 - Bảng visual review và cue sheet là tài liệu để người biên tập chọn đoạn, đối chiếu lời thoại và map giọng.
 - Không dùng footage bị giữ lại do không phù hợp chủ đề; nguồn có nội dung tôn giáo vẫn bị loại theo bộ lọc biên tập hiện hành.
 - Dựng preview nội bộ không đồng nghĩa có quyền đăng công khai. Tính năng xuất bản vẫn bị khóa nếu chưa được chủ kênh duyệt.
+
+## 4. Chuyển bảng chọn cảnh đã duyệt thành edit plan
+
+Có adapter để chuyển lựa chọn thủ công thành edit plan, tự ghim SHA-256 của video nguồn và từ chối đoạn chưa duyệt hoặc chưa gán speaker/voice. Tạo CSV theo mẫu `docs/FOOTAGE_SELECTION_TEMPLATE.csv` với các cột:
+
+- `include`: `true` nếu chọn đoạn, `false` nếu bỏ qua.
+- `in_seconds`, `out_seconds`: mốc cắt trên video nguồn.
+- `speaker_id`, `voice_id`: map đã được người biên tập xác nhận; không để trống.
+- `visual_match_note`: ghi chú vì sao cảnh khớp lời thuyết minh.
+- `review_status`: phải là `approved` đối với mọi dòng được chọn.
+
+Ví dụ chạy trong thư mục workspace chứa video, voiceover, SRT và CSV:
+
+```bash
+python scripts/build_footage_edit_plan.py \\
+  --workspace input/production-long \\
+  --selections selection.csv \\
+  --source source.mp4 \\
+  --voiceover voiceover.vi.wav \\
+  --subtitles subtitles.vi.srt \\
+  --format long
+python scripts/render_footage_assembly.py input/production-long/long-edit-plan.json
+```
+
+Làm tương tự trong một workspace khác cho `short`, với một video nguồn khác. Sau đó chạy `verify_distinct_footage_plans.py` cho hai plan. Adapter không tải video, không tự chọn cảnh, không tạo voiceover và không xác nhận quyền tái sử dụng; các trường nguồn/quyền vẫn giữ `unknown` nếu chưa có bằng chứng. Chỉ các đoạn có lựa chọn và phê duyệt rõ ràng mới được đưa vào plan.
