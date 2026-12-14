@@ -52,7 +52,11 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         "short": str((source_pair.get("short_video_source") or {}).get("source_url", "")).strip().rstrip("/"),
     }
 
-    for fmt in ("long", "short"):
+    requested_format = str(env.get("BQI_PUBLISH_FORMAT", "both")).strip().lower()
+    if requested_format not in {"long", "short", "both", "none"}:
+        raise ValueError("BQI_PUBLISH_FORMAT must be long, short, both or none")
+    formats_to_audit = ("long", "short") if requested_format in {"both", "none"} else (requested_format,)
+    for fmt in formats_to_audit:
         script_key = "long_video" if fmt == "long" else "short_video"
         script = (idea.get("scripts") or {}).get(script_key) or {}
         manifest_path = production / f"idea-{rank:02d}-{fmt}-manifest.json"
@@ -131,7 +135,9 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         reasons.append("Hai định dạng chưa được gắn với hai URL Douyin khác nhau.")
     long_video_id = formats.get("long", {}).get("source_video_id", "")
     short_video_id = formats.get("short", {}).get("source_video_id", "")
-    if not long_video_id or not short_video_id or long_video_id == short_video_id:
+    if requested_format in {"both", "none"} and (
+        not long_video_id or not short_video_id or long_video_id == short_video_id
+    ):
         reasons.append("Hai định dạng phải tải được hai video_id Douyin khác nhau; link rút gọn trỏ cùng video cũng bị chặn.")
     oauth_configured = all(bool(env.get(name)) for name in SECRET_NAMES)
     publishing_enabled = bool(config.get("publishing", {}).get("enabled", False))
