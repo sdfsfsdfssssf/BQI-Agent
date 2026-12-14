@@ -40,16 +40,35 @@ def validate_source_evidence(value: Any) -> list[str]:
     short_url = str(short_source.get("source_url", "")).strip().rstrip("/")
     if not long_url or not short_url or long_url.casefold() == short_url.casefold():
         errors.append("Video dài và Short phải có hai source_url Douyin khác nhau.")
+
+    def source_id(source: dict[str, Any]) -> str:
+        explicit = str(source.get("source_video_id") or "").strip()
+        if explicit:
+            return explicit
+        try:
+            path = urlsplit(str(source.get("source_url") or "")).path
+        except ValueError:
+            return ""
+        match = re.search(r"/video/(\\d+)", path)
+        return match.group(1) if match else ""
+
+    long_id, short_id = source_id(long_source), source_id(short_source)
+    if long_id and short_id and long_id == short_id:
+        errors.append("Video dài và Short phải có hai source_video_id Douyin khác nhau.")
+
     long_asset = long_source.get("github_release_asset")
     short_asset = short_source.get("github_release_asset")
-    if long_asset is not None and short_asset is not None:
-        if (
-            isinstance(long_asset, dict)
-            and isinstance(short_asset, dict)
-            and str(long_asset.get("tag_name", "")).strip() == str(short_asset.get("tag_name", "")).strip()
+    if isinstance(long_asset, dict) and isinstance(short_asset, dict):
+        same_asset = (
+            str(long_asset.get("tag_name", "")).strip() == str(short_asset.get("tag_name", "")).strip()
             and str(long_asset.get("asset_name", "")).strip() == str(short_asset.get("asset_name", "")).strip()
-        ):
-            errors.append("Video dài và Short không được trỏ tới cùng một GitHub Release asset.")
+        )
+        same_bytes = (
+            str(long_asset.get("sha256", "")).strip().lower()
+            == str(short_asset.get("sha256", "")).strip().lower()
+        )
+        if same_asset or same_bytes:
+            errors.append("Video dài và Short không được trỏ tới cùng một GitHub Release asset hoặc cùng nội dung tệp.")
     return errors
 
 def _validate_source_evidence_object(value: Any) -> list[str]:
