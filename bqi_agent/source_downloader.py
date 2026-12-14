@@ -101,16 +101,21 @@ def _download_commons_media(evidence: dict[str, Any], folder: Path, max_filesize
     downloaded = 0
     request = urllib.request.Request(media_url, headers={"User-Agent": "BQI-Agent/1.0 (media ingestion; contact via repository issues)"})
     try:
-        with urllib.request.urlopen(request, timeout=60) as response, target.open("wb") as output:
-            while True:
-                chunk = response.read(1024 * 1024)
-                if not chunk:
-                    break
-                downloaded += len(chunk)
-                if downloaded > max_filesize:
-                    raise ValueError("Commons media vượt giới hạn dung lượng.")
-                digest.update(chunk)
-                output.write(chunk)
+        with urllib.request.urlopen(request, timeout=60) as response:
+            final_url = str(response.geturl())
+            final = _validate_https_url(final_url, {"upload.wikimedia.org"})
+            if not final.path.lower().endswith((".mp4", ".webm", ".mov", ".mkv")):
+                raise ValueError("Commons redirect không còn trỏ tới tệp video trên upload.wikimedia.org.")
+            with target.open("wb") as output:
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    downloaded += len(chunk)
+                    if downloaded > max_filesize:
+                        raise ValueError("Commons media vượt giới hạn dung lượng.")
+                    digest.update(chunk)
+                    output.write(chunk)
         if downloaded <= 0:
             raise ValueError("Commons trả về tệp media rỗng.")
     except Exception:
