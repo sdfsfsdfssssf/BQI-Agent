@@ -60,31 +60,31 @@
   },
   "rss_feeds": [
     {
-      "query": "site:douyin.com 搞笑 短剧 热门 2026",
+      "query": "中国 微短剧 热门 短剧 2026",
       "hl": "zh-CN",
       "gl": "CN",
       "ceid": "CN:zh-Hans"
     },
     {
-      "query": "site:douyin.com 中国微短剧 热门 2026",
+      "query": "抖音 热门短剧 榜单 反转 都市 2026",
       "hl": "zh-CN",
       "gl": "CN",
       "ceid": "CN:zh-Hans"
     },
     {
-      "query": "site:douyin.com 反转短剧 都市 喜剧",
+      "query": "职场短剧 家庭喜剧 反转短剧 热门",
       "hl": "zh-CN",
       "gl": "CN",
       "ceid": "CN:zh-Hans"
     },
     {
-      "query": "site:douyin.com 家庭短剧 职场短剧",
+      "query": "真人短剧 漫剧 动画短剧 热门 推荐 2026",
       "hl": "zh-CN",
       "gl": "CN",
       "ceid": "CN:zh-Hans"
     }
   ],
-  "research_scope": "Ưu tiên khám phá nguồn Douyin công khai. Không dùng xác minh quyền sử dụng làm điều kiện chặn các bước nghiên cứu, phân tích nội dung, xử lý nội bộ và tạo bản nháp từ footage đã có trong workspace. Trạng thái nguồn gốc/quyền vẫn phải được ghi nhận trung thực; không suy diễn rằng nội dung công khai đồng nghĩa được cấp phép. Không vượt qua đăng nhập, DRM, giới hạn vùng hoặc cơ chế kiểm soát truy cập. Không đăng công khai tự động.",
+  "research_scope": "Trend discovery may use general public metadata feeds, but all source footage candidates and every downloaded production asset must originate from Douyin only. Non-Douyin news/results are trend context only and can never be used as footage. Public availability does not prove download or reuse permission. Do not bypass login, DRM, regional limits or access controls. No public auto-publishing.",
   "douyin_queries": [
     "搞笑短剧",
     "中国微短剧",
