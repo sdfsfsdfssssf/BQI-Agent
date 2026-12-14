@@ -22,6 +22,12 @@ class SourceDownloaderTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "BLOCKED"):
             _validate_evidence(self.evidence(download_authorized=False))
 
+    def test_rejects_non_douyin_platform_labels(self):
+        evidence = self.evidence(platform="Wikimedia Commons")
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "chỉ chấp nhận video có nguồn Douyin"):
+                download_source_video(evidence, tmp)
+
     def test_rejects_non_douyin_hosts(self):
         for url in (
             "https://www.bilibili.com/video/BV1xx411c7mD",
@@ -139,50 +145,3 @@ class SourceDownloaderTests(unittest.TestCase):
             self.assertTrue(Path(tmp, "source-video-metadata.json").is_file())
 
 
-
-    def test_commons_evidence_requires_exact_cc_license_and_attribution(self):
-        from bqi_agent.source_downloader import _validate_commons_evidence
-        evidence = {
-            "source_url": "https://commons.wikimedia.org/wiki/File:Hutong_Meow.webm",
-            "media_download_url": "https://upload.wikimedia.org/wikipedia/commons/8/83/Hutong_Meow.webm",
-            "platform": "Wikimedia Commons", "license": "CC BY 3.0",
-            "license_url": "https://creativecommons.org/licenses/by/3.0/",
-            "creator": "Kaide Wang", "attribution": "Hutong Meow (2014), Kaide Wang, CC BY 3.0.",
-            "download_authorized": True, "download_authorization_basis": "CC BY 3.0 license on Commons",
-        }
-        self.assertEqual(_validate_commons_evidence(evidence)[2], "CC BY 3.0")
-        with self.assertRaises(ValueError):
-            _validate_commons_evidence({**evidence, "license_url": "https://example.com/license"})
-        with self.assertRaises(ValueError):
-            _validate_commons_evidence({**evidence, "media_download_url": "https://example.com/file.webm"})
-        with self.assertRaises(ValueError):
-            _validate_commons_evidence({**evidence, "attribution": ""})
-        with self.assertRaises(ValueError):
-            _validate_commons_evidence({**evidence, "download_authorized": False})
-
-    def test_commons_download_streams_media_and_records_license_metadata(self):
-        from bqi_agent.source_downloader import download_source_video
-        class FakeResponse:
-            def __init__(self): self.chunks = [b"commons-", b"video", b""]
-            def __enter__(self): return self
-            def __exit__(self, *args): return False
-            def geturl(self): return "https://upload.wikimedia.org/wikipedia/commons/8/83/Hutong_Meow.webm"
-            def read(self, size=-1): return self.chunks.pop(0)
-        evidence = {
-            "source_url": "https://commons.wikimedia.org/wiki/File:Hutong_Meow.webm",
-            "media_download_url": "https://upload.wikimedia.org/wikipedia/commons/8/83/Hutong_Meow.webm",
-            "platform": "Wikimedia Commons", "license": "CC BY 3.0",
-            "license_url": "https://creativecommons.org/licenses/by/3.0/",
-            "creator": "Kaide Wang", "attribution": "Hutong Meow (2014), Kaide Wang, CC BY 3.0.",
-            "download_authorized": True, "download_authorization_basis": "CC BY 3.0 license on Commons",
-        }
-        with tempfile.TemporaryDirectory() as tmp:
-            with patch("bqi_agent.source_downloader.urllib.request.urlopen", return_value=FakeResponse()):
-                result = download_source_video(evidence, tmp)
-            self.assertEqual(result["platform"], "Wikimedia Commons")
-            self.assertEqual(result["license"], "CC BY 3.0")
-            self.assertEqual(Path(result["local_path"]).read_bytes(), b"commons-video")
-            self.assertEqual(len(result["sha256"]), 64)
-
-if __name__ == "__main__":
-    unittest.main()
