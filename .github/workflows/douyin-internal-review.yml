@@ -1,0 +1,114 @@
+name: BQI Douyin Internal Review Intake
+
+on:
+  workflow_dispatch:
+    inputs:
+      long_douyin_url:
+        description: "Public Douyin URL for the long-video review candidate"
+        required: true
+        type: string
+      long_douyin_video_id:
+        description: "Numeric Douyin video ID for the long-video candidate"
+        required: true
+        type: string
+      short_douyin_url:
+        description: "A different public Douyin URL for the Short review candidate"
+        required: true
+        type: string
+      short_douyin_video_id:
+        description: "Different numeric Douyin video ID for the Short candidate"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bqi-douyin-internal-review-intake
+  cancel-in-progress: false
+
+jobs:
+  review-only-intake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements-intake.txt
+            requirements-production.txt
+            requirements-translation.txt
+
+      - name: Install FFmpeg and browser downloader
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m pip install --disable-pip-version-check -r requirements-intake.txt
+          python -m pip install --disable-pip-version-check -r requirements-production.txt
+          python -m playwright install --with-deps chromium
+          ffmpeg -version | head -n 1
+
+      - name: Download two distinct public Douyin candidates for internal review only
+        env:
+          LONG_URL: ${{ inputs.long_douyin_url }}
+          LONG_ID: ${{ inputs.long_douyin_video_id }}
+          SHORT_URL: ${{ inputs.short_douyin_url }}
+          SHORT_ID: ${{ inputs.short_douyin_video_id }}
+        run: |
+          python scripts/douyin_source_intake.py \
+            --long-url "$LONG_URL" --long-id "$LONG_ID" \
+            --short-url "$SHORT_URL" --short-id "$SHORT_ID" \
+            --review-only \
+            --output-dir source-intake
+
+      - name: Probe source files and build contact sheets
+        run: |
+          mkdir -p source-intake/inspection
+          for video in source-intake/*.mp4; do
+            base="$(basename "$video" .mp4)"
+            ffprobe -v error -show_entries format=duration,size:stream=codec_name,width,height,codec_type -of json "$video" > "source-intake/inspection/$base.ffprobe.json"
+            ffmpeg -hide_banner -loglevel error -y -i "$video" -vf "fps=1/20,scale=480:-1,tile=3x3" -frames:v 1 "source-intake/inspection/$base-contact-sheet.jpg"
+          done
+
+      - name: Create Chinese ASR draft transcripts
+        timeout-minutes: 35
+        run: python scripts/transcribe_source_intake.py source-intake base
+
+      - name: Create Vietnamese machine-translation drafts (non-blocking)
+        continue-on-error: true
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements-translation.txt
+          python scripts/install_translation_model.py
+          python scripts/translate_asr_drafts.py source-intake/transcripts source-intake/translations
+
+      - name: Build visual and dialogue review boards
+        run: python scripts/build_visual_review_board.py source-intake
+
+      - name: Generate source-evidence review package (not production-approved)
+        run: python scripts/build_source_evidence_review.py source-intake --output source-intake/source-evidence-review.json
+
+      - name: Upload review-only source assets and analysis
+        uses: actions/upload-artifact@v7
+        with:
+          name: bqi-douyin-internal-review-${{ github.run_id }}
+          path: source-intake/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Summarize review-only restrictions
+        if: always()
+        run: |
+          {
+            echo "## BQI Douyin internal review intake"
+            echo "- Only two distinct public Douyin sources are accepted."
+            echo "- Creator reuse rights remain unverified."
+            echo "- This artifact is for internal review only; production use and public upload are not approved."
+            echo "- No login, CAPTCHA, anti-bot, region, private-content, or other access-control bypass is attempted."
+            echo "- No finished video is rendered and no YouTube upload is performed."
+          } >> "$GITHUB_STEP_SUMMARY"
