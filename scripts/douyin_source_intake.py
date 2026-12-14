@@ -19,7 +19,7 @@ from bqi_agent.source_downloader import download_source_video
 ALLOWED_HOSTS = {"douyin.com", "www.douyin.com", "v.douyin.com"}
 
 
-def validate_input(label: str, url: str, video_id: str, rights_confirmed: bool, basis: str) -> dict:
+def validate_input(label: str, url: str, video_id: str, rights_confirmed: bool, basis: str, review_only: bool = False) -> dict:
     value = str(url or "").strip()
     identifier = str(video_id or "").strip()
     try:
@@ -37,6 +37,16 @@ def validate_input(label: str, url: str, video_id: str, rights_confirmed: bool, 
     match = re.search(r"/video/(\d{8,30})(?:/|$)", parsed.path)
     if match and match.group(1) != identifier:
         raise ValueError(f"{label}: video ID không khớp URL.")
+    if review_only:
+        authorization_basis = "operator-instructed internal review only; creator reuse rights unverified; no publication"
+        return {
+            "source_url": value,
+            "platform": "Douyin",
+            "source_video_id": identifier,
+            "download_authorized": False,
+            "internal_review_only": True,
+            "download_authorization_basis": authorization_basis,
+        }
     if rights_confirmed is not True:
         raise ValueError(f"{label}: cần xác nhận có quyền tải và tái sử dụng trước khi tải.")
     if len(str(basis or "").strip()) < 8:
@@ -46,6 +56,7 @@ def validate_input(label: str, url: str, video_id: str, rights_confirmed: bool, 
         "platform": "Douyin",
         "source_video_id": identifier,
         "download_authorized": True,
+        "internal_review_only": False,
         "download_authorization_basis": str(basis).strip(),
     }
 
@@ -59,8 +70,8 @@ def sha256_file(path: Path) -> str:
 
 
 def ingest_pair(args: argparse.Namespace) -> dict:
-    long = validate_input("Video dài", args.long_url, args.long_id, args.rights_confirmed, args.long_rights_basis)
-    short = validate_input("Short", args.short_url, args.short_id, args.rights_confirmed, args.short_rights_basis)
+    long = validate_input("Video dài", args.long_url, args.long_id, args.rights_confirmed, args.long_rights_basis, args.review_only)
+    short = validate_input("Short", args.short_url, args.short_id, args.rights_confirmed, args.short_rights_basis, args.review_only)
     if long["source_video_id"] == short["source_video_id"] or long["source_url"].rstrip("/").casefold() == short["source_url"].rstrip("/").casefold():
         raise ValueError("Video dài và Short phải là hai video Douyin khác nhau.")
 
@@ -97,6 +108,8 @@ def ingest_pair(args: argparse.Namespace) -> dict:
             "duration_seconds": result.get("duration_seconds"),
             "download_method": result.get("download_method"),
             "download_authorization_basis": evidence["download_authorization_basis"],
+            "rights_review_status": result.get("rights_review_status", "unknown"),
+            "production_use_approved": result.get("production_use_approved", False),
         })
         shutil.rmtree(work, ignore_errors=True)
 
@@ -109,7 +122,8 @@ def ingest_pair(args: argparse.Namespace) -> dict:
         "version": 1,
         "source_policy": "douyin_only",
         "status": "downloaded_from_two_distinct_public_douyin_urls",
-        "rights_confirmation": "operator_attested_for_this_manual_run",
+        "rights_confirmation": "not_confirmed_internal_review_only" if args.review_only else "operator_attested_for_this_manual_run",
+        "production_use_approved": not args.review_only,
         "assets": assets,
         "notice": "Tải thành công không thay thế việc kiểm tra nội dung, giấy phép, quyền âm thanh/hình ảnh hoặc duyệt biên tập.",
     }
@@ -127,6 +141,7 @@ def main() -> int:
     parser.add_argument("--short-url", required=True)
     parser.add_argument("--short-id", required=True)
     parser.add_argument("--rights-confirmed", action="store_true")
+    parser.add_argument("--review-only", action="store_true", help="Download for private review only; creator reuse rights remain unverified and production/publication are blocked.")
     parser.add_argument("--long-rights-basis", required=True)
     parser.add_argument("--short-rights-basis", required=True)
     parser.add_argument("--output-dir", default="source-intake")
