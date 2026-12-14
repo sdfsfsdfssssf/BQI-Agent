@@ -13,6 +13,13 @@ SUPPORTED_SOURCE_HOSTS = {"douyin.com", "www.douyin.com", "v.douyin.com"}
 
 def validate_source_evidence(value: Any) -> list[str]:
     """Require two independent, fully verified Douyin assets for long and short."""
+    if isinstance(value, list):
+        if not value or not all(isinstance(package, dict) for package in value):
+            return ["Source evidence array phải chứa ít nhất một JSON object hợp lệ."]
+        errors = []
+        for index, package in enumerate(value, start=1):
+            errors.extend(f"Gói {index}: {error}" for error in validate_source_evidence(package))
+        return errors
     if not isinstance(value, dict):
         return ["Source evidence phải là JSON object chứa long_video_source và short_video_source."]
     long_source = value.get("long_video_source")
@@ -21,8 +28,8 @@ def validate_source_evidence(value: Any) -> list[str]:
         return ["Cần hai object long_video_source và short_video_source độc lập."]
     title = str(value.get("matched_trend_title", "")).strip()
     trend_url = str(value.get("matched_trend_url", "")).strip()
-    if not title and not trend_url:
-        return ["Cần matched_trend_title hoặc matched_trend_url để ghép đúng trend."]
+    # Trend metadata is optional for a complete owner-supplied source pair.
+    # The pipeline labels such intake as owner_supplied_source, not a trend discovery.
     errors = []
     for label, source in (("Video dài", long_source), ("Short", short_source)):
         package = dict(source)
@@ -49,8 +56,6 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
     errors: list[str] = []
     if not isinstance(value, dict):
         return ["Gói source evidence phải là JSON object."]
-    if not (str(value.get("matched_trend_title", "")).strip() or str(value.get("matched_trend_url", "")).strip()):
-        errors.append("Cần matched_trend_title hoặc matched_trend_url để ghép đúng trend.")
     source_url = str(value.get("source_url", "")).strip()
     source_path = ""
     try:
