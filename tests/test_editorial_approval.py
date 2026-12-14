@@ -71,6 +71,7 @@ class EditorialApprovalTests(unittest.TestCase):
         def source(url):
             return {
                 "content_verified": True,
+                "human_visual_reviewed": True,
                 "verification_method": "Đối chiếu clip gốc và transcript",
                 "source_url": url,
                 "platform": "Douyin",
@@ -104,7 +105,7 @@ class EditorialApprovalTests(unittest.TestCase):
     def test_automated_gate_blocks_machine_translation_pending_review(self):
         def source(url):
             return {
-                "content_verified": True, "verification_method": "Verified",
+                "content_verified": True, "human_visual_reviewed": True, "verification_method": "Verified",
                 "source_url": url, "platform": "Douyin", "download_authorized": True,
                 "segments": [{
                     "source_text": f"原文 {i}", "vietnamese_translation": f"Bản dịch {i}",
@@ -129,7 +130,7 @@ class EditorialApprovalTests(unittest.TestCase):
     def test_automated_gate_accepts_commons_only_with_license_attribution_and_rights_review(self):
         def commons_source(url):
             return {
-                "content_verified": True, "verification_method": "Full video reviewed against transcript",
+                "content_verified": True, "human_visual_reviewed": True, "verification_method": "Full video reviewed against transcript",
                 "source_url": url, "platform": "Wikimedia Commons",
                 "media_download_url": "https://upload.wikimedia.org/wikipedia/commons/8/83/Hutong_Meow.webm",
                 "download_authorized": True, "download_authorization_basis": "CC BY 3.0 license on Commons",
@@ -165,7 +166,7 @@ class EditorialApprovalTests(unittest.TestCase):
 
     def test_automated_gate_rejects_commons_without_human_rights_review(self):
         source = {
-            "content_verified": True, "verification_method": "Reviewed",
+            "content_verified": True, "human_visual_reviewed": True, "verification_method": "Reviewed",
             "source_url": "https://commons.wikimedia.org/wiki/File:Example.webm",
             "media_download_url": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Example.webm",
             "platform": "Wikimedia Commons", "download_authorized": True,
