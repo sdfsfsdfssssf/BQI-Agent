@@ -5,8 +5,14 @@ import hashlib
 import json
 import re
 import shutil
+import sys
 from pathlib import Path
 from urllib.parse import urlsplit
+
+# Ensure the repository root is importable when this file is run as a script in CI.
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 from bqi_agent.source_downloader import download_source_video
 
