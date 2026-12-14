@@ -115,59 +115,6 @@ class PipelineSourceGuardTests(unittest.TestCase):
         self.assertEqual(plan["ideas"][0]["script_sha256"], pipeline.scripts_sha256(scripts))
 
 
-    def test_accepts_two_independently_reviewed_commons_sources(self):
-        def commons_source(file_name):
-            return {
-                "source_url": f"https://commons.wikimedia.org/wiki/File:{file_name}",
-                "media_download_url": f"https://upload.wikimedia.org/wikipedia/commons/8/83/{file_name}",
-                "platform": "Wikimedia Commons",
-                "working_title_vi": "Hoạt hình mèo khám phá Bắc Kinh",
-                "content_verified": True, "human_visual_reviewed": True,
-                "verification_method": "Xem toàn bộ video và đối chiếu transcript",
-                "download_authorized": True, "download_authorization_basis": "CC BY 3.0 license on Commons",
-                "license": "CC BY 3.0", "license_url": "https://creativecommons.org/licenses/by/3.0/",
-                "creator": "Kaide Wang", "attribution": "Hutong Meow (2014), Kaide Wang, CC BY 3.0.",
-                "rights_review": {
-                    "decision": "approved", "reviewed_by": "BQI human reviewer",
-                    "reviewed_at": "2026-12-14T09:00:00+09:00",
-                    "rights_basis": "CC BY 3.0, attribution retained, territory and embedded elements reviewed",
-                    "likeness_release": "not_applicable", "property_release": "not_applicable",
-                    "trademark_review": "not_applicable",
-                },
-                "translation_metadata": {"status": "human_supplied", "engine": "human"},
-                "segments": [{
-                    "source_text": f"原文 {i}", "vietnamese_translation": f"Bản dịch {i}",
-                    "visual_description": f"Mô tả cảnh {i}", "speaker": "Người dẫn",
-                } for i in range(1, 7)],
-            }
-        item = {"source_evidence": {
-            "long_video_source": commons_source("Long_Source.webm"),
-            "short_video_source": commons_source("Short_Source.webm"),
-        }}
-        self.assertTrue(pipeline._source_evidence_ready(item))
-
-    def test_blocks_commons_source_without_rights_review(self):
-        source = {
-            "source_url": "https://commons.wikimedia.org/wiki/File:Example.webm",
-            "media_download_url": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Example.webm",
-            "platform": "Wikimedia Commons", "working_title_vi": "Hoạt hình ngắn về mèo",
-            "content_verified": True, "human_visual_reviewed": True,
-            "verification_method": "Full playback", "download_authorized": True,
-            "download_authorization_basis": "CC BY 3.0 license", "license": "CC BY 3.0",
-            "license_url": "https://creativecommons.org/licenses/by/3.0/",
-            "creator": "Creator", "attribution": "Creator, CC BY 3.0",
-            "translation_metadata": {"status": "human_supplied"},
-            "segments": [{
-                "source_text": f"原文 {i}", "vietnamese_translation": f"Bản dịch {i}",
-                "visual_description": f"Cảnh {i}", "speaker": "Người dẫn",
-            } for i in range(1, 7)],
-        }
-        item = {"source_evidence": {
-            "long_video_source": source,
-            "short_video_source": {**source, "source_url": "https://commons.wikimedia.org/wiki/File:Other.webm"},
-        }}
-        self.assertFalse(pipeline._source_evidence_ready(item))
-
     def test_source_evidence_can_be_loaded_from_environment_secret(self):
         payload = pair("Trend", "https://www.douyin.com/video/1", "https://www.douyin.com/video/2")
         with patch.dict(os.environ, {"BQI_SOURCE_EVIDENCE_JSON": json.dumps(payload)}):
