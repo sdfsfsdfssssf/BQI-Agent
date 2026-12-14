@@ -59,9 +59,24 @@ def douyin_public_search(query: str, limit: int = 10) -> list[dict[str, Any]]:
 
     results: list[dict[str, Any]] = []
     for video_id in ids[:safe_limit]:
+        title = ""
+        id_match = re.search(
+            rf'"(?:aweme_id|awemeId)"\\s*:\\s*"?{re.escape(video_id)}"?',
+            normalized_payload,
+        )
+        if id_match:
+            # Douyin commonly places the post description beside its ID in
+            # public search JSON. Treat it as an unverified title only.
+            context = normalized_payload[max(0, id_match.start() - 2500):id_match.end() + 2500]
+            desc_match = re.search(r'"desc"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)"', context)
+            if desc_match:
+                try:
+                    title = json.loads('"' + desc_match.group(1) + '"').strip()
+                except json.JSONDecodeError:
+                    title = html.unescape(desc_match.group(1)).strip()
         results.append({
-            "title": f"Douyin search result for {query} ({video_id})",
-            "description": f"Search keyword: {query}. Original title and content are not yet verified.",
+            "title": title or f"Douyin search result for {query} ({video_id})",
+            "description": f"Search keyword: {query}. Public title metadata is not content verification or reuse permission.",
             "url": f"https://www.douyin.com/video/{video_id}",
             "source": "Douyin public web search",
             "platform": "Douyin",
