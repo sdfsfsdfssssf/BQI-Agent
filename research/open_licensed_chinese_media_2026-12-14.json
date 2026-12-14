@@ -72,6 +72,60 @@
           "trademark_review": "not_applicable"
         }
       }
+    },
+    {
+      "id": "commons-paper-cut-new-year-2021",
+      "title": "Paper-cut Animation: Telling the Chinese New Year Story",
+      "title_zh": "过年",
+      "format": "Chinese paper-cut and 2D animated short",
+      "year": 2021,
+      "duration_seconds": 241,
+      "resolution": "1280x720",
+      "file_size_bytes": 79940441,
+      "creator": "China News Service (中国新闻网)",
+      "original_creator_page": "https://www.youtube.com/watch?v=SV_qKKW2NFk",
+      "commons_file_page": "https://commons.wikimedia.org/wiki/File:2021年2月13日_当剪纸遇见动画：向世界讲述中国“年”故事.webm",
+      "media_download_url": "https://upload.wikimedia.org/wikipedia/commons/5/5d/2021%E5%B9%B42%E6%9C%8813%E6%97%A5_%E5%BD%93%E5%89%AA%E7%BA%B8%E9%81%87%E8%A7%81%E5%8A%A8%E7%94%BB%EF%BC%9A%E5%90%91%E4%B8%96%E7%95%8C%E8%AE%B2%E8%BF%B0%E4%B8%AD%E5%9B%BD%E2%80%9C%E5%B9%B4%E2%80%9D%E6%95%85%E4%BA%8B.webm",
+      "license": "CC BY 3.0",
+      "license_url": "https://creativecommons.org/licenses/by/3.0/",
+      "required_attribution": "Paper-cut Animation: Telling the Chinese New Year Story (2021), China News Service (中国新闻网), CC BY 3.0. Source: https://www.youtube.com/watch?v=SV_qKKW2NFk. Changes: Vietnamese narration/subtitles/editing (if applied).",
+      "content_summary": "A paper-cut animation about Chinese New Year traditions, combining folk paper-cut imagery with 2D animation.",
+      "source_review": {
+        "commons_page_opened": true,
+        "creator_source_opened": true,
+        "license_visible_on_commons": true,
+        "license_reviewed_by_commons_bot": true,
+        "full_video_playback_reviewed_by_agent": false,
+        "third_party_elements_reviewed": false,
+        "territory_review_completed": false,
+        "human_license_review_completed": false
+      },
+      "production_status": "licensed_candidate_pending_human_license_review_full_playback_and_media_ingest",
+      "allowed_use_basis": "Wikimedia Commons page records CC BY 3.0 and an automated YouTubeReviewBot review on 8 March 2021; human review of derivative/third-party elements is still required.",
+      "notes": "Chinese animation fallback candidate, not a modern live-action microdrama. Do not mark production-ready until a human reviews the original license chain, complete video, embedded elements and territory/platform requirements.",
+      "downloader_provider": "wikimedia_commons",
+      "ingestion_evidence_template": {
+        "platform": "Wikimedia Commons",
+        "source_url": "https://commons.wikimedia.org/wiki/File:2021年2月13日_当剪纸遇见动画：向世界讲述中国“年”故事.webm",
+        "media_download_url": "https://upload.wikimedia.org/wikipedia/commons/5/5d/2021%E5%B9%B42%E6%9C%8813%E6%97%A5_%E5%BD%93%E5%89%AA%E7%BA%B8%E9%81%87%E8%A7%81%E5%8A%A8%E7%94%BB%EF%BC%9A%E5%90%91%E4%B8%96%E7%95%8C%E8%AE%B2%E8%BF%B0%E4%B8%AD%E5%9B%BD%E2%80%9C年”故事.webm",
+        "license": "CC BY 3.0",
+        "license_url": "https://creativecommons.org/licenses/by/3.0/",
+        "creator": "China News Service (中国新闻网)",
+        "attribution": "Paper-cut Animation: Telling the Chinese New Year Story (2021), China News Service (中国新闻网), CC BY 3.0. Source: https://www.youtube.com/watch?v=SV_qKKW2NFk. Changes: Vietnamese narration/subtitles/editing (if applied).",
+        "download_authorized": true,
+        "download_authorization_basis": "Wikimedia Commons file page states CC BY 3.0 and records YouTubeReviewBot confirmation; human license/derivative review still pending.",
+        "content_verified": false,
+        "verification_method": "",
+        "rights_review": {
+          "decision": "pending",
+          "reviewed_by": "",
+          "reviewed_at": "",
+          "rights_basis": "",
+          "likeness_release": "not_applicable",
+          "property_release": "not_applicable",
+          "trademark_review": "not_applicable"
+        }
+      }
     }
   ]
 }
