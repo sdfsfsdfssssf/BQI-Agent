@@ -67,7 +67,17 @@ def ingest_pair(args: argparse.Namespace) -> dict:
     ):
         work = root / f".download-{label}"
         result = download_source_video(evidence, work)
+        returned_id = str(result.get("video_id") or "").strip()
+        if returned_id != evidence["source_video_id"]:
+            shutil.rmtree(work, ignore_errors=True)
+            raise ValueError(
+                f"{label}: ID Douyin trả về sau tải ({returned_id or 'missing'}) "
+                f"không khớp ID yêu cầu ({evidence['source_video_id']}); đã từ chối nhận tệp."
+            )
         source = Path(result["local_path"])
+        if not source.is_file() or source.stat().st_size <= 0:
+            shutil.rmtree(work, ignore_errors=True)
+            raise ValueError(f"{label}: yt-dlp không tạo ra tệp video hợp lệ.")
         destination = root / filename
         shutil.copy2(source, destination)
         assets.append({
