@@ -119,7 +119,7 @@ class PipelineSourceGuardTests(unittest.TestCase):
         def commons_source(file_name):
             return {
                 "source_url": f"https://commons.wikimedia.org/wiki/File:{file_name}",
-                "media_download_url": "https://upload.wikimedia.org/wikipedia/commons/8/83/Hutong_Meow.webm",
+                "media_download_url": f"https://upload.wikimedia.org/wikipedia/commons/8/83/{file_name}",
                 "platform": "Wikimedia Commons",
                 "working_title_vi": "Hoạt hình mèo khám phá Bắc Kinh",
                 "content_verified": True, "human_visual_reviewed": True,
