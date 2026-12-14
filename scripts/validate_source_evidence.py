@@ -82,6 +82,15 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
 
     if str(value.get("platform", "")).strip().casefold() != "douyin":
         errors.append("platform phải là Douyin; hệ thống sản xuất không nhận nền tảng khác.")
+    # Fail closed: production footage must be human-reviewed live action, never AI-generated scenes.
+    footage_type = str(value.get("footage_type", "")).strip().casefold()
+    if footage_type != "live_action":
+        errors.append("footage_type phải là live_action sau khi xem và xác minh video gốc; không nhận AI-generated, animation hoặc unknown.")
+    creator_ai_label = str(value.get("creator_ai_label", "")).strip().casefold()
+    if creator_ai_label != "not_ai_generated":
+        errors.append("creator_ai_label phải là not_ai_generated; video bị gắn nhãn AI hoặc chưa rõ nhãn sẽ bị loại.")
+    if value.get("human_visual_reviewed") is not True:
+        errors.append("human_visual_reviewed phải là true sau khi người kiểm tra trực tiếp footage; metadata không đủ để xác nhận.")
     title = str(value.get("working_title_vi", "")).strip()
     if not 10 <= len(title) <= 90:
         errors.append("working_title_vi phải dài 10–90 ký tự.")
