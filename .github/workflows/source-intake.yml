@@ -106,6 +106,15 @@ jobs:
             echo "Inspected $base; duration=$duration seconds"
           done
 
+      - name: Install free CPU Chinese speech recognition
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements-intake.txt
+
+      - name: Create Chinese ASR transcript drafts
+        timeout-minutes: 25
+        run: |
+          python scripts/transcribe_source_intake.py source-intake base
+
       - name: Upload verified originals and inspection images for review
         uses: actions/upload-artifact@v4
         with:
@@ -119,6 +128,6 @@ jobs:
         run: |
           {
             echo "## BQI authorized source intake"
-            echo "This job only retrieves the two previously owner-authorized Release assets, verifies exact byte sizes and SHA-256, and creates inspection metadata/contact sheets."
-            echo "It does not create scripts, claim translation verification, render deliverables, or publish to YouTube."
+            echo "This job retrieves the two previously owner-authorized Release assets, verifies exact byte sizes and SHA-256, creates inspection metadata/contact sheets, and drafts Chinese ASR transcripts with a free CPU model."
+            echo "ASR output is machine-generated and unverified; it does not create Vietnamese translations, claim speaker identity, verify visual alignment, render deliverables, or publish to YouTube."
           } >> "$GITHUB_STEP_SUMMARY"
