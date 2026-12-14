@@ -32,9 +32,6 @@
     "tôn giáo",
     "thời trang",
     "công nghệ",
-    "AI",
-    "trí tuệ nhân tạo",
-    "robot",
     "phần mềm",
     "lập trình",
     "thể thao",
@@ -48,8 +45,6 @@
     "宗教",
     "时尚",
     "科技",
-    "人工智能",
-    "机器人",
     "软件",
     "编程"
   ],
@@ -101,5 +96,17 @@
     "悬疑短剧 反转",
     "生活喜剧 短剧"
   ],
-  "enable_legacy_bilibili_discovery": false
+  "enable_legacy_bilibili_discovery": false,
+  "source_footage_policy": {
+    "allowed_footage_types": [
+      "live_action",
+      "animation",
+      "ai_generated",
+      "unknown"
+    ],
+    "unknown_origin_allowed_as_label": true,
+    "unknown_origin_is_not_reuse_permission": true,
+    "ai_generated_footage_allowed": true,
+    "synthetic_scene_generation_by_agent": false
+  }
 }
