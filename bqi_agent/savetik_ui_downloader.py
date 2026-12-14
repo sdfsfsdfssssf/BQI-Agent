@@ -41,39 +41,36 @@ def download_via_savetik_ui(source_url: str, expected_video_id: str, output_path
             )
             page.locator("body").wait_for(state="visible", timeout=15000)
 
-            candidates = page.locator(
-                'input[type="url"], input[type="text"], textarea'
-            )
-            input_box = None
-            for index in range(min(candidates.count(), 12)):
-                candidate = candidates.nth(index)
-                if candidate.is_visible() and candidate.is_enabled():
-                    input_box = candidate
-                    break
-            if input_box is None:
-                raise RuntimeError("Savetik public form input was not found.")
-
+            # Savetik's live Vietnamese page uses input.search__input.
+            input_box = page.locator("input.search__input").first
+            if input_box.count() == 0 or not input_box.is_visible() or not input_box.is_enabled():
+                candidates = page.locator('input[type="url"], input[type="text"]')
+                input_box = None
+                for index in range(min(candidates.count(), 12)):
+                    candidate = candidates.nth(index)
+                    if candidate.is_visible() and candidate.is_enabled():
+                        input_box = candidate
+                        break
+                if input_box is None:
+                    raise RuntimeError("Savetik public form input was not found.")
             input_box.fill(source_url)
-            submit_candidates = page.get_by_role("button", name=re.compile(r"download|tải", re.I))
-            submit = None
-            for index in range(min(submit_candidates.count(), 20)):
-                candidate = submit_candidates.nth(index)
-                if not candidate.is_visible() or not candidate.is_enabled():
-                    continue
-                label = (candidate.inner_text() or "").strip().casefold()
-                if "mp3" in label or "hd" in label:
-                    continue
-                submit = candidate
-                break
-            if submit is None:
-                raise RuntimeError("Savetik's normal Download form button was not found.")
+
+            # The current page renders the main form action as .btn-red.
+            submit = page.locator("button.btn-red").first
+            if submit.count() == 0 or not submit.is_visible() or not submit.is_enabled():
+                submit_candidates = page.get_by_role("button", name=re.compile(r"tải xuống|download", re.I))
+                submit = None
+                for index in range(min(submit_candidates.count(), 20)):
+                    candidate = submit_candidates.nth(index)
+                    if candidate.is_visible() and candidate.is_enabled():
+                        submit = candidate
+                        break
+                if submit is None:
+                    raise RuntimeError("Savetik's normal Download form button was not found.")
             submit.click()
-            # Wait for the result panel to render; do not click the form's
-            # original generic Download button a second time.
             page.wait_for_timeout(5000)
 
             # Select only a clearly labelled MP4 or [1] result option.
-            # Never select generic Download buttons, MP3, or HD variants.
             option_patterns = [
                 re.compile(r"\bmp4\b.*(?:\[1\])?|(?:\[1\]).*\bmp4\b", re.I),
                 re.compile(r"^\s*\[1\]\s*$", re.I),
@@ -94,7 +91,6 @@ def download_via_savetik_ui(source_url: str, expected_video_id: str, output_path
                     break
 
             if download_target is None:
-                # Some page versions expose the resulting MP4 as a direct link.
                 links = page.locator("a[href]")
                 for index in range(min(links.count(), 40)):
                     candidate = links.nth(index)
