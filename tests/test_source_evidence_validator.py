@@ -67,6 +67,17 @@ class SourceEvidenceValidatorTests(unittest.TestCase):
         pair["long_video_source"]["source_video_id"] = "1234567890"
         self.assertTrue(any("hai source_video_id" in error for error in validate_source_evidence(pair)))
 
+    def test_rejects_same_video_id_extracted_from_distinct_urls(self):
+        pair = self.valid_pair()
+        pair["long_video_source"]["source_url"] = "https://www.douyin.com/video/1234567890"
+        pair["short_video_source"]["source_url"] = "https://douyin.com/video/1234567890?share=1"
+        self.assertTrue(any("hai source_video_id" in error for error in validate_source_evidence(pair)))
+
+    def test_rejects_explicit_source_id_that_conflicts_with_url(self):
+        pair = self.valid_pair()
+        pair["long_video_source"]["source_video_id"] = "1111111111"
+        self.assertTrue(any("không khớp ID" in error for error in validate_source_evidence(pair)))
+
     def test_rejects_malformed_source_url_without_crashing(self):
         pair = self.valid_pair()
         pair["long_video_source"]["source_url"] = "https://[invalid"
