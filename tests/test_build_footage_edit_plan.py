@@ -37,6 +37,23 @@ class BuildFootageEditPlanTests(unittest.TestCase):
             self.assertEqual(plan["segments"][0]["speaker_id"], "narrator")
             self.assertEqual(plan["reuse_rights_status"], "unknown")
 
+    def test_preserves_nested_media_paths_and_resolves_csv_from_workspace(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            csv_path = self._fixture(root)
+            media = root / "media"
+            media.mkdir()
+            for name in ("source.mp4", "voice.wav", "vi.srt"):
+                (root / name).replace(media / name)
+            plan_path = build_edit_plan(
+                root, Path("selection.csv"), "media/source.mp4",
+                "media/voice.wav", "media/vi.srt", "short"
+            )
+            plan = json.loads(plan_path.read_text(encoding="utf-8"))
+            self.assertEqual(plan["segments"][0]["source"], "media/source.mp4")
+            self.assertEqual(plan["voiceover"], "media/voice.wav")
+            self.assertEqual(plan["subtitles"], "media/vi.srt")
+
     def test_rejects_selected_unapproved_segment(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
