@@ -109,7 +109,7 @@ class FootageAssemblyTests(unittest.TestCase):
                 "sine=frequency=440:duration=4", "-c:a", "pcm_s16le", str(voice)
             ], check=True, timeout=60)
             srt.write_text(
-                "1\\n00:00:00,000 --> 00:00:04,000\\nXin chào\\n",
+                "1\n00:00:00,000 --> 00:00:04,000\nXin chào\n",
                 encoding="utf-8",
             )
             digest = hashlib.sha256(source.read_bytes()).hexdigest()
