@@ -270,6 +270,35 @@
       "status": "candidate_only",
       "discovery_source": "public Douyin search result; snippet only",
       "review_note": "Potential office-comedy source; verify content and creator identity before production."
+    },
+    {
+      "platform_video_id": "7718999809722755146",
+      "url": "https://www.douyin.com/video/7718999809722755146",
+      "title_zh": "真会说话 这样的员工谁能受得了",
+      "tags": [
+        "搞笑",
+        "职场",
+        "拍摄现场"
+      ],
+      "published_at": "2026-12-13 22:41",
+      "creator": "郭金杰（隔日更）",
+      "engagement": "174.2K followers; 2,012.6K creator likes; video 680 likes, 39 comments, 53 shares, 11 saves at inspection",
+      "duration_seconds": 48,
+      "discovery_query": "Douyin workplace comedy skit",
+      "ai_label_seen_in_title_or_tags": false,
+      "content_verified": true,
+      "content_review": {
+        "inspected_public_page": true,
+        "playback_observed": true,
+        "description": "Comedic workplace dialogue between boss and employee; Chinese subtitles visible. Creator disclaimer says fictional performance for entertainment.",
+        "inspected_at": "2026-12-14",
+        "note": "Direct visual review completed in public page. Do not infer download or reuse permission from public visibility."
+      },
+      "download_authorized": false,
+      "reuse_rights_verified": false,
+      "download_action_available": false,
+      "status": "reviewed_candidate_not_authorized",
+      "review_note": "Content and suitability inspected; page exposes no ordinary video download action. Not eligible for download, editing, or publication until a valid creator-provided file and reuse authorization are supplied."
     }
   ]
 }
