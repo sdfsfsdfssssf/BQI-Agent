@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -35,23 +36,33 @@ def render_footage_assembly(
     if not isinstance(segments, list) or not segments:
         raise ValueError("Edit plan needs at least one explicitly selected footage segment.")
 
-    voice = (plan_file.parent / plan["voiceover"]).resolve()
-    subtitles = (plan_file.parent / plan["subtitles"]).resolve()
-    for path in (voice, subtitles):
-        if not path.is_file() or path.stat().st_size == 0:
-            raise FileNotFoundError(f"Missing required input: {path}")
+    workspace = plan_file.parent.resolve()
+
+    def resolve_input(value: str, label: str) -> Path:
+        candidate = Path(value)
+        if candidate.is_absolute():
+            raise ValueError(f"{label} must be a relative path inside the edit-plan folder.")
+        resolved = (workspace / candidate).resolve()
+        try:
+            resolved.relative_to(workspace)
+        except ValueError as exc:
+            raise ValueError(f"{label} escapes the edit-plan folder.") from exc
+        if not resolved.is_file() or resolved.stat().st_size == 0:
+            raise FileNotFoundError(f"Missing required input: {resolved}")
+        return resolved
+
+    voice = resolve_input(str(plan["voiceover"]), "voiceover")
+    subtitles = resolve_input(str(plan["subtitles"]), "subtitles")
 
     prepared: list[tuple[Path, float, float]] = []
     source_hashes: list[str] = []
     total_duration = 0.0
     for index, item in enumerate(segments, 1):
-        source = (plan_file.parent / item["source"]).resolve()
-        if not source.is_file() or source.stat().st_size == 0:
-            raise FileNotFoundError(f"Segment {index}: missing source footage: {source}")
+        source = resolve_input(str(item["source"]), f"segment {index} source")
         expected_hash = str(item.get("sha256", "")).lower()
         actual_hash = _sha256(source)
-        if len(expected_hash) != 64 or actual_hash != expected_hash:
-            raise ValueError(f"Segment {index}: source SHA-256 missing or mismatched.")
+        if not re.fullmatch(r"[0-9a-f]{64}", expected_hash) or actual_hash != expected_hash:
+            raise ValueError(f"Segment {index}: source SHA-256 missing, malformed, or mismatched.")
         start = float(item["in_seconds"])
         end = float(item["out_seconds"])
         duration = _probe_duration(source, ffprobe)
@@ -101,6 +112,11 @@ def render_footage_assembly(
         labels.append(f"[{label}]")
     filters.append("".join(labels) + f"concat=n={len(prepared)}:v=1:a=0[vout]")
     output = Path(output_path).resolve() if output_path else (plan_file.parent / f"{plan_file.stem}.preview.mp4")
+    protected_inputs = {source.resolve() for source, _, _ in prepared} | {voice.resolve(), subtitles.resolve()}
+    if output in protected_inputs:
+        raise ValueError("Output path must not overwrite source footage, voiceover, or subtitles.")
+    if output == synced_subtitles.resolve():
+        raise ValueError("Output path conflicts with the generated synchronized subtitle file.")
     output.parent.mkdir(parents=True, exist_ok=True)
     command += [
         "-filter_complex", ";".join(filters), "-map", "[vout]",
