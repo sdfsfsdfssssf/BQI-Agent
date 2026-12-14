@@ -1,0 +1,123 @@
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import shutil
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from bqi_agent.source_downloader import download_source_video
+
+ALLOWED_HOSTS = {"douyin.com", "www.douyin.com", "v.douyin.com"}
+
+
+def validate_input(label: str, url: str, video_id: str, rights_confirmed: bool, basis: str) -> dict:
+    value = str(url or "").strip()
+    identifier = str(video_id or "").strip()
+    try:
+        parsed = urlsplit(value)
+        host = (parsed.hostname or "").lower()
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError(f"{label}: URL Douyin không hợp lệ.") from exc
+    if (parsed.scheme.lower() != "https" or host not in ALLOWED_HOSTS
+            or parsed.username is not None or parsed.password is not None
+            or port is not None or parsed.fragment):
+        raise ValueError(f"{label}: chỉ nhận HTTPS Douyin công khai; không nhận nền tảng khác hoặc URL có thông tin đăng nhập.")
+    if not re.fullmatch(r"\d{8,30}", identifier):
+        raise ValueError(f"{label}: video ID phải gồm 8–30 chữ số.")
+    match = re.search(r"/video/(\d{8,30})(?:/|$)", parsed.path)
+    if match and match.group(1) != identifier:
+        raise ValueError(f"{label}: video ID không khớp URL.")
+    if rights_confirmed is not True:
+        raise ValueError(f"{label}: cần xác nhận có quyền tải và tái sử dụng trước khi tải.")
+    if len(str(basis or "").strip()) < 8:
+        raise ValueError(f"{label}: cần ghi căn cứ quyền tải/tái sử dụng cụ thể.")
+    return {
+        "source_url": value,
+        "platform": "Douyin",
+        "source_video_id": identifier,
+        "download_authorized": True,
+        "download_authorization_basis": str(basis).strip(),
+    }
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def ingest_pair(args: argparse.Namespace) -> dict:
+    long = validate_input("Video dài", args.long_url, args.long_id, args.rights_confirmed, args.long_rights_basis)
+    short = validate_input("Short", args.short_url, args.short_id, args.rights_confirmed, args.short_rights_basis)
+    if long["source_video_id"] == short["source_video_id"] or long["source_url"].rstrip("/").casefold() == short["source_url"].rstrip("/").casefold():
+        raise ValueError("Video dài và Short phải là hai video Douyin khác nhau.")
+
+    root = Path(args.output_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    assets = []
+    for label, evidence, filename in (
+        ("long", long, "long.mp4"),
+        ("short", short, "short.mp4"),
+    ):
+        work = root / f".download-{label}"
+        result = download_source_video(evidence, work)
+        source = Path(result["local_path"])
+        destination = root / filename
+        shutil.copy2(source, destination)
+        assets.append({
+            "format": label,
+            "platform": "Douyin",
+            "source_url": evidence["source_url"],
+            "source_video_id": evidence["source_video_id"],
+            "filename": filename,
+            "size_bytes": destination.stat().st_size,
+            "sha256": sha256_file(destination),
+            "duration_seconds": result.get("duration_seconds"),
+            "download_method": result.get("download_method"),
+            "download_authorization_basis": evidence["download_authorization_basis"],
+        })
+        shutil.rmtree(work, ignore_errors=True)
+
+    if assets[0]["sha256"] == assets[1]["sha256"]:
+        for asset in assets:
+            (root / asset["filename"]).unlink(missing_ok=True)
+        raise ValueError("Hai URL trả về cùng nội dung tệp; từ chối dùng chung nguồn cho hai định dạng.")
+
+    manifest = {
+        "version": 1,
+        "source_policy": "douyin_only",
+        "status": "downloaded_from_two_distinct_public_douyin_urls",
+        "rights_confirmation": "operator_attested_for_this_manual_run",
+        "assets": assets,
+        "notice": "Tải thành công không thay thế việc kiểm tra nội dung, giấy phép, quyền âm thanh/hình ảnh hoặc duyệt biên tập.",
+    }
+    (root / "douyin-intake-manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    print(json.dumps(manifest, ensure_ascii=False, indent=2))
+    return manifest
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Download two distinct public Douyin videos only.")
+    parser.add_argument("--long-url", required=True)
+    parser.add_argument("--long-id", required=True)
+    parser.add_argument("--short-url", required=True)
+    parser.add_argument("--short-id", required=True)
+    parser.add_argument("--rights-confirmed", action="store_true")
+    parser.add_argument("--long-rights-basis", required=True)
+    parser.add_argument("--short-rights-basis", required=True)
+    parser.add_argument("--output-dir", default="source-intake")
+    args = parser.parse_args()
+    ingest_pair(args)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
