@@ -59,6 +59,16 @@ class VerifyDailyTests(unittest.TestCase):
             self.assertEqual(len(outputs), 2)
             self.assertTrue(all(Path(path).is_file() for path in outputs))
 
+    def test_can_verify_long_and_short_independently(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan = self._make_package(Path(tmp))
+            outputs = verify_plan(plan, formats=("long",))
+            self.assertEqual(len(outputs), 1)
+            self.assertIn("preview-long.mp4", outputs[0])
+            outputs = verify_plan(plan, formats=("short",))
+            self.assertEqual(len(outputs), 1)
+            self.assertIn("preview-short.mp4", outputs[0])
+
     def test_rejects_missing_audio_or_embedded_subtitles(self):
         with tempfile.TemporaryDirectory() as tmp:
             plan = self._make_package(Path(tmp), audio=False, subtitles=False)
