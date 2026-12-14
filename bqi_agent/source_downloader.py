@@ -91,6 +91,9 @@ def download_source_video(
             expected_id = path_match.group(1) if path_match else ""
         returned_id = str(info.get("id") or "").strip()
         if expected_id and returned_id != expected_id:
+            for rejected in folder.glob("source.*"):
+                if rejected.is_file():
+                    rejected.unlink()
             raise RuntimeError(
                 f"Douyin trả về video ID {returned_id or 'không có'} không khớp ID nguồn {expected_id}; từ chối tệp."
             )
