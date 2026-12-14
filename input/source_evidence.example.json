@@ -57,11 +57,6 @@
     "verification_method": "",
     "download_authorized": false,
     "download_authorization_basis": "",
-    "github_release_asset": {
-      "tag_name": "daily-sources-YYYYMMDD",
-      "asset_name": "long-source.mp4",
-      "sha256": "REPLACE_WITH_64_CHARACTER_SHA256"
-    },
     "source_video_id": "1234567890123456789"
   },
   "short_video_source": {
@@ -119,11 +114,6 @@
     "verification_method": "",
     "download_authorized": false,
     "download_authorization_basis": "",
-    "github_release_asset": {
-      "tag_name": "daily-sources-YYYYMMDD",
-      "asset_name": "short-source.mp4",
-      "sha256": "REPLACE_WITH_64_CHARACTER_SHA256"
-    },
     "source_video_id": "9876543210987654321"
   }
 }
