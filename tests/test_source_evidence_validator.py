@@ -60,6 +60,13 @@ class SourceEvidenceValidatorTests(unittest.TestCase):
         pair["short_video_source"]["source_url"] = pair["long_video_source"]["source_url"]
         self.assertTrue(any("hai source_url" in error for error in validate_source_evidence(pair)))
 
+    def test_rejects_different_urls_with_same_douyin_video_id(self):
+        pair = self.valid_pair()
+        pair["short_video_source"]["source_url"] = "https://v.douyin.com/another-short-link/"
+        pair["short_video_source"]["source_video_id"] = "1234567890"
+        pair["long_video_source"]["source_video_id"] = "1234567890"
+        self.assertTrue(any("hai source_video_id" in error for error in validate_source_evidence(pair)))
+
     def test_rejects_malformed_source_url_without_crashing(self):
         pair = self.valid_pair()
         pair["long_video_source"]["source_url"] = "https://[invalid"
@@ -137,6 +144,16 @@ class SourceEvidenceValidatorTests(unittest.TestCase):
         pair["short_video_source"]["github_release_asset"] = dict(asset)
         self.assertTrue(any("không được trỏ tới cùng" in error
                             for error in validate_source_evidence(pair)))
+
+    def test_rejects_different_asset_names_with_identical_file_hash(self):
+        pair = self.valid_pair()
+        pair["long_video_source"]["github_release_asset"] = {
+            "tag_name": "daily-sources-20261204", "asset_name": "long.mp4", "sha256": "a" * 64
+        }
+        pair["short_video_source"]["github_release_asset"] = {
+            "tag_name": "daily-sources-20261204", "asset_name": "short.mp4", "sha256": "a" * 64
+        }
+        self.assertTrue(any("cùng nội dung tệp" in error for error in validate_source_evidence(pair)))
 
     def test_rejects_invalid_github_release_checksum(self):
         pair = self.valid_pair()
