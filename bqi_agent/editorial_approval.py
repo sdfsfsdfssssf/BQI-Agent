@@ -4,6 +4,7 @@ import hashlib
 import json
 from datetime import datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 def scripts_sha256(scripts: dict[str, Any]) -> str:
     payload = {
