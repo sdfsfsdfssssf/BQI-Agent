@@ -46,7 +46,19 @@ def _validate_https_url(url: str, allowed_hosts: set[str]) -> Any:
 
 def _validate_evidence(evidence: dict[str, Any]) -> str:
     url = str(evidence.get("source_url") or "").strip()
-    _validate_https_url(url, SUPPORTED_HOSTS)
+    try:
+        parsed = urlsplit(url)
+        hostname = (parsed.hostname or "").lower()
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("URL nguồn không hợp lệ.") from exc
+    if (parsed.scheme.lower() != "https" or hostname not in SUPPORTED_HOSTS
+            or parsed.username is not None or parsed.password is not None
+            or port is not None or parsed.fragment):
+        raise ValueError(
+            "Nguồn footage sản xuất chỉ chấp nhận link HTTPS Douyin công khai; "
+            "không có thông tin đăng nhập; không chấp nhận cổng tùy chỉnh hoặc fragment."
+        )
     if evidence.get("download_authorized") is not True:
         raise ValueError("BLOCKED: nguồn chưa có xác nhận quyền tải/sử dụng.")
     if len(str(evidence.get("download_authorization_basis") or "").strip()) < 8:
