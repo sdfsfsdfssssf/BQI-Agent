@@ -89,3 +89,14 @@ python scripts/render_footage_assembly.py input/production-long/long-edit-plan.j
 ```
 
 Làm tương tự trong một workspace khác cho `short`, với một video nguồn khác. Sau đó chạy `verify_distinct_footage_plans.py` cho hai plan. Adapter không tải video, không tự chọn cảnh, không tạo voiceover và không xác nhận quyền tái sử dụng; các trường nguồn/quyền vẫn giữ `unknown` nếu chưa có bằng chứng. Chỉ các đoạn có lựa chọn và phê duyệt rõ ràng mới được đưa vào plan.
+
+## 5. Thay thế nguồn cũ bằng hai video mới
+
+Workflow **BQI Authorized Source Intake** hiện không còn cố định vào hai video cũ. Khi có hai video Douyin phù hợp và có căn cứ tải/biên tập, đưa hai tệp MP4 vào GitHub Release của repository, sau đó chạy workflow thủ công với:
+
+- `release_tag`: tag Release chứa hai tệp.
+- `long_asset_name` và `short_asset_name`: đúng tên hai tệp MP4 khác nhau.
+- `long_asset_sha256` và `short_asset_sha256`: SHA-256 thực tế của từng tệp.
+
+Workflow kiểm tra tên tệp, định dạng MP4, SHA-256, dung lượng tối đa 2 GiB mỗi tệp và từ chối hai tệp trùng hash trước khi phân tích. Sau đó nó tạo FFprobe, contact sheet, ASR tiếng Trung, bản dịch máy nháp, cue sheet và bảng chọn cảnh. Bản dịch máy và bảng hình–lời vẫn cần rà soát; workflow không xác nhận quyền tác giả/tái sử dụng và không xuất bản video.
+
