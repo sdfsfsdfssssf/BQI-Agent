@@ -37,8 +37,13 @@ def publish_daily(output_dir="output", environ=None):
         return {"status": "skipped", "reason": "Thiếu OAuth YouTube secrets."}
     privacy = "public" if readiness.get("publish_public_ready") is True and env.get("BQI_ALLOW_PUBLIC_UPLOAD") == "YES" else "private"
     results = []
+    requested_format = str(env.get("BQI_PUBLISH_FORMAT", "both")).strip().lower()
+    if requested_format not in {"long", "short", "both"}:
+        return {"status": "blocked", "privacy_status": privacy, "videos": [],
+                "reason": "BQI_PUBLISH_FORMAT phải là long, short hoặc both."}
+    formats_to_publish = ("long", "short") if requested_format == "both" else (requested_format,)
 
-    for fmt in ("long", "short"):
+    for fmt in formats_to_publish:
         manifest_path = folder / "production" / f"idea-{rank:02d}-{fmt}-manifest.json"
         manifest = {}
         if manifest_path.is_file():
