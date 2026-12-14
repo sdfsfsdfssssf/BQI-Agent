@@ -32,7 +32,7 @@ class DailyWorkflowConfigurationTests(unittest.TestCase):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn(".head_branch == \\\"${GITHUB_REF_NAME}\\\"", workflow)
 
-    def test_daily_feed_refresh_precedes_static_evidence_fallback(self):
+    def test_manual_source_evidence_precedes_feed_fallback_and_fails_closed(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("Refresh daily authorized source evidence feed", workflow)
         self.assertIn("BQI_SOURCE_EVIDENCE_FEED_URL", workflow)
@@ -40,10 +40,15 @@ class DailyWorkflowConfigurationTests(unittest.TestCase):
             workflow.index("Refresh daily authorized source evidence feed"),
             workflow.index("Check source evidence (invalid input blocks production)"),
         )
-        self.assertLess(
-            workflow.index("candidates.append(fallback.read_text"),
-            workflow.index("candidates.append(raw)"),
+        self.assertIn(
+            "# An explicit manual/secret payload is authoritative: if invalid, fail closed.",
+            workflow,
         )
+        self.assertLess(
+            workflow.index("candidates.append(raw)"),
+            workflow.index("candidates.append(fallback.read_text"),
+        )
+        self.assertIn("elif fallback.is_file():", workflow)
 
     def test_production_filters_sources_using_restored_upload_ledger(self):
         pipeline = (ROOT / "bqi_agent" / "pipeline.py").read_text(encoding="utf-8")
