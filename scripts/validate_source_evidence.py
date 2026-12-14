@@ -151,21 +151,9 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
         for field in ("source_text", "vietnamese_translation", "visual_description", "speaker"):
             if not str(segment.get(field, "")).strip():
                 errors.append(f"Segment {index} thiếu {field}.")
-    release_asset = value.get("github_release_asset")
-    if release_asset is not None:
-        if not isinstance(release_asset, dict):
-            errors.append("github_release_asset phải là JSON object.")
-        else:
-            tag = str(release_asset.get("tag_name") or "").strip()
-            asset_name = str(release_asset.get("asset_name") or "").strip()
-            checksum = str(release_asset.get("sha256") or "").strip().lower()
-            if not re.fullmatch(r"[A-Za-z0-9._-]{1,100}", tag):
-                errors.append("github_release_asset.tag_name không hợp lệ.")
-            if (not asset_name or asset_name != Path(asset_name).name
-                    or Path(asset_name).suffix.lower() not in {".mp4", ".mov", ".mkv", ".webm"}):
-                errors.append("github_release_asset.asset_name phải là tên tệp video đơn, không chứa đường dẫn.")
-            if not re.fullmatch(r"[a-f0-9]{64}", checksum):
-                errors.append("github_release_asset.sha256 phải là SHA-256 gồm 64 ký tự hex.")
+    if value.get("github_release_asset") is not None or value.get("provided_media_path") is not None:
+        errors.append("Không nhận media qua tệp ngoài/GitHub Release; downloader chỉ lấy trực tiếp từ URL Douyin.")
+
     metadata = value.get("translation_metadata") or {}
     if not isinstance(metadata, dict) or metadata.get("status") not in {"human_supplied", "human_reviewed"}:
         errors.append("Bản dịch phải được cung cấp hoặc rà soát bởi người; bản dịch máy chưa duyệt không đủ điều kiện đăng.")
