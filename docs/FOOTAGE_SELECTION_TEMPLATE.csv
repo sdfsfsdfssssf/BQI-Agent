@@ -1,0 +1,3 @@
+include,in_seconds,out_seconds,speaker_id,voice_id,visual_match_note,review_status
+true,12.5,18.0,narrator,vi-neutral-01,"Cảnh nhân vật bước vào văn phòng khớp câu thuyết minh về cuộc gặp",approved
+false,18.0,24.0,,,,pending
