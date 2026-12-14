@@ -160,3 +160,13 @@ class SourceDownloaderTests(unittest.TestCase):
             self.assertTrue(result["savetik_used"])
             self.assertIn("Savetik public website UI", result["download_method"])
             self.assertEqual(result["video_id"], "123456789")
+
+    def test_allows_internal_review_only_without_claiming_reuse_rights(self):
+        evidence = {
+            "source_url": "https://www.douyin.com/video/123456789",
+            "platform": "Douyin",
+            "download_authorized": False,
+            "internal_review_only": True,
+            "download_authorization_basis": "operator-instructed internal review only; creator reuse rights unverified; no publication",
+        }
+        self.assertEqual(_validate_evidence(evidence), evidence["source_url"])
