@@ -32,6 +32,54 @@ class SourceEvidenceValidatorTests(unittest.TestCase):
             "short_video_source": self.source("https://www.douyin.com/video/9876543210"),
         }
 
+
+    def commons_source(self, file_name):
+        return {
+            "source_url": f"https://commons.wikimedia.org/wiki/File:{file_name}",
+            "media_download_url": "https://upload.wikimedia.org/wikipedia/commons/8/83/Hutong_Meow.webm",
+            "platform": "Wikimedia Commons",
+            "footage_type": "animation", "creator_ai_label": "not_ai_generated",
+            "human_visual_reviewed": True,
+            "working_title_vi": "Hoạt hình mèo khám phá Bắc Kinh",
+            "content_verified": True, "verification_method": "Xem toàn bộ video và đối chiếu transcript",
+            "download_authorized": True, "download_authorization_basis": "CC BY 3.0 license on Commons",
+            "license": "CC BY 3.0", "license_url": "https://creativecommons.org/licenses/by/3.0/",
+            "creator": "Kaide Wang", "attribution": "Hutong Meow (2014), Kaide Wang, CC BY 3.0.",
+            "rights_review": {
+                "decision": "approved", "reviewed_by": "BQI human reviewer",
+                "reviewed_at": "2026-12-14T09:00:00+09:00",
+                "rights_basis": "CC BY 3.0, attribution retained, territory and embedded elements reviewed",
+                "likeness_release": "not_applicable", "property_release": "not_applicable",
+                "trademark_review": "not_applicable",
+            },
+            "translation_metadata": {"status": "human_supplied"},
+            "segments": [{
+                "source_text": f"原文 {index}", "vietnamese_translation": f"Bản dịch {index}",
+                "visual_description": f"Mô tả cảnh {index}", "speaker": "Người dẫn",
+            } for index in range(6)],
+        }
+
+    def test_accepts_two_complete_reviewed_commons_sources(self):
+        pair = {
+            "long_video_source": self.commons_source("Long.webm"),
+            "short_video_source": self.commons_source("Short.webm"),
+        }
+        self.assertEqual(validate_source_evidence(pair), [])
+
+    def test_rejects_commons_without_human_rights_review(self):
+        long_source = self.commons_source("Long.webm")
+        short_source = self.commons_source("Short.webm")
+        long_source.pop("rights_review")
+        pair = {"long_video_source": long_source, "short_video_source": short_source}
+        self.assertTrue(any("rights_review" in error for error in validate_source_evidence(pair)))
+
+    def test_rejects_commons_wrong_license_url(self):
+        long_source = self.commons_source("Long.webm")
+        short_source = self.commons_source("Short.webm")
+        long_source["license_url"] = "https://example.com/license"
+        pair = {"long_video_source": long_source, "short_video_source": short_source}
+        self.assertTrue(any("giấy phép" in error for error in validate_source_evidence(pair)))
+
     def test_accepts_two_complete_independent_douyin_sources(self):
         self.assertEqual(validate_source_evidence(self.valid_pair()), [])
 
