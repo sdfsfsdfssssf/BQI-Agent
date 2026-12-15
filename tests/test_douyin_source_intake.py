@@ -53,13 +53,14 @@ class DouyinSourceIntakeTests(unittest.TestCase):
                 short_rights_basis="Creator permission documented",
                 output_dir=tmp,
             )
-            with patch("scripts.douyin_source_intake.download_source_video", side_effect=fake_download):
+            with patch("scripts.douyin_source_intake.download_source_video", side_effect=fake_download), \
+                 patch("scripts.douyin_source_intake.validate_playable_douyin_content",
+                       return_value={"duration_seconds": 42.0, "placeholder_ocr": "checked"}):
                 manifest = ingest_pair(args)
             self.assertEqual(manifest["source_policy"], "douyin_only")
             self.assertEqual([x["filename"] for x in manifest["assets"]], ["long.mp4", "short.mp4"])
             self.assertNotEqual(manifest["assets"][0]["sha256"], manifest["assets"][1]["sha256"])
             self.assertTrue((Path(tmp) / "douyin-intake-manifest.json").is_file())
-
 
     def test_rejects_downloaded_video_id_mismatch(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -103,7 +104,9 @@ class DouyinSourceIntakeTests(unittest.TestCase):
                 rights_confirmed=False, long_rights_basis="", short_rights_basis="",
                 review_only=True, output_dir=tmp,
             )
-            with patch("scripts.douyin_source_intake.download_source_video", side_effect=fake_download) as mocked:
+            with patch("scripts.douyin_source_intake.download_source_video", side_effect=fake_download) as mocked, \
+                 patch("scripts.douyin_source_intake.validate_playable_douyin_content",
+                       return_value={"duration_seconds": 18.0, "placeholder_ocr": "checked"}):
                 manifest = ingest_pair(args)
             self.assertEqual(mocked.call_count, 2)
             self.assertEqual(manifest["status"], "partial")
@@ -114,12 +117,8 @@ class DouyinSourceIntakeTests(unittest.TestCase):
 
     def test_review_only_records_unverified_rights(self):
         result = validate_input(
-            "long",
-            "https://www.douyin.com/video/1234567890",
-            "1234567890",
-            False,
-            "",
-            review_only=True,
+            "long", "https://www.douyin.com/video/1234567890", "1234567890",
+            False, "", review_only=True,
         )
         self.assertFalse(result["download_authorized"])
         self.assertTrue(result["internal_review_only"])
