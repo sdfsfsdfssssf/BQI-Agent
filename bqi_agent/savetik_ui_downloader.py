@@ -26,7 +26,9 @@ def _first_visible(locator):
 
 
 def _input(page):
-    for selector in ('input.search__input', 'input[type="url"]', 'input[type="text"]', "textarea"):
+    for selector in ('input.search__input', 'input[type="url"]', 'input[type="text"]',
+                     'input[type="search"]', 'input:not([type])', "textarea",
+                     '[role="textbox"]', '[contenteditable="true"]'):
         item = _first_visible(page.locator(selector))
         if item is not None:
             return item
