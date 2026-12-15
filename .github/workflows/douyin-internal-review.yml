@@ -105,7 +105,7 @@ jobs:
         run: python scripts/build_visual_review_board.py source-intake
 
       - name: Generate source-evidence review package (not production-approved)
-        if: ${{ hashFiles('source-intake/*.mp4') != '' }}
+        if: ${{ hashFiles('source-intake/long.mp4') != '' && hashFiles('source-intake/short.mp4') != '' }}
         run: python scripts/build_source_evidence_review.py source-intake --output source-intake/source-evidence-review.json
 
       - name: Upload review-only source assets and analysis
