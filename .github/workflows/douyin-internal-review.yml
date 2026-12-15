@@ -13,6 +13,7 @@ on:
       - 'requirements-intake.txt'
       - 'tests/test_source_downloader.py'
       - 'tests/test_douyin_source_intake.py'
+      - 'tests/test_transcribe_source_intake.py'
       - '.github/workflows/douyin-internal-review.yml'
   workflow_dispatch:
     inputs:
@@ -69,8 +70,8 @@ jobs:
         env:
           LONG_URL: ${{ inputs.long_douyin_url || 'https://www.douyin.com/video/7682721345868399587' }}
           LONG_ID: ${{ inputs.long_douyin_video_id || '7682721345868399587' }}
-          SHORT_URL: ${{ inputs.short_douyin_url || 'https://www.douyin.com/video/7718605834145582387' }}
-          SHORT_ID: ${{ inputs.short_douyin_video_id || '7718605834145582387' }}
+          SHORT_URL: ${{ inputs.short_douyin_url || 'https://www.douyin.com/video/7718263649155943699' }}
+          SHORT_ID: ${{ inputs.short_douyin_video_id || '7718263649155943699' }}
         run: |
           python scripts/douyin_source_intake.py \
             --long-url "$LONG_URL" --long-id "$LONG_ID" \
