@@ -1,0 +1,288 @@
+{
+  "schema_version": 1,
+  "workspace": "BQI.P11 CLOUD WORKSPACE",
+  "updated_at": "2026-12-15T04:45:06.182Z",
+  "projects": [
+    {
+      "project_id": "BQI-001",
+      "name": "BQI China Viral Media Agent",
+      "description": "Tự động nghiên cứu nguồn Douyin, chuẩn bị nội dung, dựng video dài và Shorts, kiểm tra chất lượng và hỗ trợ phát hành cho kênh BQI.P11.",
+      "objective": "Xây dựng pipeline ổn định cho 1 video dài và 1 Short mỗi ngày; hai đầu ra dùng nguồn và bản dựng riêng.",
+      "status": "DEVELOPMENT",
+      "priority": "CRITICAL",
+      "repository": "https://github.com/sdfsfsdfssssf/BQI-Agent",
+      "default_branch": "main",
+      "workspace_branch": "workspace/cloud-persistence-v1",
+      "technology_stack": [
+        "Python",
+        "GitHub Actions",
+        "yt-dlp",
+        "FFmpeg",
+        "YouTube Data API"
+      ],
+      "team_roles": [
+        "Product Owner",
+        "Research Agent",
+        "Source Intake Agent",
+        "Editorial Agent",
+        "Voice Agent",
+        "Video Editor",
+        "QA Agent",
+        "Release Agent"
+      ],
+      "milestones": [
+        {
+          "milestone_id": "M1",
+          "name": "Cloud Workspace integration",
+          "status": "IN_PROGRESS",
+          "acceptance": "Project state and task/issue data are versioned in GitHub; CI validates schema and workflow."
+        },
+        {
+          "milestone_id": "M2",
+          "name": "Douyin source intake verified",
+          "status": "PENDING",
+          "acceptance": "Two distinct Douyin sources have truthful source evidence, required metadata, and successful intake artifacts."
+        },
+        {
+          "milestone_id": "M3",
+          "name": "Long + Short production verified",
+          "status": "PENDING",
+          "acceptance": "Two distinct MP4 outputs pass media QC and visual/audio review."
+        },
+        {
+          "milestone_id": "M4",
+          "name": "Release readiness",
+          "status": "PENDING",
+          "acceptance": "Release audit passes; public upload remains an explicit owner-triggered action."
+        }
+      ],
+      "tasks": [
+        {
+          "task_id": "TASK-WORKSPACE-01",
+          "name": "Create versioned Workspace state and CLI",
+          "assigned_role": "Platform Engineer",
+          "priority": "HIGH",
+          "status": "DONE",
+          "dependencies": [],
+          "acceptance_criteria": "Canonical project state is committed to GitHub and CLI dashboard/list/show commands work; task and issue guard rules are implemented.",
+          "acceptance_verified": true,
+          "test_result": "PASS",
+          "test_evidence": "Local Python 3.13 run: dashboard renders; 4 unit tests passed including invalid task completion and unverified issue closure guards."
+        },
+        {
+          "task_id": "TASK-WORKSPACE-02",
+          "name": "Verify GitHub Actions CI run",
+          "assigned_role": "QA Agent",
+          "priority": "HIGH",
+          "status": "DONE",
+          "dependencies": [
+            "TASK-WORKSPACE-01"
+          ],
+          "acceptance_criteria": "A GitHub Actions run on this branch completes successfully and its job steps are inspected.",
+          "acceptance_verified": true,
+          "test_result": "PASS",
+          "test_evidence": "GitHub Actions run 49465448730, job validate, conclusion success; workspace dashboard validation passed and 6/6 unit tests passed on Python 3.12."
+        }
+      ],
+      "risks": [
+        "A public Douyin URL does not by itself establish permission to download, edit, or reuse footage.",
+        "Source discovery, actual MP4 download, production, and upload must each be evidenced separately.",
+        "GitHub Actions secrets and YouTube OAuth credentials require owner configuration and cannot be inferred."
+      ],
+      "dependencies": [
+        "GitHub Actions enabled",
+        "Required repository secrets configured by owner",
+        "Source evidence for each Douyin video",
+        "Speaker map reviewed by owner"
+      ],
+      "current_phase": "DEVELOPMENT",
+      "completed_work": [
+        "GitHub repository exists and is accessible to the connected GitHub integration.",
+        "Repository README and workflow inventory reviewed.",
+        "Existing pipeline documents Douyin-only source policy, source evidence gates, separate long/short sources, media QC, and manual public publishing.",
+        "Created versioned JSON project state, Python standard-library CLI, unit tests, and GitHub Actions validation workflow on workspace/cloud-persistence-v1."
+      ],
+      "current_work": [],
+      "pending_tasks": [
+        "Review and merge draft PR #11 only after owner review; main remains unchanged until approval.",
+        "Import/attach full project dossiers from the original v3 archive if the user wants every template, knowledge note and per-project document mirrored, not only the five-project registry and state summaries.",
+        "Verify BQI-Agent source intake and real media artifacts separately; Workspace CI does not validate Douyin downloads, MP4 renders or YouTube uploads."
+      ],
+      "known_bugs": [],
+      "technical_decisions": [
+        {
+          "date": "2026-12-15",
+          "decision": "Keep Workspace integration on a dedicated branch; do not modify main or existing production workflows during initial rollout.",
+          "reason": "Preserve the current production path and make integration reviewable."
+        },
+        {
+          "date": "2026-12-15",
+          "decision": "Use version-controlled JSON as the cloud canonical state and a standard-library CLI; avoid paid database or external service dependencies.",
+          "reason": "Zero recurring cost, auditable history, portable backup and restore."
+        },
+        {
+          "date": "2026-12-15",
+          "decision": "Do not automate public YouTube publication as part of workspace synchronization.",
+          "reason": "Workspace sync is administrative; publication remains owner-controlled under the existing project policy."
+        }
+      ],
+      "last_verified_results": [
+        {
+          "date": "2026-12-15",
+          "check": "GitHub repository access",
+          "result": "PASS",
+          "evidence": "Repository metadata returned; connected account has push and admin permissions."
+        },
+        {
+          "date": "2026-12-15",
+          "check": "README and workflow inventory",
+          "result": "PASS",
+          "evidence": "README states Douyin-only production source, separate long/short source URLs, source evidence requirements, QC and manual publish gate."
+        },
+        {
+          "date": "2026-12-15",
+          "check": "Workspace CLI and unit tests",
+          "result": "PASS",
+          "evidence": "Local execution of dashboard and 4 unit tests passed on Python 3.13."
+        },
+        {
+          "date": "2026-12-15",
+          "check": "GitHub branch persistence",
+          "result": "PASS",
+          "evidence": "All five files fetched successfully from workspace/cloud-persistence-v1; GitHub workflow file is present."
+        },
+        {
+          "date": "2026-12-15",
+          "check": "GitHub Actions remote CI",
+          "result": "NOT_RUN",
+          "evidence": "No workflow run was returned for the integration branch commit; remote CI success is not claimed."
+        },
+        {
+          "date": "2026-12-15",
+          "check": "GitHub Actions Workspace CI",
+          "result": "PASS",
+          "evidence": "Run 49465448730 / job 152272633787 completed successfully. Dashboard validation passed; 6 unit tests passed on Python 3.12."
+        }
+      ],
+      "user_decisions_required": [
+        "Configure any missing GitHub Actions secrets and approve public YouTube upload when release is ready."
+      ],
+      "target_completion": null,
+      "last_verified_commit": "3eb6d6d3d83f5df8bfa05d71af52d2c76d41c1b9"
+    },
+    {
+      "project_id": "BQI-002",
+      "name": "BQI SHOP",
+      "description": "Marketplace-style multi-product shop planned in Google AI Studio, with admin, product images, authentication, cart, checkout, payments, invoices, shipping and tracking.",
+      "objective": "Establish current source baseline, then implement and verify core shop flows.",
+      "status": "PLANNING",
+      "priority": "HIGH",
+      "repository": null,
+      "technology_stack": [
+        "Google AI Studio",
+        "Google Sheets (planned)"
+      ],
+      "evidence_level": "CONTEXT_RECORDED_NOT_REVALIDATED",
+      "next_actions": [
+        "Locate current app/source and establish baseline build/test status.",
+        "Verify authentication, product CRUD, checkout and payment/shipping integration assumptions."
+      ],
+      "risks": [
+        "Payment and shipping integrations may incur fees.",
+        "Authentication and customer data require security review."
+      ],
+      "tasks": [],
+      "milestones": [],
+      "issues": [],
+      "user_decisions_required": []
+    },
+    {
+      "project_id": "BQI-003",
+      "name": "BQI Media AI",
+      "description": "Vietnamese Facebook Page content generation and automation with draft/review-before-publish policy.",
+      "objective": "Restore a reproducible, safe content-generation workflow with publication disabled by default.",
+      "status": "DEVELOPMENT",
+      "priority": "MEDIUM",
+      "repository": null,
+      "technology_stack": [
+        "Python 3.13",
+        "Ollama",
+        "llama3.2:3b"
+      ],
+      "evidence_level": "CONTEXT_RECORDED_NOT_REVALIDATED",
+      "next_actions": [
+        "Reopen the recorded starter source and reproduce the prior SyntaxError U+2013.",
+        "Verify current runtime and keep publish_automatically=false until explicitly changed."
+      ],
+      "risks": [
+        "Previously recorded syntax error may remain.",
+        "Mac-local setup is not equivalent to cloud deployment."
+      ],
+      "tasks": [],
+      "milestones": [],
+      "issues": [],
+      "user_decisions_required": []
+    },
+    {
+      "project_id": "BQI-004",
+      "name": "BQI AI AGENT",
+      "description": "Browser/task automation concept with Google-centered memory, calendar, Drive/Sheets taskbook, scheduler, audit log and kill switch.",
+      "objective": "Decide the smallest independent MVP and clarify overlap with CLOUD WORKSPACE.",
+      "status": "IDEA",
+      "priority": "LOW",
+      "repository": null,
+      "technology_stack": [],
+      "evidence_level": "CONTEXT_RECORDED_NOT_REVALIDATED",
+      "next_actions": [
+        "Confirm whether this remains a standalone product or is absorbed into CLOUD WORKSPACE.",
+        "Define permissions, audit events and emergency stop behavior."
+      ],
+      "risks": [
+        "Potential scope overlap with CLOUD WORKSPACE.",
+        "Browser automation requires explicit permission and safe action boundaries."
+      ],
+      "tasks": [],
+      "milestones": [],
+      "issues": [],
+      "user_decisions_required": []
+    },
+    {
+      "project_id": "BQI-005",
+      "name": "BQI NEXUS 2326",
+      "description": "Future-oriented holographic web/app concept focused on practical public utility and camera, voice, motion, GPS, microphone and orientation inputs.",
+      "objective": "Select one practical MVP use case before architecture and sensor integration.",
+      "status": "IDEA",
+      "priority": "LOW",
+      "repository": null,
+      "technology_stack": [],
+      "evidence_level": "CONTEXT_RECORDED_NOT_REVALIDATED",
+      "next_actions": [
+        "Choose one public-benefit MVP scenario.",
+        "Define privacy, consent, data minimization and device capability boundaries."
+      ],
+      "risks": [
+        "Very broad scope.",
+        "Sensitive sensor/location data requires privacy-by-design."
+      ],
+      "tasks": [],
+      "milestones": [],
+      "issues": [],
+      "user_decisions_required": []
+    }
+  ],
+  "issues": [],
+  "events": [],
+  "registry": {
+    "source_archive": "BQI.P11_CLOUD_WORKSPACE_v3.0.zip",
+    "source_schema": "3.0",
+    "projects_imported": 5,
+    "import_status": "INDEX_RECONCILED; FULL DOSSIERS PRESERVED IN ORIGINAL ARCHIVE",
+    "note": "Project statuses and evidence levels are inherited context, not fresh verification. Do not upgrade status without source/build/test evidence."
+  },
+  "backup_policy": {
+    "format": "JSON",
+    "command": "python workspace/scripts/workspace.py backup --output backups",
+    "restore_command": "python workspace/scripts/workspace.py restore <backup.json> --confirm",
+    "sensitive_data": "Do not commit credentials, OAuth tokens, private customer data or personal secrets to this public repository."
+  }
+}
