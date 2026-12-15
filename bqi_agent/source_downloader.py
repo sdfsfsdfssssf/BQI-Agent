@@ -136,7 +136,8 @@ def download_source_video(
         fallback_path = folder / "source.mp4"
         fallback = download_via_savetik_ui(url, expected_id, fallback_path)
         video = Path(fallback["local_path"])
-        savetik_used = True
+        savetik_used = bool(fallback.get("savetik_used", False))
+        public_provider = str(fallback.get("public_provider") or "")
         download_method = fallback["download_method"]
         info = {"id": expected_id, "title": "", "uploader": "", "duration": None}
 
@@ -163,6 +164,7 @@ def download_source_video(
         "production_use_approved": evidence.get("internal_review_only") is not True and evidence.get("download_authorized") is True,
         "download_method": download_method,
         "savetik_used": savetik_used,
+        "public_provider": str(locals().get("public_provider") or ""),
     }
     (folder / "source-video-metadata.json").write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
