@@ -53,19 +53,16 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: |
-            requirements-intake.txt
-            requirements-production.txt
-            requirements-translation.txt
+          cache-dependency-path: requirements-intake.txt
 
-      - name: Install FFmpeg, OCR and browser downloader
+      - name: Install FFmpeg, OCR and intake dependencies
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg tesseract-ocr tesseract-ocr-chi-sim
           python -m pip install --disable-pip-version-check -r requirements-intake.txt
-          python -m pip install --disable-pip-version-check -r requirements-production.txt
           python -m playwright install --with-deps chromium
           ffmpeg -version | head -n 1
+          tesseract --list-langs
           tesseract --list-langs
 
       - name: Download two distinct public Douyin candidates for internal review only
@@ -100,9 +97,13 @@ jobs:
         if: ${{ hashFiles('source-intake/*.mp4') != '' }}
         continue-on-error: true
         run: |
-          python -m pip install --disable-pip-version-check -r requirements-translation.txt
-          python scripts/install_translation_model.py
-          python scripts/translate_asr_drafts.py source-intake/transcripts source-intake/translations
+          if jq -e '[.transcripts[] | select((.segments // 0) > 0)] | length > 0' source-intake/transcripts/transcription-summary.json >/dev/null; then
+            python -m pip install --disable-pip-version-check -r requirements-translation.txt
+            python scripts/install_translation_model.py
+            python scripts/translate_asr_drafts.py source-intake/transcripts source-intake/translations
+          else
+            echo "No speech segments detected; skipping translation model installation and keeping visual-only review."
+          fi
 
       - name: Build visual and dialogue review boards
         if: ${{ hashFiles('source-intake/*.mp4') != '' }}
