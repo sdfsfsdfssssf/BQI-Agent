@@ -76,6 +76,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
             and source_host in {"douyin.com", "www.douyin.com", "v.douyin.com"}
             and source_url.rstrip("/").casefold() == expected_source_url.casefold()
             and bool(source_video_id)
+            and source_media.get("download_authorized") is True
             and len(str(source_media.get("authorization_basis", "")).strip()) >= 8
             and source_path.is_file()
             and source_path.stat().st_size > 0
@@ -108,7 +109,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         subtitles_ok = (qc.get("checks") or {}).get("has_embedded_subtitles") is True
         formats[fmt] = {
             "script_approved": script_approved,
-            "copyright_confirmation_required": False,
+            "copyright_confirmation_required": True,
             "real_footage_present": real_footage_present,
             "source_video_id": source_video_id,
             "natural_voice_passed": natural_voice_passed,
@@ -120,7 +121,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         }
         for key, label in (
             ("script_approved", f"{fmt}: kịch bản chưa qua cổng duyệt chất lượng."),
-            ("real_footage_present", f"{fmt}: thiếu footage thật đủ cho mọi cảnh."),
+            ("real_footage_present", f"{fmt}: thiếu footage Douyin thật hoặc chưa xác nhận căn cứ quyền tải và tái sử dụng."),
             ("natural_voice_passed", f"{fmt}: chưa có giọng VieNeu neural tự nhiên."),
             ("speaker_mapping_passed", f"{fmt}: thiếu ánh xạ giọng riêng cho từng nhân vật hoặc còn nhân vật dùng giọng mặc định."),
             ("technical_qc_passed", f"{fmt}: technical QC chưa đạt."),
