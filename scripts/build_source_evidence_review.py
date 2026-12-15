@@ -69,7 +69,7 @@ def _build_source(asset: dict[str, Any], root: Path, title: str) -> dict[str, An
         "segments": segments,
         "content_verified": False,
         "verification_method": "",
-        "download_authorized": True,
+        "download_authorized": False,
         "download_authorization_basis": str(asset.get("download_authorization_basis") or ""),
     }
 
