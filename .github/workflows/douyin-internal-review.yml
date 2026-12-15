@@ -8,6 +8,8 @@ on:
       - 'bqi_agent/source_downloader.py'
       - 'scripts/douyin_source_intake.py'
       - 'scripts/build_source_evidence_review.py'
+      - 'requirements-intake.txt'
+      - 'tests/test_source_downloader.py'
       - '.github/workflows/douyin-internal-review.yml'
   workflow_dispatch:
     inputs:
