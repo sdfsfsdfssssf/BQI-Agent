@@ -108,8 +108,10 @@ jobs:
       - name: Record translation quality-gate outcome
         if: ${{ hashFiles('source-intake/transcripts/transcription-summary.json') != '' }}
         run: |
-          if jq -e '.translation_ready_videos | length > 0' source-intake/transcripts/transcription-summary.json >/dev/null; then
+          if [ -s source-intake/translations/long.vi.machine-draft.srt ] || [ -s source-intake/translations/short.vi.machine-draft.srt ]; then
             jq '.translation = "machine_draft_pending_human_review"' source-intake/transcripts/transcription-summary.json > source-intake/transcripts/summary.tmp
+          elif jq -e '.translation_ready_videos | length > 0' source-intake/transcripts/transcription-summary.json >/dev/null; then
+            jq '.translation = "translation_step_failed"' source-intake/transcripts/transcription-summary.json > source-intake/transcripts/summary.tmp
           else
             jq '.translation = "skipped_asr_confidence_below_threshold"' source-intake/transcripts/transcription-summary.json > source-intake/transcripts/summary.tmp
           fi
