@@ -91,19 +91,29 @@ jobs:
       - name: Create Chinese ASR drafts (silent or failed ASR stays reviewable)
         if: ${{ hashFiles('source-intake/*.mp4') != '' }}
         timeout-minutes: 35
-        run: python scripts/transcribe_source_intake.py source-intake base
+        run: python scripts/transcribe_source_intake.py source-intake small
 
       - name: Create Vietnamese machine-translation drafts (non-blocking)
         if: ${{ hashFiles('source-intake/*.mp4') != '' }}
         continue-on-error: true
         run: |
-          if jq -e '[.transcripts[] | select((.segments // 0) > 0)] | length > 0' source-intake/transcripts/transcription-summary.json >/dev/null; then
+          if jq -e '.translation_ready_videos | length > 0' source-intake/transcripts/transcription-summary.json >/dev/null; then
             python -m pip install --disable-pip-version-check -r requirements-translation.txt
             python scripts/install_translation_model.py
             python scripts/translate_asr_drafts.py source-intake/transcripts source-intake/translations
           else
-            echo "No speech segments detected; skipping translation model installation and keeping visual-only review."
+            echo "ASR confidence gate did not pass; skipping machine translation to prevent unreliable Vietnamese dialogue. Keep footage for visual review and manual transcription."
           fi
+
+      - name: Record translation quality-gate outcome
+        if: ${{ hashFiles('source-intake/transcripts/transcription-summary.json') != '' }}
+        run: |
+          if jq -e '.translation_ready_videos | length > 0' source-intake/transcripts/transcription-summary.json >/dev/null; then
+            jq '.translation = "machine_draft_pending_human_review"' source-intake/transcripts/transcription-summary.json > source-intake/transcripts/summary.tmp
+          else
+            jq '.translation = "skipped_asr_confidence_below_threshold"' source-intake/transcripts/transcription-summary.json > source-intake/transcripts/summary.tmp
+          fi
+          mv source-intake/transcripts/summary.tmp source-intake/transcripts/transcription-summary.json
 
       - name: Build visual and dialogue review boards
         if: ${{ hashFiles('source-intake/*.mp4') != '' }}
