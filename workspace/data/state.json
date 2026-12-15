@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "workspace": "BQI.P11 CLOUD WORKSPACE",
-  "updated_at": "2026-12-15T04:45:00Z",
+  "updated_at": "2026-12-15T04:45:06.182Z",
   "projects": [
     {
       "project_id": "BQI-001",
@@ -74,13 +74,14 @@
           "name": "Verify GitHub Actions CI run",
           "assigned_role": "QA Agent",
           "priority": "HIGH",
-          "status": "IN_PROGRESS",
+          "status": "DONE",
           "dependencies": [
             "TASK-WORKSPACE-01"
           ],
           "acceptance_criteria": "A GitHub Actions run on this branch completes successfully and its job steps are inspected.",
-          "acceptance_verified": false,
-          "test_result": "NOT_RUN"
+          "acceptance_verified": true,
+          "test_result": "PASS",
+          "test_evidence": "GitHub Actions run 49465448730, job validate, conclusion success; workspace dashboard validation passed and 6/6 unit tests passed on Python 3.12."
         }
       ],
       "risks": [
@@ -101,13 +102,11 @@
         "Existing pipeline documents Douyin-only source policy, source evidence gates, separate long/short sources, media QC, and manual public publishing.",
         "Created versioned JSON project state, Python standard-library CLI, unit tests, and GitHub Actions validation workflow on workspace/cloud-persistence-v1."
       ],
-      "current_work": [
-        "Remote GitHub Actions CI must be triggered and its result inspected."
-      ],
+      "current_work": [],
       "pending_tasks": [
-        "Run BQI Workspace CI from GitHub Actions UI on workspace/cloud-persistence-v1; inspect job steps and logs.",
-        "After remote CI passes, open a pull request for review; do not merge without owner approval.",
-        "Continue source-intake and media-artifact verification using actual workflow outputs."
+        "Review and merge draft PR #11 only after owner review; main remains unchanged until approval.",
+        "Import/attach full project dossiers from the original v3 archive if the user wants every template, knowledge note and per-project document mirrored, not only the five-project registry and state summaries.",
+        "Verify BQI-Agent source intake and real media artifacts separately; Workspace CI does not validate Douyin downloads, MP4 renders or YouTube uploads."
       ],
       "known_bugs": [],
       "technical_decisions": [
@@ -157,13 +156,19 @@
           "check": "GitHub Actions remote CI",
           "result": "NOT_RUN",
           "evidence": "No workflow run was returned for the integration branch commit; remote CI success is not claimed."
+        },
+        {
+          "date": "2026-12-15",
+          "check": "GitHub Actions Workspace CI",
+          "result": "PASS",
+          "evidence": "Run 49465448730 / job 152272633787 completed successfully. Dashboard validation passed; 6 unit tests passed on Python 3.12."
         }
       ],
       "user_decisions_required": [
         "Configure any missing GitHub Actions secrets and approve public YouTube upload when release is ready."
       ],
       "target_completion": null,
-      "last_verified_commit": "3dd5fe4f9e19eeeb33e5beea9a33919976d7a25c"
+      "last_verified_commit": "3eb6d6d3d83f5df8bfa05d71af52d2c76d41c1b9"
     },
     {
       "project_id": "BQI-002",
