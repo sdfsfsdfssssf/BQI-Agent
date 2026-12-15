@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 
-def transcribe_video(video_path: Path, output_dir: Path, model_size: str = "base") -> dict[str, Any]:
+def transcribe_video(video_path: Path, output_dir: Path, model_size: str = "small") -> dict[str, Any]:
     """Create a Chinese ASR draft; preserve silent footage as a visual-only source."""
     try:
         from faster_whisper import WhisperModel
@@ -26,10 +26,17 @@ def transcribe_video(video_path: Path, output_dir: Path, model_size: str = "base
                 "start": round(float(segment.start), 3),
                 "end": round(float(segment.end), 3),
                 "text_zh": text,
+                "avg_logprob": round(float(getattr(segment, "avg_logprob", -99.0)), 4),
+                "no_speech_probability": round(float(getattr(segment, "no_speech_prob", 1.0)), 4),
+                "compression_ratio": round(float(getattr(segment, "compression_ratio", 0.0)), 4),
                 "translation_vi": None,
                 "speaker": None,
                 "review_status": "asr_unverified",
             })
+    logprobs = [row["avg_logprob"] for row in rows]
+    mean_logprob = sum(logprobs) / len(logprobs) if logprobs else -99.0
+    language_probability = float(getattr(info, "language_probability", 0.0) or 0.0)
+    translation_ready = bool(rows) and language_probability >= 0.75 and mean_logprob >= -0.65
 
     output_dir.mkdir(parents=True, exist_ok=True)
     stem = video_path.stem
@@ -41,6 +48,12 @@ def transcribe_video(video_path: Path, output_dir: Path, model_size: str = "base
         "model": model_size,
         "device": "cpu",
         "status": status,
+        "quality": {
+            "mean_segment_logprob": round(mean_logprob, 4),
+            "language_probability": round(language_probability, 4),
+            "translation_ready": translation_ready,
+            "thresholds": {"mean_segment_logprob_min": -0.65, "language_probability_min": 0.75},
+        },
         "segments": rows,
         "notice": (
             "Machine ASR draft only. Chinese transcript, Vietnamese translation, speaker identity and visual alignment require human review."
@@ -89,7 +102,18 @@ def main() -> int:
                 encoding="utf-8")
             reports.append(report)
             print(f"[WARN] {video.name}: ASR unavailable; visual review can continue: {exc}", file=sys.stderr)
-    summary = {"model": model_size, "transcripts": reports, "translation": "not_performed"}
+    summary = {
+        "model": model_size,
+        "transcripts": reports,
+        "translation": "pending_quality_gate" if any(
+            item.get("status") == "draft_segments_detected" for item in reports
+        ) else "not_performed_no_speech",
+        "translation_ready_videos": [
+            item["video"] for item in reports
+            if item.get("status") == "draft_segments_detected"
+            and json.loads((output_dir / f"{Path(item['video']).stem}.transcript.zh.json").read_text(encoding="utf-8")).get("quality", {}).get("translation_ready")
+        ],
+    }
     (output_dir / "transcription-summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=2))
