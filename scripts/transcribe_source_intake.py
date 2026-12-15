@@ -36,7 +36,19 @@ def transcribe_video(video_path: Path, output_dir: Path, model_size: str = "smal
     logprobs = [row["avg_logprob"] for row in rows]
     mean_logprob = sum(logprobs) / len(logprobs) if logprobs else -99.0
     language_probability = float(getattr(info, "language_probability", 0.0) or 0.0)
-    translation_ready = bool(rows) and language_probability >= 0.75 and mean_logprob >= -0.65
+    mean_no_speech = (sum(row["no_speech_probability"] for row in rows) / len(rows)) if rows else 1.0
+    max_no_speech = max((row["no_speech_probability"] for row in rows), default=1.0)
+    max_compression_ratio = max((row["compression_ratio"] for row in rows), default=99.0)
+    # Whisper can emit fluent-looking hallucinations on music, silence, or noisy footage.
+    # A high no_speech probability must block translation even when logprob looks strong.
+    translation_ready = (
+        bool(rows)
+        and language_probability >= 0.75
+        and mean_logprob >= -0.65
+        and mean_no_speech <= 0.55
+        and max_no_speech <= 0.85
+        and max_compression_ratio <= 2.4
+    )
 
     output_dir.mkdir(parents=True, exist_ok=True)
     stem = video_path.stem
@@ -52,7 +64,16 @@ def transcribe_video(video_path: Path, output_dir: Path, model_size: str = "smal
             "mean_segment_logprob": round(mean_logprob, 4),
             "language_probability": round(language_probability, 4),
             "translation_ready": translation_ready,
-            "thresholds": {"mean_segment_logprob_min": -0.65, "language_probability_min": 0.75},
+            "mean_no_speech_probability": round(mean_no_speech, 4),
+            "max_no_speech_probability": round(max_no_speech, 4),
+            "max_compression_ratio": round(max_compression_ratio, 4),
+            "thresholds": {
+                "mean_segment_logprob_min": -0.65,
+                "language_probability_min": 0.75,
+                "mean_no_speech_probability_max": 0.55,
+                "max_no_speech_probability": 0.85,
+                "max_compression_ratio": 2.4,
+            },
         },
         "segments": rows,
         "notice": (
