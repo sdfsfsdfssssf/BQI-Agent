@@ -56,7 +56,7 @@ def download_source_video(
     *,
     max_filesize: int = 2_000_000_000,
 ) -> dict[str, Any]:
-    """Download a public Douyin source with yt-dlp, then Savetik's public UI on HTTP 403.
+    """Download public Douyin media with yt-dlp, Social Media Toolkit, then public downloader UI on HTTP 403.
 
     No unrelated source, undocumented endpoint, cookie reuse, proxy, CAPTCHA
     solving, or access-control bypass is used.
@@ -162,6 +162,7 @@ def download_source_video(
                 video.write_bytes(socialkit_file.read_bytes())
             info = {"id": socialkit_id, "title": "", "uploader": "", "duration": None}
             download_method = "social-media-toolkit v0.4.1 public Douyin adapter; no login/cookies"
+            public_provider = "social-media-toolkit"
         except Exception as exc:
             socialkit_error = f"SocialMediaToolkit: {type(exc).__name__}: {exc}"
             for stale in folder.glob("source.*"):
