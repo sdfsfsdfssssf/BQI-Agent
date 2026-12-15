@@ -126,20 +126,60 @@ def download_source_video(
                 if rejected.is_file():
                     rejected.unlink()
             raise
-        # Fallback only after the public Douyin extractor returns HTTP 403.
-        # Savetik is operated through its ordinary public UI; no private API,
-        # cookie reuse, CAPTCHA solving, or anti-bot bypass is permitted.
+        # First retry through a separate, open-source public Douyin adapter.
+        # It uses public post parsing and ordinary media requests only; no
+        # browser login, cookies, CAPTCHA solving, or access-control bypass.
         for stale in folder.glob("source.*"):
             if stale.is_file():
                 stale.unlink()
-        from bqi_agent.savetik_ui_downloader import download_via_savetik_ui
-        fallback_path = folder / "source.mp4"
-        fallback = download_via_savetik_ui(url, expected_id, fallback_path)
-        video = Path(fallback["local_path"])
-        savetik_used = bool(fallback.get("savetik_used", False))
-        public_provider = str(fallback.get("public_provider") or "")
-        download_method = fallback["download_method"]
-        info = {"id": expected_id, "title": "", "uploader": "", "duration": None}
+        socialkit_error = ""
+        try:
+            from social_media_toolkit import SocialMediaToolkit
+            socialkit_result = SocialMediaToolkit().download(
+                url, output_dir=str(folder / "socialkit"), include="video"
+            )
+            if str(socialkit_result.get("platform") or "").casefold() != "douyin":
+                raise RuntimeError("SocialMediaToolkit did not confirm Douyin as the platform")
+            socialkit_id = str(socialkit_result.get("post_id") or "").strip()
+            if expected_id and socialkit_id != expected_id:
+                raise RuntimeError(
+                    f"SocialMediaToolkit returned ID {socialkit_id or 'missing'} but expected {expected_id}"
+                )
+            video_items = [
+                item for item in (socialkit_result.get("items") or [])
+                if str(item.get("kind") or "").casefold() == "video"
+            ]
+            if not video_items:
+                raise RuntimeError(
+                    "SocialMediaToolkit returned no video item: "
+                    + "; ".join(str(x.get("error") or x.get("kind")) for x in (socialkit_result.get("errors") or []))
+                )
+            socialkit_file = Path(video_items[0].get("local_path") or "")
+            if not socialkit_file.is_file() or socialkit_file.stat().st_size <= 0:
+                raise RuntimeError("SocialMediaToolkit video item has no valid local file")
+            video = folder / "source.mp4"
+            if socialkit_file.resolve() != video.resolve():
+                video.write_bytes(socialkit_file.read_bytes())
+            info = {"id": socialkit_id, "title": "", "uploader": "", "duration": None}
+            download_method = "social-media-toolkit v0.4.1 public Douyin adapter; no login/cookies"
+        except Exception as exc:
+            socialkit_error = f"SocialMediaToolkit: {type(exc).__name__}: {exc}"
+            for stale in folder.glob("source.*"):
+                if stale.is_file():
+                    stale.unlink()
+        if video is None:
+            # Last resort: public downloader websites through their normal UI.
+            # No private API, cookie reuse, CAPTCHA solving, or anti-bot bypass.
+            from bqi_agent.savetik_ui_downloader import download_via_savetik_ui
+            fallback_path = folder / "source.mp4"
+            fallback = download_via_savetik_ui(url, expected_id, fallback_path)
+            video = Path(fallback["local_path"])
+            savetik_used = bool(fallback.get("savetik_used", False))
+            public_provider = str(fallback.get("public_provider") or "")
+            download_method = fallback["download_method"]
+            info = {"id": expected_id, "title": "", "uploader": "", "duration": None}
+            if socialkit_error:
+                download_method += f"; prior public adapter failed: {socialkit_error}"
 
     if video is None or not video.is_file() or video.stat().st_size <= 0:
         raise RuntimeError("Tải video không tạo ra tệp media hợp lệ.")
