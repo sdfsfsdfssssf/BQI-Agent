@@ -7,6 +7,8 @@ on:
       - 'bqi_agent/savetik_ui_downloader.py'
       - 'bqi_agent/source_downloader.py'
       - 'scripts/douyin_source_intake.py'
+      - 'scripts/transcribe_source_intake.py'
+      - 'scripts/build_visual_review_board.py'
       - 'scripts/build_source_evidence_review.py'
       - 'requirements-intake.txt'
       - 'tests/test_source_downloader.py'
@@ -87,7 +89,7 @@ jobs:
             ffmpeg -hide_banner -loglevel error -y -i "$video" -vf "fps=1/20,scale=480:-1,tile=3x3" -frames:v 1 "source-intake/inspection/$base-contact-sheet.jpg"
           done
 
-      - name: Create Chinese ASR draft transcripts
+      - name: Create Chinese ASR drafts (silent or failed ASR stays reviewable)
         if: ${{ hashFiles('source-intake/*.mp4') != '' }}
         timeout-minutes: 35
         run: python scripts/transcribe_source_intake.py source-intake base
@@ -123,6 +125,7 @@ jobs:
           {
             echo "## BQI Douyin internal review intake"
             echo "- Long and Short sources are processed independently; any successfully downloaded MP4 is inspected even if its pair fails."
+            echo "- Silent or ASR-failed footage is retained for visual-only review; no dialogue is invented."
             echo "- Creator reuse rights remain unverified."
             echo "- This artifact is for internal review only; production use and public upload are not approved."
             echo "- No login, CAPTCHA, anti-bot, region, private-content, or other access-control bypass is attempted."
