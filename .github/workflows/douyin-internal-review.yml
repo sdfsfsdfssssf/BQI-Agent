@@ -128,15 +128,6 @@ jobs:
             if [ -f source-intake/douyin-intake-manifest.json ]; then
               echo
               echo "### Per-source intake result"
-              python - <<'PY'
-import json
-from pathlib import Path
-data = json.loads(Path("source-intake/douyin-intake-manifest.json").read_text(encoding="utf-8"))
-print(f"- Overall status: **{data.get('status', 'unknown')}**")
-for asset in data.get("assets", []):
-    print(f"- {asset.get('format')}: downloaded ({asset.get('filename')}, {asset.get('size_bytes')} bytes)")
-for failure in data.get("failures", []):
-    print(f"- {failure.get('format')}: failed — {failure.get('error', 'unknown error')}")
-PY
+              cat source-intake/douyin-intake-manifest.json >> "$GITHUB_STEP_SUMMARY"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
