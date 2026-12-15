@@ -181,8 +181,7 @@ class SourceDownloaderTests(unittest.TestCase):
                     }
             fake_yt = types.SimpleNamespace(YoutubeDL=ForbiddenYDL)
             fake_socialkit = types.SimpleNamespace(SocialMediaToolkit=FakeSocialMediaToolkit)
-            with patch.dict(sys.modules, {"yt_dlp": fake_yt, "social_media_toolkit": fake_socialkit}), \\
-                 patch("bqi_agent.savetik_ui_downloader.download_via_savetik_ui") as public_ui:
+            with patch.dict(sys.modules, {"yt_dlp": fake_yt, "social_media_toolkit": fake_socialkit}), patch("bqi_agent.savetik_ui_downloader.download_via_savetik_ui") as public_ui:
                 result = download_source_video(self.evidence(source_video_id="123456789"), tmp)
             public_ui.assert_not_called()
             self.assertEqual(Path(result["local_path"]).read_bytes(), b"socialkit-public-mp4")
