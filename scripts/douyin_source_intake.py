@@ -147,8 +147,10 @@ def main() -> int:
     parser.add_argument("--short-rights-basis", default="")
     parser.add_argument("--output-dir", default="source-intake")
     args = parser.parse_args()
-    ingest_pair(args)
-    return 0
+    manifest = ingest_pair(args)
+    # A manifest is always retained for diagnostics, but a run with zero
+    # downloaded MP4 files must be reported as a failed intake in CI.
+    return 0 if manifest.get("assets") else 1
 
 
 if __name__ == "__main__":
