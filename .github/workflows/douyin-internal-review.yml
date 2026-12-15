@@ -66,10 +66,10 @@ jobs:
 
       - name: Download two distinct public Douyin candidates for internal review only
         env:
-          LONG_URL: ${{ inputs.long_douyin_url || 'https://www.douyin.com/video/7713393000990133547' }}
-          LONG_ID: ${{ inputs.long_douyin_video_id || '7713393000990133547' }}
-          SHORT_URL: ${{ inputs.short_douyin_url || 'https://www.douyin.com/video/7714568995739186934' }}
-          SHORT_ID: ${{ inputs.short_douyin_video_id || '7714568995739186934' }}
+          LONG_URL: ${{ inputs.long_douyin_url || 'https://www.douyin.com/video/7567256882403953983' }}
+          LONG_ID: ${{ inputs.long_douyin_video_id || '7567256882403953983' }}
+          SHORT_URL: ${{ inputs.short_douyin_url || 'https://www.douyin.com/video/7711313161558773034' }}
+          SHORT_ID: ${{ inputs.short_douyin_video_id || '7711313161558773034' }}
         run: |
           python scripts/douyin_source_intake.py \
             --long-url "$LONG_URL" --long-id "$LONG_ID" \
