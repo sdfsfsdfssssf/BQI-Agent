@@ -99,16 +99,32 @@ jobs:
             ffmpeg -hide_banner -loglevel error -y -i "$video" -vf "fps=1/20,scale=480:-1,tile=3x3" -frames:v 1 "source-intake/inspection/$base-contact-sheet.jpg"
           done
 
-      - name: Create Chinese ASR draft transcripts
+      - name: Create Chinese ASR draft transcripts with confidence gate
         timeout-minutes: 35
-        run: python scripts/transcribe_source_intake.py source-intake base
+        run: python scripts/transcribe_source_intake.py source-intake small
 
-      - name: Create Vietnamese machine-translation drafts (non-blocking)
+      - name: Create Vietnamese machine-translation drafts only for ASR-passed clips
         continue-on-error: true
         run: |
-          python -m pip install --disable-pip-version-check -r requirements-translation.txt
-          python scripts/install_translation_model.py
-          python scripts/translate_asr_drafts.py source-intake/transcripts source-intake/translations
+          if jq -e '.translation_ready_videos | length > 0' source-intake/transcripts/transcription-summary.json >/dev/null; then
+            python -m pip install --disable-pip-version-check -r requirements-translation.txt
+            python scripts/install_translation_model.py
+            python scripts/translate_asr_drafts.py source-intake/transcripts source-intake/translations
+          else
+            echo "ASR confidence gate did not pass; skipping machine translation to prevent unreliable Vietnamese dialogue."
+          fi
+
+      - name: Record translation quality-gate outcome
+        if: always() && hashFiles('source-intake/transcripts/transcription-summary.json') != ''
+        run: |
+          if find source-intake/translations -maxdepth 1 -name '*.vi.machine-draft.srt' -type f -size +0c | grep -q .; then
+            jq '.translation = "machine_draft_pending_human_review"' source-intake/transcripts/transcription-summary.json > source-intake/transcripts/summary.tmp
+          elif jq -e '.translation_ready_videos | length > 0' source-intake/transcripts/transcription-summary.json >/dev/null; then
+            jq '.translation = "translation_step_failed"' source-intake/transcripts/transcription-summary.json > source-intake/transcripts/summary.tmp
+          else
+            jq '.translation = "skipped_asr_confidence_below_threshold"' source-intake/transcripts/transcription-summary.json > source-intake/transcripts/summary.tmp
+          fi
+          mv source-intake/transcripts/summary.tmp source-intake/transcripts/transcription-summary.json
 
       - name: Build visual and dialogue review boards
         run: python scripts/build_visual_review_board.py source-intake
