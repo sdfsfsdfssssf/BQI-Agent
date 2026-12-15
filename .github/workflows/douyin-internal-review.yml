@@ -12,6 +12,7 @@ on:
       - 'scripts/build_source_evidence_review.py'
       - 'requirements-intake.txt'
       - 'tests/test_source_downloader.py'
+      - 'tests/test_douyin_source_intake.py'
       - '.github/workflows/douyin-internal-review.yml'
   workflow_dispatch:
     inputs:
@@ -69,10 +70,10 @@ jobs:
 
       - name: Download two distinct public Douyin candidates for internal review only
         env:
-          LONG_URL: ${{ inputs.long_douyin_url || 'https://www.douyin.com/jingxuan?modal_id=7705474025220246834' }}
-          LONG_ID: ${{ inputs.long_douyin_video_id || '7705474025220246834' }}
-          SHORT_URL: ${{ inputs.short_douyin_url || 'https://www.douyin.com/jingxuan?modal_id=7718592264155191801' }}
-          SHORT_ID: ${{ inputs.short_douyin_video_id || '7718592264155191801' }}
+          LONG_URL: ${{ inputs.long_douyin_url || 'https://www.douyin.com/video/7682721345868399587' }}
+          LONG_ID: ${{ inputs.long_douyin_video_id || '7682721345868399587' }}
+          SHORT_URL: ${{ inputs.short_douyin_url || 'https://www.douyin.com/video/7710028651593425395' }}
+          SHORT_ID: ${{ inputs.short_douyin_video_id || '7710028651593425395' }}
         run: |
           python scripts/douyin_source_intake.py \
             --long-url "$LONG_URL" --long-id "$LONG_ID" \
