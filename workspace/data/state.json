@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "workspace": "BQI.P11 CLOUD WORKSPACE",
+  "updated_at": "2026-12-15T00:00:00Z",
+  "projects": [
+    {
+      "project_id": "BQI-001",
+      "name": "BQI China Viral Media Agent",
+      "description": "Tự động nghiên cứu nguồn Douyin, chuẩn bị nội dung, dựng video dài và Shorts, kiểm tra chất lượng và hỗ trợ phát hành cho kênh BQI.P11.",
+      "objective": "Xây dựng pipeline ổn định cho 1 video dài và 1 Short mỗi ngày; hai đầu ra dùng nguồn và bản dựng riêng.",
+      "status": "DEVELOPMENT",
+      "priority": "CRITICAL",
+      "repository": "https://github.com/sdfsfsdfssssf/BQI-Agent",
+      "default_branch": "main",
+      "workspace_branch": "workspace/cloud-persistence-v1",
+      "technology_stack": [
+        "Python",
+        "GitHub Actions",
+        "yt-dlp",
+        "FFmpeg",
+        "YouTube Data API"
+      ],
+      "team_roles": [
+        "Product Owner",
+        "Research Agent",
+        "Source Intake Agent",
+        "Editorial Agent",
+        "Voice Agent",
+        "Video Editor",
+        "QA Agent",
+        "Release Agent"
+      ],
+      "milestones": [
+        {
+          "milestone_id": "M1",
+          "name": "Cloud Workspace integration",
+          "status": "IN_PROGRESS",
+          "acceptance": "Project state and task/issue data are versioned in GitHub; CI validates schema and workflow."
+        },
+        {
+          "milestone_id": "M2",
+          "name": "Douyin source intake verified",
+          "status": "PENDING",
+          "acceptance": "Two distinct Douyin sources have truthful source evidence, required metadata, and successful intake artifacts."
+        },
+        {
+          "milestone_id": "M3",
+          "name": "Long + Short production verified",
+          "status": "PENDING",
+          "acceptance": "Two distinct MP4 outputs pass media QC and visual/audio review."
+        },
+        {
+          "milestone_id": "M4",
+          "name": "Release readiness",
+          "status": "PENDING",
+          "acceptance": "Release audit passes; public upload remains an explicit owner-triggered action."
+        }
+      ],
+      "tasks": [],
+      "risks": [
+        "A public Douyin URL does not by itself establish permission to download, edit, or reuse footage.",
+        "Source discovery, actual MP4 download, production, and upload must each be evidenced separately.",
+        "GitHub Actions secrets and YouTube OAuth credentials require owner configuration and cannot be inferred."
+      ],
+      "dependencies": [
+        "GitHub Actions enabled",
+        "Required repository secrets configured by owner",
+        "Source evidence for each Douyin video",
+        "Speaker map reviewed by owner"
+      ],
+      "current_phase": "DEVELOPMENT",
+      "completed_work": [
+        "GitHub repository exists and is accessible to the connected GitHub integration.",
+        "Repository README and workflow inventory reviewed.",
+        "Existing pipeline documents Douyin-only source policy, source evidence gates, separate long/short sources, media QC, and manual public publishing."
+      ],
+      "current_work": [
+        "Integrating versioned project state and workspace CLI on an isolated branch."
+      ],
+      "pending_tasks": [
+        "Run repository CI on the integration branch.",
+        "Review actual GitHub Actions run and artifacts before marking source intake or production complete."
+      ],
+      "known_bugs": [],
+      "technical_decisions": [
+        {
+          "date": "2026-12-15",
+          "decision": "Keep Workspace integration on a dedicated branch; do not modify main or existing production workflows during initial rollout.",
+          "reason": "Preserve the current production path and make integration reviewable."
+        },
+        {
+          "date": "2026-12-15",
+          "decision": "Use version-controlled JSON as the cloud canonical state and a standard-library CLI; avoid paid database or external service dependencies.",
+          "reason": "Zero recurring cost, auditable history, portable backup and restore."
+        },
+        {
+          "date": "2026-12-15",
+          "decision": "Do not automate public YouTube publication as part of workspace synchronization.",
+          "reason": "Workspace sync is administrative; publication remains owner-controlled under the existing project policy."
+        }
+      ],
+      "last_verified_results": [
+        {
+          "date": "2026-12-15",
+          "check": "GitHub repository access",
+          "result": "PASS",
+          "evidence": "Repository metadata returned; connected account has push and admin permissions."
+        },
+        {
+          "date": "2026-12-15",
+          "check": "README and workflow inventory",
+          "result": "PASS",
+          "evidence": "README states Douyin-only production source, separate long/short source URLs, source evidence requirements, QC and manual publish gate."
+        }
+      ],
+      "user_decisions_required": [
+        "Configure any missing GitHub Actions secrets and approve public YouTube upload when release is ready."
+      ],
+      "target_completion": null,
+      "last_verified_commit": "5a5b3a89e6da10125ddacf1e9460613f3ea4f1ca"
+    }
+  ],
+  "issues": [],
+  "events": []
+}
