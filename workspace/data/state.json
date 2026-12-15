@@ -56,7 +56,33 @@
           "acceptance": "Release audit passes; public upload remains an explicit owner-triggered action."
         }
       ],
-      "tasks": [],
+      "tasks": [
+        {
+          "task_id": "TASK-WORKSPACE-01",
+          "name": "Create versioned Workspace state and CLI",
+          "assigned_role": "Platform Engineer",
+          "priority": "HIGH",
+          "status": "DONE",
+          "dependencies": [],
+          "acceptance_criteria": "Canonical project state is committed to GitHub and CLI dashboard/list/show commands work; task and issue guard rules are implemented.",
+          "acceptance_verified": true,
+          "test_result": "PASS",
+          "test_evidence": "Local Python 3.13 run: dashboard renders; 4 unit tests passed including invalid task completion and unverified issue closure guards."
+        },
+        {
+          "task_id": "TASK-WORKSPACE-02",
+          "name": "Verify GitHub Actions CI run",
+          "assigned_role": "QA Agent",
+          "priority": "HIGH",
+          "status": "IN_PROGRESS",
+          "dependencies": [
+            "TASK-WORKSPACE-01"
+          ],
+          "acceptance_criteria": "A GitHub Actions run on this branch completes successfully and its job steps are inspected.",
+          "acceptance_verified": false,
+          "test_result": "NOT_RUN"
+        }
+      ],
       "risks": [
         "A public Douyin URL does not by itself establish permission to download, edit, or reuse footage.",
         "Source discovery, actual MP4 download, production, and upload must each be evidenced separately.",
@@ -72,14 +98,16 @@
       "completed_work": [
         "GitHub repository exists and is accessible to the connected GitHub integration.",
         "Repository README and workflow inventory reviewed.",
-        "Existing pipeline documents Douyin-only source policy, source evidence gates, separate long/short sources, media QC, and manual public publishing."
+        "Existing pipeline documents Douyin-only source policy, source evidence gates, separate long/short sources, media QC, and manual public publishing.",
+        "Created versioned JSON project state, Python standard-library CLI, unit tests, and GitHub Actions validation workflow on workspace/cloud-persistence-v1."
       ],
       "current_work": [
-        "Integrating versioned project state and workspace CLI on an isolated branch."
+        "Waiting for a verifiable GitHub Actions CI run on the integration branch; production workflow remains untouched."
       ],
       "pending_tasks": [
-        "Run repository CI on the integration branch.",
-        "Review actual GitHub Actions run and artifacts before marking source intake or production complete."
+        "Run or trigger BQI Workspace CI from GitHub Actions for workspace/cloud-persistence-v1.",
+        "After CI passes, open a pull request for review; do not merge into main without approval.",
+        "Continue auditing source intake and actual media artifacts separately."
       ],
       "known_bugs": [],
       "technical_decisions": [
@@ -111,13 +139,31 @@
           "check": "README and workflow inventory",
           "result": "PASS",
           "evidence": "README states Douyin-only production source, separate long/short source URLs, source evidence requirements, QC and manual publish gate."
+        },
+        {
+          "date": "2026-12-15",
+          "check": "Workspace CLI and unit tests",
+          "result": "PASS",
+          "evidence": "Local execution of dashboard and 4 unit tests passed on Python 3.13."
+        },
+        {
+          "date": "2026-12-15",
+          "check": "GitHub branch persistence",
+          "result": "PASS",
+          "evidence": "All five files fetched successfully from workspace/cloud-persistence-v1; GitHub workflow file is present."
+        },
+        {
+          "date": "2026-12-15",
+          "check": "GitHub Actions remote CI",
+          "result": "NOT_RUN",
+          "evidence": "No workflow run was returned for the integration branch commit; remote CI success is not claimed."
         }
       ],
       "user_decisions_required": [
         "Configure any missing GitHub Actions secrets and approve public YouTube upload when release is ready."
       ],
       "target_completion": null,
-      "last_verified_commit": "5a5b3a89e6da10125ddacf1e9460613f3ea4f1ca"
+      "last_verified_commit": "959a9201cbbce03ca834269e7419c8de9043d06e"
     }
   ],
   "issues": [],
