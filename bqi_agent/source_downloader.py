@@ -115,6 +115,7 @@ def download_source_video(
             if video is None:
                 raise RuntimeError("Tải video không tạo ra tệp media hợp lệ.")
     except Exception as exc:
+        yt_dlp_error = f"{type(exc).__name__}: {exc}"
         error_text = str(exc).casefold()
         is_access_denied = (
             "http error 403" in error_text or "403 forbidden" in error_text
@@ -179,7 +180,7 @@ def download_source_video(
                 detail = f"; {socialkit_error}" if socialkit_error else ""
                 raise RuntimeError(
                     f"No public Douyin downloader returned a normal MP4. "
-                    f"yt-dlp: {exc}; public adapter: {socialkit_error or 'not attempted'}; "
+                    f"yt-dlp: {yt_dlp_error}; public adapter: {socialkit_error or 'not attempted'}; "
                     f"public UI fallback: {type(fallback_exc).__name__}: {fallback_exc}"
                 ) from fallback_exc
             video = Path(fallback["local_path"])
