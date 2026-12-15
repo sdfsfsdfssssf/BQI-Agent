@@ -1,20 +1,6 @@
 name: BQI Douyin Internal Review Intake
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'bqi_agent/savetik_ui_downloader.py'
-      - 'bqi_agent/source_downloader.py'
-      - 'scripts/douyin_source_intake.py'
-      - 'scripts/transcribe_source_intake.py'
-      - 'scripts/build_visual_review_board.py'
-      - 'scripts/build_source_evidence_review.py'
-      - 'requirements-intake.txt'
-      - 'tests/test_source_downloader.py'
-      - 'tests/test_douyin_source_intake.py'
-      - 'tests/test_transcribe_source_intake.py'
-      - '.github/workflows/douyin-internal-review.yml'
   workflow_dispatch:
     inputs:
       long_douyin_url:
@@ -67,10 +53,10 @@ jobs:
 
       - name: Download two distinct public Douyin candidates for internal review only
         env:
-          LONG_URL: ${{ inputs.long_douyin_url || 'https://www.douyin.com/video/7717292434492869951' }}
-          LONG_ID: ${{ inputs.long_douyin_video_id || '7717292434492869951' }}
-          SHORT_URL: ${{ inputs.short_douyin_url || 'https://www.douyin.com/video/7713488401223191827' }}
-          SHORT_ID: ${{ inputs.short_douyin_video_id || '7713488401223191827' }}
+          LONG_URL: ${{ inputs.long_douyin_url }}
+          LONG_ID: ${{ inputs.long_douyin_video_id }}
+          SHORT_URL: ${{ inputs.short_douyin_url }}
+          SHORT_ID: ${{ inputs.short_douyin_video_id }}
         run: |
           python scripts/douyin_source_intake.py \
             --long-url "$LONG_URL" --long-id "$LONG_ID" \
