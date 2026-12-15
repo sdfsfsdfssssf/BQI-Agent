@@ -10,6 +10,7 @@ PROVIDERS = (
     ("FetchPan", "https://fetchpan.com/downloaders/douyin", re.compile(r"download free", re.I)),
     ("Cunyinghe", "https://cunyinghe.com/en/douyin-video-download", re.compile(r"find files", re.I)),
     ("SaveTik", "https://savetik.io/vi/douyin-video-downloader", re.compile(r"download|tải xuống", re.I)),
+    ("VideoSpilot", "https://videospilot.com/douyin-downloader", re.compile(r"download|save|parse|tải|continue", re.I)),
 )
 
 
@@ -33,14 +34,25 @@ def _input(page):
 
 
 def _button(page, pattern):
-    items = page.get_by_role("button")
-    for i in range(min(items.count(), 60)):
-        item = items.nth(i)
-        try:
-            if item.is_visible() and item.is_enabled() and pattern.search((item.inner_text() or "").strip()):
-                return item
-        except Exception:
-            pass
+    selectors = ('button', '[role="button"]', 'input[type="submit"]',
+                 'input[type="button"]', 'button[type="submit"]')
+    for selector in selectors:
+        items = page.locator(selector)
+        for i in range(min(items.count(), 100)):
+            item = items.nth(i)
+            try:
+                if not item.is_visible() or not item.is_enabled():
+                    continue
+                label = " ".join(filter(None, (
+                    item.inner_text(),
+                    item.get_attribute("value"),
+                    item.get_attribute("aria-label"),
+                    item.get_attribute("title"),
+                ))).strip()
+                if pattern.search(label) or (selector == 'button[type="submit"]' and not label):
+                    return item
+            except Exception:
+                pass
     return None
 
 
@@ -196,7 +208,7 @@ def download_via_savetik_ui(source_url: str, expected_video_id: str, output_path
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.unlink(missing_ok=True)
     failures = []
-    gates = ("verify you are human", "checking your browser", "captcha", "turnstile", "access denied", "unusual traffic")
+    gates = ("verify you are human", "checking your browser", "captcha", "turnstile", "access denied", "unusual traffic", "complete the security check")
 
     # Prefer the source platform's own public page in an anonymous browser session.
     try:
@@ -223,22 +235,42 @@ def download_via_savetik_ui(source_url: str, expected_video_id: str, output_path
                 try:
                     page.goto(url, wait_until="domcontentloaded", timeout=60000)
                     page.locator("body").wait_for(state="visible", timeout=15000)
-                    page.wait_for_timeout(1000)
+                    page.wait_for_timeout(1500)
                     body = (page.locator("body").inner_text() or "").casefold()
                     if any(g in body for g in gates):
                         failures.append(f"{name}: verification/access gate; skipped")
                         continue
                     box = _input(page)
                     if box is None:
-                        failures.append(f"{name}: input not found")
+                        failures.append(f"{name}: input not found; title={page.title()!r}; url={page.url}")
                         continue
                     box.fill(source_url)
+                    # Some providers require a simple rights declaration. Do not tick it
+                    # automatically; skip rather than attest to rights the operator has not confirmed.
+                    text_now = (page.locator("body").inner_text() or "").casefold()
+                    rights_words = ("i own this video", "i have permission", "i have the rights",
+                                    "confirm you have the rights", "i am authorized")
+                    if any(term in text_now for term in rights_words):
+                        failures.append(f"{name}: explicit rights attestation required; skipped")
+                        continue
                     submit = _button(page, submit_re)
                     if submit is None:
-                        failures.append(f"{name}: normal submit button not found")
+                        submit = _button(page, re.compile(r"download|parse|fetch|submit|continue|tải|find", re.I))
+                    if submit is None:
+                        failures.append(f"{name}: submit control not found; title={page.title()!r}; url={page.url}")
                         continue
-                    submit.click()
-                    page.wait_for_timeout(5000)
+                    try:
+                        with page.expect_popup(timeout=1200) as popup_info:
+                            submit.click(timeout=5000)
+                        result_page = popup_info.value
+                        result_page.wait_for_load_state("domcontentloaded", timeout=15000)
+                        result_page.wait_for_timeout(3000)
+                        target_page = result_page
+                    except PlaywrightTimeoutError:
+                        submit.click(timeout=5000) if not page.url else None
+                        target_page = page
+                    target_page.wait_for_timeout(5000)
+                    page = target_page
                     body = (page.locator("body").inner_text() or "").casefold()
                     if any(g in body for g in gates):
                         failures.append(f"{name}: verification/access gate after submit; skipped")
