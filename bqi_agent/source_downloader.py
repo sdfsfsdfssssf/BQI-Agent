@@ -173,7 +173,15 @@ def download_source_video(
             # No private API, cookie reuse, CAPTCHA solving, or anti-bot bypass.
             from bqi_agent.savetik_ui_downloader import download_via_savetik_ui
             fallback_path = folder / "source.mp4"
-            fallback = download_via_savetik_ui(url, expected_id, fallback_path)
+            try:
+                fallback = download_via_savetik_ui(url, expected_id, fallback_path)
+            except Exception as fallback_exc:
+                detail = f"; {socialkit_error}" if socialkit_error else ""
+                raise RuntimeError(
+                    f"No public Douyin downloader returned a normal MP4. "
+                    f"yt-dlp: {exc}; public adapter: {socialkit_error or 'not attempted'}; "
+                    f"public UI fallback: {type(fallback_exc).__name__}: {fallback_exc}"
+                ) from fallback_exc
             video = Path(fallback["local_path"])
             savetik_used = bool(fallback.get("savetik_used", False))
             public_provider = str(fallback.get("public_provider") or "")
