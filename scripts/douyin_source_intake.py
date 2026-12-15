@@ -5,11 +5,11 @@ import hashlib
 import json
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
-# Ensure the repository root is importable when this file is run as a script in CI.
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
@@ -17,6 +17,11 @@ if str(PROJECT_ROOT) not in sys.path:
 from bqi_agent.source_downloader import download_source_video
 
 ALLOWED_HOSTS = {"douyin.com", "www.douyin.com", "v.douyin.com"}
+DOUYIN_APP_PLACEHOLDER_TEXT = (
+    "请前往抖音app观看",
+    "当前app不支持播放本视频",
+    "请前往抖音app搜索后继续观看",
+)
 
 
 def validate_input(label: str, url: str, video_id: str, rights_confirmed: bool, basis: str, review_only: bool = False) -> dict:
@@ -38,25 +43,18 @@ def validate_input(label: str, url: str, video_id: str, rights_confirmed: bool, 
     if match and match.group(1) != identifier:
         raise ValueError(f"{label}: video ID không khớp URL.")
     if review_only:
-        authorization_basis = "operator-instructed internal review only; creator reuse rights unverified; no publication"
         return {
-            "source_url": value,
-            "platform": "Douyin",
-            "source_video_id": identifier,
-            "download_authorized": False,
-            "internal_review_only": True,
-            "download_authorization_basis": authorization_basis,
+            "source_url": value, "platform": "Douyin", "source_video_id": identifier,
+            "download_authorized": False, "internal_review_only": True,
+            "download_authorization_basis": "operator-instructed internal review only; creator reuse rights unverified; no publication",
         }
     if rights_confirmed is not True:
         raise ValueError(f"{label}: cần xác nhận có quyền tải và tái sử dụng trước khi tải.")
     if len(str(basis or "").strip()) < 8:
         raise ValueError(f"{label}: cần ghi căn cứ quyền tải/tái sử dụng cụ thể.")
     return {
-        "source_url": value,
-        "platform": "Douyin",
-        "source_video_id": identifier,
-        "download_authorized": True,
-        "internal_review_only": False,
+        "source_url": value, "platform": "Douyin", "source_video_id": identifier,
+        "download_authorized": True, "internal_review_only": False,
         "download_authorization_basis": str(basis).strip(),
     }
 
@@ -67,6 +65,44 @@ def sha256_file(path: Path) -> str:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def validate_playable_douyin_content(path: Path) -> dict:
+    """Reject invalid MP4s and Douyin app-only placeholder clips masquerading as source footage."""
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_type",
+         "-of", "json", str(path)],
+        check=True, capture_output=True, text=True,
+    )
+    metadata = json.loads(probe.stdout or "{}")
+    streams = metadata.get("streams", [])
+    if not any(item.get("codec_type") == "video" for item in streams if isinstance(item, dict)):
+        raise ValueError("Tệp MP4 không có luồng hình ảnh.")
+    duration = float((metadata.get("format") or {}).get("duration") or 0)
+    if duration <= 0:
+        raise ValueError("Không xác định được thời lượng video hợp lệ.")
+
+    ocr_status = "not_available"
+    if shutil.which("tesseract"):
+        frame = path.with_name(path.stem + "-source-check.jpg")
+        try:
+            subprocess.run(
+                ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss",
+                 f"{min(1.0, duration / 2):.3f}", "-i", str(path),
+                 "-frames:v", "1", str(frame)],
+                check=True, capture_output=True, text=True,
+            )
+            ocr = subprocess.run(
+                ["tesseract", str(frame), "stdout", "-l", "chi_sim+eng"],
+                check=True, capture_output=True, text=True, timeout=30,
+            )
+            normalized = re.sub(r"\s+", "", ocr.stdout).casefold()
+            ocr_status = "checked"
+            if any(re.sub(r"\s+", "", phrase).casefold() in normalized for phrase in DOUYIN_APP_PLACEHOLDER_TEXT):
+                raise ValueError("Tệp tải về chỉ là màn hình yêu cầu mở Douyin App, không phải footage gốc; đã loại.")
+        finally:
+            frame.unlink(missing_ok=True)
+    return {"duration_seconds": round(duration, 3), "placeholder_ocr": ocr_status}
 
 
 def ingest_pair(args: argparse.Namespace) -> dict:
@@ -94,12 +130,14 @@ def ingest_pair(args: argparse.Namespace) -> dict:
             source = Path(result["local_path"])
             if not source.is_file() or source.stat().st_size <= 0:
                 raise ValueError("Không tạo ra tệp video hợp lệ.")
+            quality = validate_playable_douyin_content(source)
             shutil.copy2(source, destination)
             assets.append({
                 "format": label, "platform": "Douyin", "source_url": evidence["source_url"],
                 "source_video_id": evidence["source_video_id"], "filename": filename,
                 "size_bytes": destination.stat().st_size, "sha256": sha256_file(destination),
-                "duration_seconds": result.get("duration_seconds"),
+                "duration_seconds": quality["duration_seconds"],
+                "placeholder_ocr": quality["placeholder_ocr"],
                 "download_method": result.get("download_method"),
                 "download_authorization_basis": evidence["download_authorization_basis"],
                 "rights_review_status": result.get("rights_review_status", "unknown"),
@@ -124,7 +162,7 @@ def ingest_pair(args: argparse.Namespace) -> dict:
 
     status = "downloaded_two_distinct_sources" if len(assets) == 2 else ("partial" if assets else "failed")
     manifest = {
-        "version": 2, "source_policy": "douyin_only", "status": status,
+        "version": 3, "source_policy": "douyin_only", "status": status,
         "rights_confirmation": "not_confirmed_internal_review_only" if getattr(args, "review_only", False) else "operator_attested_for_this_manual_run",
         "production_use_approved": not getattr(args, "review_only", False) and len(assets) == 2,
         "assets": assets, "failures": failures,
@@ -148,8 +186,6 @@ def main() -> int:
     parser.add_argument("--output-dir", default="source-intake")
     args = parser.parse_args()
     manifest = ingest_pair(args)
-    # A manifest is always retained for diagnostics, but a run with zero
-    # downloaded MP4 files must be reported as a failed intake in CI.
     return 0 if manifest.get("assets") else 1
 
 
