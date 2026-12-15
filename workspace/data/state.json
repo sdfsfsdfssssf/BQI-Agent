@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "workspace": "BQI.P11 CLOUD WORKSPACE",
-  "updated_at": "2026-12-15T00:00:00Z",
+  "updated_at": "2026-12-15T04:45:00Z",
   "projects": [
     {
       "project_id": "BQI-001",
@@ -102,12 +102,12 @@
         "Created versioned JSON project state, Python standard-library CLI, unit tests, and GitHub Actions validation workflow on workspace/cloud-persistence-v1."
       ],
       "current_work": [
-        "Waiting for a verifiable GitHub Actions CI run on the integration branch; production workflow remains untouched."
+        "Remote GitHub Actions CI must be triggered and its result inspected."
       ],
       "pending_tasks": [
-        "Run or trigger BQI Workspace CI from GitHub Actions for workspace/cloud-persistence-v1.",
-        "After CI passes, open a pull request for review; do not merge into main without approval.",
-        "Continue auditing source intake and actual media artifacts separately."
+        "Run BQI Workspace CI from GitHub Actions UI on workspace/cloud-persistence-v1; inspect job steps and logs.",
+        "After remote CI passes, open a pull request for review; do not merge without owner approval.",
+        "Continue source-intake and media-artifact verification using actual workflow outputs."
       ],
       "known_bugs": [],
       "technical_decisions": [
@@ -163,7 +163,7 @@
         "Configure any missing GitHub Actions secrets and approve public YouTube upload when release is ready."
       ],
       "target_completion": null,
-      "last_verified_commit": "959a9201cbbce03ca834269e7419c8de9043d06e"
+      "last_verified_commit": "3dd5fe4f9e19eeeb33e5beea9a33919976d7a25c"
     }
   ],
   "issues": [],
