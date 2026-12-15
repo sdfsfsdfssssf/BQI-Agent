@@ -20,6 +20,20 @@ class DouyinSourceIntakeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "không khớp URL"):
             validate_input("long", "https://www.douyin.com/video/1234567890", "1234567891", True, "I own this")
 
+    def test_validates_douyin_modal_id_query(self):
+        accepted = validate_input(
+            "long", "https://www.douyin.com/jingxuan?modal_id=1234567890",
+            "1234567890", False, "", review_only=True,
+        )
+        self.assertEqual(accepted["source_video_id"], "1234567890")
+
+    def test_rejects_douyin_modal_id_mismatch(self):
+        with self.assertRaisesRegex(ValueError, "không khớp URL"):
+            validate_input(
+                "long", "https://www.douyin.com/jingxuan?modal_id=1234567890",
+                "1234567891", False, "", review_only=True,
+            )
+
     def test_rejects_duplicate_long_and_short_sources(self):
         args = argparse.Namespace(
             long_url="https://www.douyin.com/video/1234567890",
