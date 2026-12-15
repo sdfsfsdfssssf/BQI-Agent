@@ -79,6 +79,107 @@ def _direct_mp4_links(page):
     return list(dict.fromkeys(found))
 
 
+def _download_from_public_douyin_page(source_url: str, video_id: str, dest: Path) -> dict | None:
+    """Read media exposed by a normal public Douyin page in an anonymous browser session."""
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        try:
+            context = browser.new_context(
+                locale="zh-CN",
+                user_agent=("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                            "AppleWebKit/537.36 (KHTML, like Gecko) "
+                            "Chrome/140.0.0.0 Safari/537.36"),
+                accept_downloads=True,
+            )
+            page = context.new_page()
+            details = []
+
+            def capture(response):
+                if "aweme/v1/web/aweme/detail" not in response.url:
+                    return
+                try:
+                    payload = response.json()
+                    detail = payload.get("aweme_detail")
+                    if detail:
+                        details.append(detail)
+                except Exception:
+                    pass
+
+            page.on("response", capture)
+            page.goto(f"https://www.douyin.com/video/{video_id}",
+                      wait_until="domcontentloaded", timeout=60000)
+            page.wait_for_timeout(1200)
+
+            # Close a visible login prompt only; never enter credentials or bypass a gate.
+            for selector in ('button[aria-label="Close"]', 'button[aria-label="关闭"]',
+                             '[class*="login"] button[class*="close"]',
+                             '[class*="Login"] button[class*="close"]'):
+                try:
+                    close = page.locator(selector).first
+                    if close.is_visible() and close.is_enabled():
+                        close.click(timeout=1500)
+                        break
+                except Exception:
+                    pass
+
+            body = (page.locator("body").inner_text() or "").casefold()
+            if any(term in body for term in (
+                "verify you are human", "captcha", "turnstile",
+                "access denied", "unusual traffic", "内容不可见", "作品已删除"
+            )):
+                context.close()
+                return None
+
+            for _ in range(20):
+                if details:
+                    break
+                page.wait_for_timeout(1000)
+
+            if not details:
+                context.close()
+                return None
+
+            detail = details[-1]
+            video = detail.get("video") or {}
+            candidates = []
+            for rate in video.get("bit_rate") or []:
+                try:
+                    candidates.append((int(rate.get("bit_rate") or 0),
+                                       rate.get("play_addr", {}).get("url_list") or []))
+                except Exception:
+                    pass
+            candidates.sort(key=lambda pair: pair[0], reverse=True)
+            urls = [u for _, group in candidates for u in group]
+            urls.extend((video.get("play_addr") or {}).get("url_list") or [])
+
+            for media_url in urls:
+                try:
+                    response = context.request.get(
+                        media_url,
+                        headers={"Referer": "https://www.douyin.com/"},
+                        timeout=120000,
+                    )
+                    data = response.body() if response.status == 200 else b""
+                    if len(data) >= 1024 and b"ftyp" in data[:128]:
+                        dest.write_bytes(data)
+                        context.close()
+                        return {
+                            "local_path": str(dest),
+                            "download_method": "Douyin public page guest browser",
+                            "suggested_filename": f"douyin-{video_id}.mp4",
+                            "savetik_used": False,
+                            "public_provider": "Douyin public page",
+                        }
+                except Exception:
+                    continue
+            context.close()
+            return None
+        finally:
+            browser.close()
+
+
 def download_via_savetik_ui(source_url: str, expected_video_id: str, output_path: str | Path) -> dict:
     """Try public downloader forms through visible UI and public direct MP4 links only."""
     parsed = urlsplit(source_url)
@@ -96,6 +197,14 @@ def download_via_savetik_ui(source_url: str, expected_video_id: str, output_path
     dest.unlink(missing_ok=True)
     failures = []
     gates = ("verify you are human", "checking your browser", "captcha", "turnstile", "access denied", "unusual traffic")
+
+    # Prefer the source platform's own public page in an anonymous browser session.
+    try:
+        guest = _download_from_public_douyin_page(source_url, expected_video_id, dest)
+        if guest:
+            return guest
+    except Exception as exc:
+        failures.append(f"Douyin public page: {type(exc).__name__}: {exc}")
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
