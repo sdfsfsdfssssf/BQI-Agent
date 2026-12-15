@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
@@ -40,8 +40,12 @@ def validate_input(label: str, url: str, video_id: str, rights_confirmed: bool, 
     if not re.fullmatch(r"\d{8,30}", identifier):
         raise ValueError(f"{label}: video ID phải gồm 8–30 chữ số.")
     match = re.search(r"/video/(\d{8,30})(?:/|$)", parsed.path)
-    if match and match.group(1) != identifier:
+    query_id = (parse_qs(parsed.query).get("modal_id") or [""])[0]
+    embedded_id = match.group(1) if match else query_id
+    if embedded_id and embedded_id != identifier:
         raise ValueError(f"{label}: video ID không khớp URL.")
+    if query_id and not re.fullmatch(r"\d{8,30}", query_id):
+        raise ValueError(f"{label}: modal_id trong URL không hợp lệ.")
     if review_only:
         return {
             "source_url": value, "platform": "Douyin", "source_video_id": identifier,
