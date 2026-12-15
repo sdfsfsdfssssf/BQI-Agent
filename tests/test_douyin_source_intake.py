@@ -84,6 +84,32 @@ class DouyinSourceIntakeTests(unittest.TestCase):
                     ingest_pair(args)
             self.assertFalse((Path(tmp) / "long.mp4").exists())
 
+    def test_continues_to_short_when_long_download_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def fake_download(evidence, output_dir):
+                if evidence["source_video_id"] == "1234567890":
+                    raise RuntimeError("simulated long source failure")
+                folder = Path(output_dir)
+                folder.mkdir(parents=True, exist_ok=True)
+                path = folder / "source.mp4"
+                path.write_bytes(b"valid short bytes")
+                return {"local_path": str(path), "video_id": evidence["source_video_id"],
+                        "duration_seconds": 18, "download_method": "test fake"}
+            args = argparse.Namespace(
+                long_url="https://www.douyin.com/video/1234567890", long_id="1234567890",
+                short_url="https://www.douyin.com/video/9876543210", short_id="9876543210",
+                rights_confirmed=False, long_rights_basis="", short_rights_basis="",
+                review_only=True, output_dir=tmp,
+            )
+            with patch("scripts.douyin_source_intake.download_source_video", side_effect=fake_download) as mocked:
+                manifest = ingest_pair(args)
+            self.assertEqual(mocked.call_count, 2)
+            self.assertEqual(manifest["status"], "partial")
+            self.assertEqual([a["format"] for a in manifest["assets"]], ["short"])
+            self.assertEqual(manifest["failures"][0]["format"], "long")
+            self.assertTrue((Path(tmp) / "short.mp4").is_file())
+            self.assertFalse((Path(tmp) / "long.mp4").exists())
+
     def test_review_only_records_unverified_rights(self):
         result = validate_input(
             "long",
