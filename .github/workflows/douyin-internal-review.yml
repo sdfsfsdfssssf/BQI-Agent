@@ -64,14 +64,13 @@ jobs:
           python -m playwright install --with-deps chromium
           ffmpeg -version | head -n 1
           tesseract --list-langs
-          tesseract --list-langs
 
       - name: Download two distinct public Douyin candidates for internal review only
         env:
-          LONG_URL: ${{ inputs.long_douyin_url || 'https://www.douyin.com/video/7682721345868399587' }}
-          LONG_ID: ${{ inputs.long_douyin_video_id || '7682721345868399587' }}
-          SHORT_URL: ${{ inputs.short_douyin_url || 'https://www.douyin.com/video/7718263649155943699' }}
-          SHORT_ID: ${{ inputs.short_douyin_video_id || '7718263649155943699' }}
+          LONG_URL: ${{ inputs.long_douyin_url || 'https://www.douyin.com/video/7717292434492869951' }}
+          LONG_ID: ${{ inputs.long_douyin_video_id || '7717292434492869951' }}
+          SHORT_URL: ${{ inputs.short_douyin_url || 'https://www.douyin.com/video/7713488401223191827' }}
+          SHORT_ID: ${{ inputs.short_douyin_video_id || '7713488401223191827' }}
         run: |
           python scripts/douyin_source_intake.py \
             --long-url "$LONG_URL" --long-id "$LONG_ID" \
