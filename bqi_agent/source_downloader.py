@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 SUPPORTED_HOSTS = {"douyin.com", "www.douyin.com", "v.douyin.com"}
 MEDIA_EXTENSIONS = {".mp4", ".mov", ".mkv", ".webm"}
@@ -37,6 +37,14 @@ def _validate_evidence(evidence: dict[str, Any]) -> str:
             "Nguồn footage sản xuất chỉ chấp nhận link HTTPS Douyin công khai; "
             "không có thông tin đăng nhập; không chấp nhận cổng tùy chỉnh hoặc fragment."
         )
+    path_match = re.search(r"/video/(\\d{8,30})(?:/|$)", parsed.path)
+    query_id = (parse_qs(parsed.query).get("modal_id") or [""])[0]
+    embedded_id = path_match.group(1) if path_match else query_id
+    supplied_id = str(evidence.get("source_video_id") or "").strip()
+    if embedded_id and supplied_id and embedded_id != supplied_id:
+        raise ValueError("BLOCKED: Douyin video ID trong source evidence không khớp URL.")
+    if query_id and not re.fullmatch(r"\\d{8,30}", query_id):
+        raise ValueError("BLOCKED: modal_id trong Douyin URL không hợp lệ.")
     review_only = evidence.get("internal_review_only") is True
     if review_only:
         basis = str(evidence.get("download_authorization_basis") or "").strip()
