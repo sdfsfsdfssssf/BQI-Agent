@@ -35,7 +35,7 @@ permissions:
 
 concurrency:
   group: bqi-douyin-internal-review-intake
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   review-only-intake:
