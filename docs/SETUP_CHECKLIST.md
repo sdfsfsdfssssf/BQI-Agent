@@ -79,3 +79,8 @@ Không có cách hợp lệ để tự tạo thay chủ sở hữu OAuth token, 
 - Nếu thiếu source evidence cơ bản hoặc speaker map đủ cho từng nhân vật, workflow vẫn chạy nghiên cứu trend hằng ngày, tạo plan và phiếu rà soát phụ đề công khai (nếu có), lưu artifact để tiếp tục xử lý; bỏ qua FFmpeg/TTS/tải nguồn/dựng video và tuyệt đối không đăng. Gói duyệt được nhập theo từng lần chạy thủ công sau khi đã kiểm tra artifact; lịch hằng ngày không thể tự tạo phê duyệt. Preflight chạy trước khi cài các dependency media nặng. Unit test chạy riêng ở CI khi có commit, không làm chậm lịch sản xuất hằng ngày.
 - Nếu VieNeu-TTS hoặc speaker mapping lỗi, pipeline dừng sản xuất; không tự hạ chất lượng bằng eSpeak giọng mặc định. Mục tiêu giọng tự nhiên theo từng nhân vật không được thay bằng fallback chất lượng thấp.
 - Push commit lên `main` chỉ chạy unit-test CI, không kích hoạt sản xuất video. Workflow sản xuất chỉ chạy theo lịch hằng ngày hoặc khi chạy thủ công; chạy thủ công mặc định không đăng, chỉ đăng khi bật input `publish`. Lịch hằng ngày chỉ đăng khi tất cả cổng kiểm tra đạt.
+
+
+## 7. Chạy kiểm tra nguồn Douyin
+
+Workflow `BQI Douyin Internal Review Intake` chỉ chạy thủ công từ GitHub Actions, không tự gọi các ID mẫu khi có commit code. Khi chạy, nhập hai URL Douyin công khai khác nhau và ID tương ứng. URL dạng `/video/ID` hoặc `?modal_id=ID` đều được đối chiếu ID trước khi tải. Nếu Douyin trả 403/cookie wall, workflow dừng nguồn đó, lưu manifest lỗi và không thử né hạn chế truy cập. CI và unit tests tiếp tục chạy độc lập khi commit.
