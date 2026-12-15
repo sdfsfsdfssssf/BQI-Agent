@@ -57,21 +57,22 @@ jobs:
             requirements-production.txt
             requirements-translation.txt
 
-      - name: Install FFmpeg and browser downloader
+      - name: Install FFmpeg, OCR and browser downloader
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ffmpeg
+          sudo apt-get install -y --no-install-recommends ffmpeg tesseract-ocr tesseract-ocr-chi-sim
           python -m pip install --disable-pip-version-check -r requirements-intake.txt
           python -m pip install --disable-pip-version-check -r requirements-production.txt
           python -m playwright install --with-deps chromium
           ffmpeg -version | head -n 1
+          tesseract --list-langs
 
       - name: Download two distinct public Douyin candidates for internal review only
         env:
-          LONG_URL: ${{ inputs.long_douyin_url || 'https://www.douyin.com/video/7567256882403953983' }}
-          LONG_ID: ${{ inputs.long_douyin_video_id || '7567256882403953983' }}
-          SHORT_URL: ${{ inputs.short_douyin_url || 'https://www.douyin.com/video/7711313161558773034' }}
-          SHORT_ID: ${{ inputs.short_douyin_video_id || '7711313161558773034' }}
+          LONG_URL: ${{ inputs.long_douyin_url || 'https://www.douyin.com/jingxuan?modal_id=7705474025220246834' }}
+          LONG_ID: ${{ inputs.long_douyin_video_id || '7705474025220246834' }}
+          SHORT_URL: ${{ inputs.short_douyin_url || 'https://www.douyin.com/jingxuan?modal_id=7718592264155191801' }}
+          SHORT_ID: ${{ inputs.short_douyin_video_id || '7718592264155191801' }}
         run: |
           python scripts/douyin_source_intake.py \
             --long-url "$LONG_URL" --long-id "$LONG_ID" \
@@ -125,6 +126,7 @@ jobs:
           {
             echo "## BQI Douyin internal review intake"
             echo "- Long and Short sources are processed independently; any successfully downloaded MP4 is inspected even if its pair fails."
+            echo "- Douyin App-only placeholder downloads are rejected by OCR before they can be counted as footage."
             echo "- Silent or ASR-failed footage is retained for visual-only review; no dialogue is invented."
             echo "- Creator reuse rights remain unverified."
             echo "- This artifact is for internal review only; production use and public upload are not approved."
