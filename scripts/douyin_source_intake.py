@@ -78,58 +78,59 @@ def ingest_pair(args: argparse.Namespace) -> dict:
     root = Path(args.output_dir)
     root.mkdir(parents=True, exist_ok=True)
     assets = []
-    for label, evidence, filename in (
-        ("long", long, "long.mp4"),
-        ("short", short, "short.mp4"),
-    ):
+    failures = []
+    for label, evidence, filename in (("long", long, "long.mp4"), ("short", short, "short.mp4")):
         work = root / f".download-{label}"
-        result = download_source_video(evidence, work)
-        returned_id = str(result.get("video_id") or "").strip()
-        if returned_id != evidence["source_video_id"]:
-            shutil.rmtree(work, ignore_errors=True)
-            raise ValueError(
-                f"{label}: ID Douyin trả về sau tải ({returned_id or 'missing'}) "
-                f"không khớp ID yêu cầu ({evidence['source_video_id']}); đã từ chối nhận tệp."
-            )
-        source = Path(result["local_path"])
-        if not source.is_file() or source.stat().st_size <= 0:
-            shutil.rmtree(work, ignore_errors=True)
-            raise ValueError(f"{label}: yt-dlp không tạo ra tệp video hợp lệ.")
         destination = root / filename
-        shutil.copy2(source, destination)
-        assets.append({
-            "format": label,
-            "platform": "Douyin",
-            "source_url": evidence["source_url"],
-            "source_video_id": evidence["source_video_id"],
-            "filename": filename,
-            "size_bytes": destination.stat().st_size,
-            "sha256": sha256_file(destination),
-            "duration_seconds": result.get("duration_seconds"),
-            "download_method": result.get("download_method"),
-            "download_authorization_basis": evidence["download_authorization_basis"],
-            "rights_review_status": result.get("rights_review_status", "unknown"),
-            "production_use_approved": result.get("production_use_approved", False),
-        })
-        shutil.rmtree(work, ignore_errors=True)
+        destination.unlink(missing_ok=True)
+        try:
+            result = download_source_video(evidence, work)
+            returned_id = str(result.get("video_id") or "").strip()
+            if returned_id != evidence["source_video_id"]:
+                raise ValueError(
+                    f"ID Douyin trả về ({returned_id or 'missing'}) không khớp ID yêu cầu "
+                    f"({evidence['source_video_id']}); từ chối tệp."
+                )
+            source = Path(result["local_path"])
+            if not source.is_file() or source.stat().st_size <= 0:
+                raise ValueError("Không tạo ra tệp video hợp lệ.")
+            shutil.copy2(source, destination)
+            assets.append({
+                "format": label, "platform": "Douyin", "source_url": evidence["source_url"],
+                "source_video_id": evidence["source_video_id"], "filename": filename,
+                "size_bytes": destination.stat().st_size, "sha256": sha256_file(destination),
+                "duration_seconds": result.get("duration_seconds"),
+                "download_method": result.get("download_method"),
+                "download_authorization_basis": evidence["download_authorization_basis"],
+                "rights_review_status": result.get("rights_review_status", "unknown"),
+                "production_use_approved": result.get("production_use_approved", False),
+                "status": "downloaded",
+            })
+        except Exception as exc:
+            destination.unlink(missing_ok=True)
+            failures.append({"format": label, "source_video_id": evidence["source_video_id"],
+                             "source_url": evidence["source_url"], "status": "failed",
+                             "error": f"{type(exc).__name__}: {exc}"})
+            print(f"[WARN] {label}: nguồn này thất bại; vẫn tiếp tục nguồn còn lại: {exc}", file=sys.stderr)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
 
-    if assets[0]["sha256"] == assets[1]["sha256"]:
+    if len(assets) == 2 and assets[0]["sha256"] == assets[1]["sha256"]:
         for asset in assets:
             (root / asset["filename"]).unlink(missing_ok=True)
-        raise ValueError("Hai URL trả về cùng nội dung tệp; từ chối dùng chung nguồn cho hai định dạng.")
+        assets = []
+        failures.append({"format": "pair", "status": "failed",
+                         "error": "Hai URL trả về cùng nội dung tệp; đã loại cả hai."})
 
+    status = "downloaded_two_distinct_sources" if len(assets) == 2 else ("partial" if assets else "failed")
     manifest = {
-        "version": 1,
-        "source_policy": "douyin_only",
-        "status": "downloaded_from_two_distinct_public_douyin_urls",
+        "version": 2, "source_policy": "douyin_only", "status": status,
         "rights_confirmation": "not_confirmed_internal_review_only" if getattr(args, "review_only", False) else "operator_attested_for_this_manual_run",
-        "production_use_approved": not getattr(args, "review_only", False),
-        "assets": assets,
+        "production_use_approved": not getattr(args, "review_only", False) and len(assets) == 2,
+        "assets": assets, "failures": failures,
         "notice": "Tải thành công không thay thế việc kiểm tra nội dung, giấy phép, quyền âm thanh/hình ảnh hoặc duyệt biên tập.",
     }
-    (root / "douyin-intake-manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    (root / "douyin-intake-manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(manifest, ensure_ascii=False, indent=2))
     return manifest
 
