@@ -1,3 +1,4 @@
 faster-whisper>=1.1.0,<2.0.0
 av>=15,<19
 playwright>=1.50,<2
+social-media-toolkit @ git+https://github.com/risingjerry/social-media-toolkit.git@v0.4.1
