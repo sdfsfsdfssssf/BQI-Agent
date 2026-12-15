@@ -80,9 +80,11 @@ class DouyinSourceIntakeTests(unittest.TestCase):
                 output_dir=tmp,
             )
             with patch("scripts.douyin_source_intake.download_source_video", side_effect=fake_download):
-                with self.assertRaisesRegex(ValueError, "ID Douyin trả về sau tải"):
-                    ingest_pair(args)
+                manifest = ingest_pair(args)
+            self.assertEqual(manifest["status"], "failed")
+            self.assertEqual(len(manifest["failures"]), 2)
             self.assertFalse((Path(tmp) / "long.mp4").exists())
+            self.assertFalse((Path(tmp) / "short.mp4").exists())
 
     def test_continues_to_short_when_long_download_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
