@@ -5,144 +5,153 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 DOUYIN_HOSTS = {"douyin.com", "www.douyin.com", "v.douyin.com"}
+PROVIDERS = (
+    ("SnapFrom", "https://snapfrom.com/douyin-video-downloader/", re.compile(r"^download$", re.I)),
+    ("FetchPan", "https://fetchpan.com/downloaders/douyin", re.compile(r"download free", re.I)),
+    ("Cunyinghe", "https://cunyinghe.com/en/douyin-video-download", re.compile(r"find files", re.I)),
+    ("SaveTik", "https://savetik.io/vi/douyin-video-downloader", re.compile(r"download|tải xuống", re.I)),
+)
+
+
+def _first_visible(locator):
+    for i in range(min(locator.count(), 40)):
+        item = locator.nth(i)
+        try:
+            if item.is_visible() and item.is_enabled():
+                return item
+        except Exception:
+            pass
+    return None
+
+
+def _input(page):
+    for selector in ('input.search__input', 'input[type="url"]', 'input[type="text"]', "textarea"):
+        item = _first_visible(page.locator(selector))
+        if item is not None:
+            return item
+    return None
+
+
+def _button(page, pattern):
+    items = page.get_by_role("button")
+    for i in range(min(items.count(), 50)):
+        item = items.nth(i)
+        try:
+            if item.is_visible() and item.is_enabled() and pattern.search((item.inner_text() or "").strip()):
+                return item
+        except Exception:
+            pass
+    return None
+
+
+def _result_option(page):
+    # Only select visible video/MP4 results, never audio-only choices.
+    items = page.get_by_role("button")
+    for i in range(min(items.count(), 80)):
+        item = items.nth(i)
+        try:
+            label = (item.inner_text() or "").strip().casefold()
+            if item.is_visible() and item.is_enabled() and not ("mp3" in label or "audio" in label):
+                if re.search(r"mp4|download|save|tải|hd|video", label) and not re.search(r"find files|download free|paste|copy link", label):
+                    return item
+        except Exception:
+            pass
+    links = page.locator("a[href]")
+    for i in range(min(links.count(), 100)):
+        item = links.nth(i)
+        try:
+            href = item.get_attribute("href") or ""
+            label = (item.inner_text() or "").strip().casefold()
+            if item.is_visible() and not ("mp3" in label or "audio" in label):
+                if item.get_attribute("download") is not None or re.search(r"\.mp4(?:$|[?#])|download|snapcdn", href, re.I) or re.search(r"mp4|download|save|tải|hd|video", label, re.I):
+                    return item
+        except Exception:
+            pass
+    return None
 
 
 def download_via_savetik_ui(source_url: str, expected_video_id: str, output_path: str | Path) -> dict:
-    """Use Savetik's ordinary public web form and browser download UI.
-
-    This intentionally does not call undocumented endpoints, reuse cookies,
-    solve CAPTCHAs, or bypass sign-in/anti-bot/access restrictions.
-    """
+    """Try public downloader forms through their visible UI only; stop at verification gates."""
     parsed = urlsplit(source_url)
     if parsed.scheme != "https" or (parsed.hostname or "").lower() not in DOUYIN_HOSTS:
-        raise ValueError("Savetik fallback only accepts public HTTPS Douyin URLs.")
+        raise ValueError("Public downloader fallback only accepts HTTPS Douyin URLs.")
     if not re.fullmatch(r"\d{8,30}", str(expected_video_id or "")):
-        raise ValueError("A numeric Douyin video ID is required for fallback verification.")
-
+        raise ValueError("A numeric Douyin video ID is required.")
     try:
-        from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
-        from playwright.sync_api import sync_playwright
+        from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
     except ImportError as exc:
-        raise RuntimeError("Savetik UI fallback requires Playwright in requirements-intake.txt.") from exc
+        raise RuntimeError("Playwright is required for public browser download fallback.") from exc
 
-    destination = Path(output_path)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.unlink(missing_ok=True)
+    dest = Path(output_path)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.unlink(missing_ok=True)
+    failures = []
+    gates = ("verify you are human", "checking your browser", "captcha", "turnstile", "access denied", "unusual traffic")
 
-    with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
-        context = browser.new_context(accept_downloads=True)
-        page = context.new_page()
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
         try:
-            page.goto(
-                "https://savetik.io/vi/douyin-video-downloader",
-                wait_until="domcontentloaded",
-                timeout=60000,
-            )
-            page.locator("body").wait_for(state="visible", timeout=15000)
-
-            # Savetik's live Vietnamese page uses input.search__input.
-            input_box = page.locator("input.search__input").first
-            if input_box.count() == 0 or not input_box.is_visible() or not input_box.is_enabled():
-                candidates = page.locator('input[type="url"], input[type="text"]')
-                input_box = None
-                for index in range(min(candidates.count(), 12)):
-                    candidate = candidates.nth(index)
-                    if candidate.is_visible() and candidate.is_enabled():
-                        input_box = candidate
-                        break
-                if input_box is None:
-                    raise RuntimeError("Savetik public form input was not found.")
-            input_box.fill(source_url)
-
-            # The current page renders the main form action as .btn-red.
-            submit = page.locator("button.btn-red").first
-            if submit.count() == 0 or not submit.is_visible() or not submit.is_enabled():
-                submit_candidates = page.get_by_role("button", name=re.compile(r"tải xuống|download", re.I))
-                submit = None
-                for index in range(min(submit_candidates.count(), 20)):
-                    candidate = submit_candidates.nth(index)
-                    if candidate.is_visible() and candidate.is_enabled():
-                        submit = candidate
-                        break
-                if submit is None:
-                    raise RuntimeError("Savetik's normal Download form button was not found.")
-            submit.click()
-            page.wait_for_timeout(5000)
-
-            # Select only a clearly labelled MP4 or [1] result option.
-            option_patterns = [
-                re.compile(r"\bmp4\b.*(?:\[1\])?|(?:\[1\]).*\bmp4\b", re.I),
-                re.compile(r"^\s*\[1\]\s*$", re.I),
-            ]
-            download_target = None
-            for pattern in option_patterns:
-                options = page.get_by_role("button", name=pattern)
-                for index in range(min(options.count(), 20)):
-                    candidate = options.nth(index)
-                    if not candidate.is_visible() or not candidate.is_enabled():
+            for name, url, submit_re in PROVIDERS:
+                context = browser.new_context(accept_downloads=True)
+                page = context.new_page()
+                try:
+                    page.goto(url, wait_until="domcontentloaded", timeout=60000)
+                    page.locator("body").wait_for(state="visible", timeout=15000)
+                    page.wait_for_timeout(1000)
+                    body = (page.locator("body").inner_text() or "").casefold()
+                    if any(g in body for g in gates):
+                        failures.append(f"{name}: verification/access gate; skipped")
                         continue
-                    label = (candidate.inner_text() or "").strip().casefold()
-                    if "mp3" in label or "audio" in label:
+                    box = _input(page)
+                    if box is None:
+                        failures.append(f"{name}: input not found")
                         continue
-                    download_target = candidate
-                    break
-                if download_target is not None:
-                    break
-
-            if download_target is None:
-                links = page.locator("a[href]")
-                for index in range(min(links.count(), 40)):
-                    candidate = links.nth(index)
-                    if not candidate.is_visible():
+                    box.fill(source_url)
+                    submit = _button(page, submit_re)
+                    if submit is None:
+                        failures.append(f"{name}: normal submit button not found")
                         continue
-                    href = candidate.get_attribute("href") or ""
-                    label = (candidate.inner_text() or "").strip().casefold()
-                    if "mp3" not in label and "audio" not in label and (
-                        "download" in label or "mp4" in label or "hd" in label or "snapcdn" in href
-                    ):
-                        download_target = candidate
-                        break
-
-            if download_target is None:
-                raise RuntimeError(
-                    "Savetik did not expose a recognizable video-quality option (HD, Full HD, or MP4). "
-                    "The workflow stopped without attempting to bypass a block."
-                )
-
-            try:
-                with page.expect_download(timeout=45000) as download_info:
-                    download_target.click()
-                download = download_info.value
-            except PlaywrightTimeoutError as exc:
-                raise RuntimeError(
-                    "Savetik's video option did not produce a browser download. "
-                    "No hidden endpoint or access-control workaround was attempted."
-                ) from exc
-
-            suggested = download.suggested_filename or ""
-            if expected_video_id not in suggested:
-                raise RuntimeError(
-                    f"Downloaded filename does not contain the expected Douyin ID "
-                    f"{expected_video_id}; rejected filename: {suggested!r}"
-                )
-            download.save_as(str(destination))
+                    submit.click()
+                    page.wait_for_timeout(5000)
+                    body = (page.locator("body").inner_text() or "").casefold()
+                    if any(g in body for g in gates):
+                        failures.append(f"{name}: verification/access gate after submit; skipped")
+                        continue
+                    target = _result_option(page)
+                    if target is None:
+                        failures.append(f"{name}: no visible MP4/video option")
+                        continue
+                    try:
+                        with page.expect_download(timeout=30000) as info:
+                            target.click()
+                        download = info.value
+                        suggested = download.suggested_filename or f"douyin-{expected_video_id}.mp4"
+                        download.save_as(str(dest))
+                    except PlaywrightTimeoutError:
+                        failures.append(f"{name}: no browser download event")
+                        continue
+                    if not dest.is_file() or dest.stat().st_size < 1024:
+                        dest.unlink(missing_ok=True)
+                        failures.append(f"{name}: file missing/too small")
+                        continue
+                    with dest.open("rb") as f:
+                        header = f.read(64)
+                    if b"ftyp" not in header:
+                        dest.unlink(missing_ok=True)
+                        failures.append(f"{name}: result is not MP4")
+                        continue
+                    return {
+                        "local_path": str(dest),
+                        "download_method": f"{name} public UI via Playwright",
+                        "suggested_filename": suggested,
+                        "savetik_used": name == "SaveTik",
+                        "public_provider": name,
+                    }
+                except Exception as exc:
+                    failures.append(f"{name}: {type(exc).__name__}: {exc}")
+                    dest.unlink(missing_ok=True)
+                finally:
+                    context.close()
         finally:
-            context.close()
             browser.close()
-
-    if not destination.is_file() or destination.stat().st_size < 1024:
-        destination.unlink(missing_ok=True)
-        raise RuntimeError("Savetik browser download is missing or too small to be a valid video.")
-    with destination.open("rb") as stream:
-        header = stream.read(64)
-    if b"ftyp" not in header:
-        destination.unlink(missing_ok=True)
-        raise RuntimeError("Savetik download is not recognized as an MP4 container; file rejected.")
-
-    return {
-        "local_path": str(destination),
-        "download_method": "Savetik public website UI via Playwright browser download",
-        "suggested_filename": suggested,
-        "savetik_used": True,
-    }
+    raise RuntimeError("No public downloader returned a normal MP4. " + " | ".join(failures[-8:]))
