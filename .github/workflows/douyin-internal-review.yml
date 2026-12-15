@@ -69,8 +69,8 @@ jobs:
         env:
           LONG_URL: ${{ inputs.long_douyin_url || 'https://www.douyin.com/video/7682721345868399587' }}
           LONG_ID: ${{ inputs.long_douyin_video_id || '7682721345868399587' }}
-          SHORT_URL: ${{ inputs.short_douyin_url || 'https://www.douyin.com/video/7710028651593425395' }}
-          SHORT_ID: ${{ inputs.short_douyin_video_id || '7710028651593425395' }}
+          SHORT_URL: ${{ inputs.short_douyin_url || 'https://www.douyin.com/video/7718605834145582387' }}
+          SHORT_ID: ${{ inputs.short_douyin_video_id || '7718605834145582387' }}
         run: |
           python scripts/douyin_source_intake.py \
             --long-url "$LONG_URL" --long-id "$LONG_ID" \
