@@ -61,6 +61,7 @@ class ReleaseAuditTests(unittest.TestCase):
                         "source_url": "https://www.douyin.com/video/1111111111" if fmt == "long" else "https://www.douyin.com/video/2222222222",
                         "local_path": str(source_clip),
                         "authorization_basis": "Creator written permission",
+                        "download_authorized": True,
                         "video_id": "1111111111" if fmt == "long" else "2222222222",
                     }} if include_footage else {}),
                     "voice_provider": "VieNeu-TTS v3 Turbo (Thái Sơn)",
@@ -113,7 +114,7 @@ class ReleaseAuditTests(unittest.TestCase):
             )}
             report = build_release_audit(plan, config, env)
             self.assertTrue(report["publish_private_ready"])
-            self.assertFalse(report["formats"]["long"]["copyright_confirmation_required"])
+            self.assertTrue(report["formats"]["long"]["copyright_confirmation_required"])
             self.assertTrue(report["formats"]["long"]["real_footage_present"])
             self.assertTrue(report["formats"]["long"]["speaker_mapping_passed"])
             self.assertFalse(report["publish_public_ready"])
@@ -161,8 +162,7 @@ class ReleaseAuditTests(unittest.TestCase):
             report = build_release_audit(plan, config, env)
             self.assertFalse(report["publish_private_ready"])
             self.assertFalse(report["formats"]["short"]["real_footage_present"])
-            self.assertTrue(any("thiếu footage thật" in reason for reason in report["reasons"]))
-
+            self.assertTrue(any("thiếu footage Douyin thật" in reason for reason in report["reasons"]))
 
     def test_missing_source_authorization_basis_blocks_release(self):
         with tempfile.TemporaryDirectory() as tmp:
