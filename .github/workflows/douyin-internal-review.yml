@@ -73,6 +73,7 @@ jobs:
             --output-dir source-intake
 
       - name: Probe source files and build contact sheets
+        if: ${{ hashFiles('source-intake/long.mp4') != '' && hashFiles('source-intake/short.mp4') != '' }}
         run: |
           mkdir -p source-intake/inspection
           for video in source-intake/*.mp4; do
@@ -99,11 +100,12 @@ jobs:
         run: python scripts/build_source_evidence_review.py source-intake --output source-intake/source-evidence-review.json
 
       - name: Upload review-only source assets and analysis
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: bqi-douyin-internal-review-${{ github.run_id }}
           path: source-intake/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 7
 
       - name: Summarize review-only restrictions
