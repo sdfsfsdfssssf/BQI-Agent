@@ -37,13 +37,13 @@ def _validate_evidence(evidence: dict[str, Any]) -> str:
             "Nguồn footage sản xuất chỉ chấp nhận link HTTPS Douyin công khai; "
             "không có thông tin đăng nhập; không chấp nhận cổng tùy chỉnh hoặc fragment."
         )
-    path_match = re.search(r"/video/(\\d{8,30})(?:/|$)", parsed.path)
+    path_match = re.search(r"/video/(\d{8,30})(?:/|$)", parsed.path)
     query_id = (parse_qs(parsed.query).get("modal_id") or [""])[0]
     embedded_id = path_match.group(1) if path_match else query_id
     supplied_id = str(evidence.get("source_video_id") or "").strip()
     if embedded_id and supplied_id and embedded_id != supplied_id:
         raise ValueError("BLOCKED: Douyin video ID trong source evidence không khớp URL.")
-    if query_id and not re.fullmatch(r"\\d{8,30}", query_id):
+    if query_id and not re.fullmatch(r"\d{8,30}", query_id):
         raise ValueError("BLOCKED: modal_id trong Douyin URL không hợp lệ.")
     review_only = evidence.get("internal_review_only") is True
     if review_only:
@@ -97,8 +97,10 @@ def download_source_video(
     }
     expected_id = str(evidence.get("source_video_id") or "").strip()
     if not expected_id:
-        path_match = re.search(r"/video/(\d{8,30})(?:/|$)", urlsplit(url).path)
-        expected_id = path_match.group(1) if path_match else ""
+        parsed_url = urlsplit(url)
+        path_match = re.search(r"/video/(\d{8,30})(?:/|$)", parsed_url.path)
+        query_id = (parse_qs(parsed_url.query).get("modal_id") or [""])[0]
+        expected_id = path_match.group(1) if path_match else query_id
 
     info: dict[str, Any] = {}
     video: Path | None = None
