@@ -2,3 +2,4 @@ faster-whisper>=1.1.0,<2.0.0
 av>=15,<19
 playwright>=1.50,<2
 yt-dlp>=2025.11.12
+social-media-toolkit @ git+https://github.com/risingjerry/social-media-toolkit.git@96502f35b0a643a578d3841d83d11228224c3dca
