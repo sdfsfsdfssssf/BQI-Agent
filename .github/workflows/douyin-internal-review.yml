@@ -78,7 +78,7 @@ jobs:
             --output-dir source-intake
 
       - name: Probe source files and build contact sheets
-        if: ${{ hashFiles('source-intake/long.mp4') != '' && hashFiles('source-intake/short.mp4') != '' }}
+        if: ${{ hashFiles('source-intake/*.mp4') != '' }}
         run: |
           mkdir -p source-intake/inspection
           for video in source-intake/*.mp4; do
@@ -88,12 +88,12 @@ jobs:
           done
 
       - name: Create Chinese ASR draft transcripts
-        if: ${{ hashFiles('source-intake/long.mp4') != '' && hashFiles('source-intake/short.mp4') != '' }}
+        if: ${{ hashFiles('source-intake/*.mp4') != '' }}
         timeout-minutes: 35
         run: python scripts/transcribe_source_intake.py source-intake base
 
       - name: Create Vietnamese machine-translation drafts (non-blocking)
-        if: ${{ hashFiles('source-intake/long.mp4') != '' && hashFiles('source-intake/short.mp4') != '' }}
+        if: ${{ hashFiles('source-intake/*.mp4') != '' }}
         continue-on-error: true
         run: |
           python -m pip install --disable-pip-version-check -r requirements-translation.txt
@@ -101,11 +101,11 @@ jobs:
           python scripts/translate_asr_drafts.py source-intake/transcripts source-intake/translations
 
       - name: Build visual and dialogue review boards
-        if: ${{ hashFiles('source-intake/long.mp4') != '' && hashFiles('source-intake/short.mp4') != '' }}
+        if: ${{ hashFiles('source-intake/*.mp4') != '' }}
         run: python scripts/build_visual_review_board.py source-intake
 
       - name: Generate source-evidence review package (not production-approved)
-        if: ${{ hashFiles('source-intake/long.mp4') != '' && hashFiles('source-intake/short.mp4') != '' }}
+        if: ${{ hashFiles('source-intake/*.mp4') != '' }}
         run: python scripts/build_source_evidence_review.py source-intake --output source-intake/source-evidence-review.json
 
       - name: Upload review-only source assets and analysis
@@ -122,11 +122,11 @@ jobs:
         run: |
           {
             echo "## BQI Douyin internal review intake"
-            echo "- Only two distinct public Douyin sources are accepted."
+            echo "- Long and Short sources are processed independently; any successfully downloaded MP4 is inspected even if its pair fails."
             echo "- Creator reuse rights remain unverified."
             echo "- This artifact is for internal review only; production use and public upload are not approved."
             echo "- No login, CAPTCHA, anti-bot, region, private-content, or other access-control bypass is attempted."
-            echo "- No finished video is rendered and no YouTube upload is performed."
+            echo "- This workflow creates intake inspection and draft analysis only; no finished video is rendered and no YouTube upload is performed."
             if [ -f source-intake/douyin-intake-manifest.json ]; then
               echo
               echo "### Per-source intake result"
