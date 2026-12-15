@@ -161,6 +161,34 @@ class SourceDownloaderTests(unittest.TestCase):
             self.assertIn("Savetik public website UI", result["download_method"])
             self.assertEqual(result["video_id"], "123456789")
 
+    def test_uses_free_social_media_toolkit_public_douyin_adapter_after_403(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            class ForbiddenYDL:
+                def __init__(self, options): pass
+                def __enter__(self): return self
+                def __exit__(self, *args): return False
+                def extract_info(self, url, download=True):
+                    raise RuntimeError("HTTP Error 403: Forbidden")
+            output = Path(tmp, "socialkit", "douyin-123456789-video.mp4")
+            class FakeSocialMediaToolkit:
+                def download(self, url, output_dir, include):
+                    Path(output_dir).mkdir(parents=True, exist_ok=True)
+                    output.write_bytes(b"socialkit-public-mp4")
+                    return {
+                        "status": "success", "platform": "douyin", "post_id": "123456789",
+                        "items": [{"kind": "video", "local_path": str(output), "bytes": output.stat().st_size}],
+                        "errors": [],
+                    }
+            fake_yt = types.SimpleNamespace(YoutubeDL=ForbiddenYDL)
+            fake_socialkit = types.SimpleNamespace(SocialMediaToolkit=FakeSocialMediaToolkit)
+            with patch.dict(sys.modules, {"yt_dlp": fake_yt, "social_media_toolkit": fake_socialkit}), \\
+                 patch("bqi_agent.savetik_ui_downloader.download_via_savetik_ui") as public_ui:
+                result = download_source_video(self.evidence(source_video_id="123456789"), tmp)
+            public_ui.assert_not_called()
+            self.assertEqual(Path(result["local_path"]).read_bytes(), b"socialkit-public-mp4")
+            self.assertEqual(result["video_id"], "123456789")
+            self.assertIn("social-media-toolkit v0.4.1", result["download_method"])
+
     def test_allows_internal_review_only_without_claiming_reuse_rights(self):
         evidence = {
             "source_url": "https://www.douyin.com/video/123456789",
