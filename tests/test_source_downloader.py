@@ -39,6 +39,21 @@ class SourceDownloaderTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     _validate_evidence(self.evidence(source_url=url))
 
+    def test_rejects_mismatched_modal_id_in_source_evidence(self):
+        evidence = self.evidence(
+            source_url="https://www.douyin.com/jingxuan?modal_id=123456789",
+            source_video_id="987654321",
+        )
+        with self.assertRaisesRegex(ValueError, "không khớp URL"):
+            _validate_evidence(evidence)
+
+    def test_accepts_matching_modal_id_in_source_evidence(self):
+        evidence = self.evidence(
+            source_url="https://www.douyin.com/jingxuan?modal_id=123456789",
+            source_video_id="123456789",
+        )
+        self.assertEqual(_validate_evidence(evidence), evidence["source_url"])
+
     def test_accepts_douyin_public_hosts_when_authorized(self):
         for url in (
             "https://www.douyin.com/video/123456789",
