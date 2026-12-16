@@ -8,15 +8,20 @@ from typing import Any
 
 
 def _json_value(raw: str, label: str) -> Any:
+    """Parse JSON configuration, tolerating common Markdown/quoted copy-paste wrappers."""
+    candidate = raw.strip()
+    if candidate.startswith("\`\`\`"):
+        candidate = re.sub(r"^\`\`\`(?:json)?\s*", "", candidate, flags=re.IGNORECASE)
+        candidate = re.sub(r"\s*\`\`\`$", "", candidate)
     try:
-        value: Any = json.loads(raw)
+        value: Any = json.loads(candidate)
     except json.JSONDecodeError as exc:
         raise ValueError(
             f"{label} is not valid JSON (line {exc.lineno}, column {exc.colno})"
         ) from exc
     if isinstance(value, str):
         try:
-            value = json.loads(value)
+            value = json.loads(value.strip())
         except json.JSONDecodeError as exc:
             raise ValueError(
                 f"{label} contains a quoted value that is not valid nested JSON "
