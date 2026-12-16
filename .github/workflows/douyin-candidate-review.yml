@@ -6,7 +6,9 @@ on:
     paths:
       - research/douyin_review_targets.json
       - scripts/refresh_douyin_review_targets.py
+      - scripts/douyin_source_intake.py
       - bqi_agent/douyin_discovery.py
+      - bqi_agent/source_downloader.py
       - .github/workflows/douyin-candidate-review.yml
   workflow_dispatch:
   schedule:
