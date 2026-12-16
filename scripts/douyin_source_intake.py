@@ -38,7 +38,7 @@ def validate_input(label: str, url: str, video_id: str, rights_confirmed: bool, 
     if parsed.scheme.lower() != "https":
         raise ValueError(f"{label}: URL phải dùng HTTPS (scheme={parsed.scheme!r}).")
     if not _is_douyin_host(host):
-        raise ValueError(f"{label}: host không thuộc Douyin chính thức (host={host!r}, url={value!r}).")
+        raise ValueError(f"{label}: chỉ nhận HTTPS Douyin; host không thuộc tên miền chính thức (host={host!r}, url={value!r}).")
     if parsed.username is not None or parsed.password is not None or port is not None or parsed.fragment:
         raise ValueError(
             f"{label}: URL không được chứa userinfo, cổng tùy chỉnh hoặc fragment "
