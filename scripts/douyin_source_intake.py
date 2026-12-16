@@ -38,7 +38,7 @@ def validate_input(label: str, url: str, video_id: str, rights_confirmed: bool, 
     if (parsed.scheme.lower() != "https" or not _is_douyin_host(host)
             or parsed.username is not None or parsed.password is not None
             or port is not None or parsed.fragment):
-        raise ValueError(f"{label}: chỉ nhận HTTPS từ douyin.com hoặc tên miền con chính thức của Douyin; không nhận tên miền giả mạo hoặc URL có thông tin đăng nhập.")
+        raise ValueError(f"{label}: chỉ nhận HTTPS Douyin công khai từ douyin.com hoặc tên miền con chính thức như m.douyin.com, jingxuan.douyin.com; không nhận tên miền giả mạo hoặc URL có thông tin đăng nhập.")
     if not re.fullmatch(r"\d{8,30}", identifier):
         raise ValueError(f"{label}: video ID phải gồm 8–30 chữ số.")
     match = re.search(r"/video/(\d{8,30})(?:/|$)", parsed.path)
