@@ -156,5 +156,30 @@ class DouyinDiscoveryTests(unittest.TestCase):
         self.assertEqual(rows[0]["source"], "Bing RSS index → Douyin")
         self.assertEqual(urlopen.call_count, 4)
 
+
+    @patch("bqi_agent.douyin_discovery.urllib.request.urlopen")
+    def test_baidu_fallback_returns_only_official_douyin_links(self, urlopen):
+        class Response:
+            def __init__(self, payload): self.payload = payload
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, _limit): return self.payload
+        urlopen.side_effect = [
+            Response(b"<html>Douyin search shell without public ids</html>"),
+            Response(b"<html>captcha anomaly-modal</html>"),
+            Response(b"<html>Google search page without Douyin links</html>"),
+            Response(b"<rss><channel></channel></rss>"),
+            Response('<a href="https://jingxuan.douyin.com/jingxuan?modal_id=7718344386820430729">AI短剧反转</a>'.encode("utf-8")),
+        ]
+        rows = douyin_public_search("中国微短剧", 5)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["platform"], "Douyin")
+        self.assertEqual(rows[0]["platform_video_id"], "7718344386820430729")
+        self.assertEqual(rows[0]["url"], "https://www.douyin.com/video/7718344386820430729")
+        self.assertEqual(rows[0]["source"], "Baidu public search index → Douyin")
+        self.assertFalse(rows[0]["content_verified"])
+        self.assertFalse(rows[0]["rights_verified"])
+        self.assertEqual(urlopen.call_count, 5)
+
     def test_empty_query_returns_empty(self):
         self.assertEqual(douyin_public_search(" "), [])
