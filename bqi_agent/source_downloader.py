@@ -222,7 +222,7 @@ def download_source_video(
                 if socialkit_file.resolve() != video.resolve():
                     video.write_bytes(socialkit_file.read_bytes())
                 info = {"id": socialkit_id, "title": "", "uploader": "", "duration": None}
-                download_method = "social-media-toolkit public Douyin adapter; no login"
+                download_method = "social-media-toolkit v0.4.1 public Douyin adapter; no login"
                 public_provider = "social-media-toolkit"
             except Exception as social_exc:
                 socialkit_error = f"SocialMediaToolkit: {type(social_exc).__name__}: {social_exc}"
