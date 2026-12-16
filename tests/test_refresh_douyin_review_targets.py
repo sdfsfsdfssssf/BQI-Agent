@@ -53,6 +53,15 @@ class RefreshDouyinReviewTargetsTests(unittest.TestCase):
         result = build_targets(self.config, self.seed, search_fn=lambda q, limit: rows)
         self.assertEqual(result["discovery_mode"], "seed_fallback_search_unavailable")
 
+
+    def test_rejects_candidate_when_reported_id_conflicts_with_url(self):
+        rows = [
+            {"platform": "Douyin", "platform_video_id": "1234567890", "url": "https://www.douyin.com/video/9999999999"},
+            {"platform": "Douyin", "platform_video_id": "2222222222", "url": "https://www.douyin.com/video/2222222222"},
+        ]
+        result = build_targets(self.config, self.seed, search_fn=lambda q, limit: rows)
+        self.assertEqual(result["discovery_mode"], "seed_fallback_search_unavailable")
+
     def test_records_search_errors_and_uses_seed_fallback(self):
         result = build_targets(self.config, self.seed, search_fn=lambda q, limit: [{"error": "403 blocked"}])
         self.assertEqual(result["discovery_mode"], "seed_fallback_search_unavailable")
