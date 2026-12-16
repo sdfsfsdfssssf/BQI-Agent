@@ -5,7 +5,7 @@ import json
 import re
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 def _is_douyin_host(host: str) -> bool:
     """Accept the official Douyin apex domain and its genuine subdomains."""
@@ -44,11 +44,14 @@ def validate_source_evidence(value: Any) -> list[str]:
     def source_ids(source: dict[str, Any]) -> tuple[str, str]:
         explicit = str(source.get("source_video_id") or "").strip()
         try:
-            path = urlsplit(str(source.get("source_url") or "")).path
+            parsed = urlsplit(str(source.get("source_url") or ""))
+            match = re.search(r"/video/(\d+)", parsed.path)
+            path_id = match.group(1) if match else ""
+            if not path_id:
+                modal_ids = parse_qs(parsed.query).get("modal_id", [])
+                path_id = modal_ids[0] if modal_ids and re.fullmatch(r"\d{8,30}", modal_ids[0]) else ""
         except ValueError:
-            path = ""
-        match = re.search(r"/video/(\d+)", path)
-        path_id = match.group(1) if match else ""
+            path_id = ""
         return explicit, path_id
 
     long_explicit, long_path_id = source_ids(long_source)
@@ -109,6 +112,12 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
     if source_id_required and not source_video_id:
         match = re.search(r"/video/(\d+)", source_path) if source_path else None
         source_video_id = match.group(1) if match else ""
+        if not source_video_id:
+            try:
+                modal_ids = parse_qs(urlsplit(source_url).query).get("modal_id", [])
+                source_video_id = modal_ids[0] if modal_ids and re.fullmatch(r"\d{8,30}", modal_ids[0]) else ""
+            except ValueError:
+                source_video_id = ""
     if source_id_required and not re.fullmatch(r"\d{8,30}", source_video_id):
         errors.append("Cần source_video_id dạng số (8–30 chữ số), nhất là khi source_url là link rút gọn v.douyin.com.")
 
