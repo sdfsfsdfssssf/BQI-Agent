@@ -303,6 +303,8 @@ class AnonymousDouyinCookieExportTests(unittest.TestCase):
         class FakePage:
             def goto(self, *args, **kwargs):
                 return None
+            def wait_for_timeout(self, milliseconds):
+                return None
             def locator(self, selector):
                 class Body:
                     def inner_text(self, **kwargs):
