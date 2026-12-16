@@ -19,13 +19,21 @@ def export_anonymous_douyin_cookies(source_url: str, cookie_file: str | Path) ->
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         try:
-            context = browser.new_context(locale="zh-CN")
+            context = browser.new_context(
+                locale="zh-CN",
+                user_agent=("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                            "AppleWebKit/537.36 (KHTML, like Gecko) "
+                            "Chrome/140.0.0.0 Safari/537.36"),
+            )
             page = context.new_page()
             try:
                 page.goto(source_url, wait_until="domcontentloaded", timeout=12000)
             except Exception:
                 # A partial public page may still have set ordinary guest cookies.
                 pass
+            # Let ordinary public-page JavaScript finish issuing guest cookies.
+            # This is a bounded wait, not a challenge/login interaction.
+            page.wait_for_timeout(1500)
             try:
                 body = (page.locator("body").inner_text(timeout=2000) or "").casefold()
             except Exception:
