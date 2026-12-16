@@ -31,10 +31,10 @@ def _candidate(row: dict[str, Any], query: str) -> dict[str, Any] | None:
             video_id = modal_ids[0] if modal_ids else ""
         if not video_id:
             import re
-            match = re.search(r"/video/(\\d{8,30})(?:/|$)", parsed.path)
+            match = re.search(r"/video/(\d{8,30})(?:/|$)", parsed.path)
             video_id = match.group(1) if match else ""
         import re
-        if not re.fullmatch(r"\\d{8,30}", video_id):
+        if not re.fullmatch(r"\d{8,30}", video_id):
             return None
     except ValueError:
         return None
@@ -146,7 +146,7 @@ def main() -> int:
     result = build_targets(config, seed)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
         "discovery_mode": result["discovery_mode"],
         "fresh_candidates_found": result["fresh_candidates_found"],
