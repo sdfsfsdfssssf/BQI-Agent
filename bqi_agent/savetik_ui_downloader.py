@@ -5,6 +5,56 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 DOUYIN_HOSTS = {"douyin.com", "www.douyin.com", "v.douyin.com"}
+def export_anonymous_douyin_cookies(source_url: str, cookie_file: str | Path) -> bool:
+    """Create a short-lived cookie jar from an ordinary anonymous public-page visit.
+
+    Never logs in, imports browser profiles, solves challenges, or continues past
+    CAPTCHA/access-denied pages. Cookies remain scoped to Douyin domains.
+    """
+    from playwright.sync_api import sync_playwright
+
+    target = Path(cookie_file)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.unlink(missing_ok=True)
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        try:
+            context = browser.new_context(locale="zh-CN")
+            page = context.new_page()
+            try:
+                page.goto(source_url, wait_until="domcontentloaded", timeout=12000)
+            except Exception:
+                # A partial public page may still have set ordinary guest cookies.
+                pass
+            try:
+                body = (page.locator("body").inner_text(timeout=2000) or "").casefold()
+            except Exception:
+                body = ""
+            blocked = ("verify you are human", "captcha", "turnstile", "access denied",
+                       "unusual traffic", "security check", "安全验证")
+            if any(term in body for term in blocked):
+                return False
+            cookies = context.cookies(["https://www.douyin.com", "https://douyin.com"])
+            rows = ["# Netscape HTTP Cookie File"]
+            for cookie in cookies:
+                domain = str(cookie.get("domain") or "")
+                name = str(cookie.get("name") or "")
+                value = str(cookie.get("value") or "")
+                path = str(cookie.get("path") or "/")
+                if not domain.endswith("douyin.com") or not name or any(c in value for c in "\\r\\n\\t"):
+                    continue
+                include_subdomains = "TRUE" if domain.startswith(".") else "FALSE"
+                secure = "TRUE" if cookie.get("secure") else "FALSE"
+                expiry = int(cookie.get("expires") or 0)
+                rows.append("\\t".join((domain, include_subdomains, path, secure, str(expiry), name, value)))
+            if len(rows) == 1:
+                return False
+            target.write_text("\\n".join(rows) + "\\n", encoding="utf-8")
+            return True
+        finally:
+            browser.close()
+
+
 PROVIDERS = (
     ("SnapFrom", "https://snapfrom.com/douyin-video-downloader/", re.compile(r"^download$", re.I)),
     ("FetchPan", "https://fetchpan.com/downloaders/douyin", re.compile(r"download free", re.I)),
