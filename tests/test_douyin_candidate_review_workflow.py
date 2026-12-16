@@ -18,7 +18,7 @@ class DouyinCandidateReviewWorkflowTests(unittest.TestCase):
 
     def test_workflow_is_review_only_and_has_no_publish_action(self):
         workflow = (ROOT / ".github/workflows/douyin-candidate-review.yml").read_text(encoding="utf-8")
-        self.assertIn("--review-only", workflow)
+        self.assertIn("review_only=True", workflow)
         self.assertIn('cron: "30 1 * * *"', workflow)
         self.assertIn("refresh_douyin_review_targets.py", workflow)
         self.assertIn("source-intake/douyin_review_targets.json", workflow)
