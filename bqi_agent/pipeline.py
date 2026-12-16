@@ -24,6 +24,12 @@ from .upload_ledger import load_ledger
 from .source_dedupe import filter_reusable_source_ideas
 
 
+def _is_official_douyin_host(host: str) -> bool:
+    """Accept the Douyin apex domain and genuine subdomains, not lookalikes."""
+    normalized = str(host or "").strip().lower().rstrip(".")
+    return normalized == "douyin.com" or normalized.endswith(".douyin.com")
+
+
 def _source_evidence_ready(item: dict[str, Any]) -> bool:
     """Require two distinct, content-verified and authorized source packages."""
     evidence = item.get("source_evidence")
@@ -46,7 +52,7 @@ def _source_evidence_ready(item: dict[str, Any]) -> bool:
             return False
         safe_url = (
             platform == "douyin" and safe_base
-            and host in {"douyin.com", "www.douyin.com", "v.douyin.com"}
+            and _is_official_douyin_host(host)
         )
         segments = source.get("segments")
         return bool(
@@ -142,7 +148,7 @@ def build_plan(config: dict[str, Any]) -> dict[str, Any]:
             candidate["source_url_eligible"] = (
                 str(candidate.get("platform", "")).strip().casefold() == "douyin"
                 and parsed_candidate.scheme.lower() == "https"
-                and candidate_host in {"douyin.com", "www.douyin.com", "v.douyin.com"}
+                and _is_official_douyin_host(candidate_host)
                 and parsed_candidate.username is None
                 and parsed_candidate.password is None
                 and parsed_candidate.port is None
