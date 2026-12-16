@@ -106,42 +106,58 @@ jobs:
       - name: Check source evidence (invalid input blocks production)
         id: source_evidence
         env:
-          BQI_SOURCE_EVIDENCE_JSON: ${{ github.event_name == 'workflow_dispatch' && inputs.source_evidence_json || secrets.BQI_SOURCE_EVIDENCE_JSON }}
+          BQI_SOURCE_EVIDENCE_INPUT_JSON: \${{ github.event_name == 'workflow_dispatch' && inputs.source_evidence_json || '' }}
+          BQI_SOURCE_EVIDENCE_SECRET_JSON: \${{ secrets.BQI_SOURCE_EVIDENCE_JSON }}
           BQI_SOURCE_EVIDENCE_PATH: input/source_evidence.json
         run: |
           python - <<'PY'
-          import json, os, sys
+          import json, os, re, sys
           from pathlib import Path
           sys.path.insert(0, ".")
           from scripts.validate_source_evidence import validate_source_evidence
-          raw = os.environ.get("BQI_SOURCE_EVIDENCE_JSON", "").strip()
-          candidates = []
+
+          manual = os.environ.get("BQI_SOURCE_EVIDENCE_INPUT_JSON", "").strip()
+          secret = os.environ.get("BQI_SOURCE_EVIDENCE_SECRET_JSON", "").strip()
           fallback = Path(os.environ.get("BQI_SOURCE_EVIDENCE_PATH", "input/source_evidence.json"))
-          # An explicit manual/secret payload is authoritative: if invalid, fail closed.
-          # Only use the fetched file/feed when no raw payload was supplied.
-          if raw:
-              candidates.append(raw)
-          elif fallback.is_file():
-              candidates.append(fallback.read_text(encoding="utf-8").strip())
+
+          def parse_candidate(raw):
+              candidate = raw.strip()
+              if candidate.startswith("\`\`\`"):
+                  candidate = re.sub(r"^\`\`\`(?:json)?\s*", "", candidate, flags=re.IGNORECASE)
+                  candidate = re.sub(r"\s*\`\`\`$", "", candidate)
+              value = json.loads(candidate)
+              if isinstance(value, str):
+                  value = json.loads(value)
+              return value
+
+          candidates = []
+          if manual:
+              # Explicit one-off input remains authoritative; never silently replace it.
+              candidates.append(("manual workflow input", manual))
+          else:
+              # Prefer the fresh feed; a malformed legacy secret must not mask it.
+              if fallback.is_file():
+                  candidates.append(("fresh source feed", fallback.read_text(encoding="utf-8").strip()))
+              if secret:
+                  candidates.append(("repository secret fallback", secret))
+
           value = None
           errors = ["Source evidence is missing."]
           valid = False
-          for index, candidate in enumerate(candidates):
+          for label, candidate in candidates:
               if not candidate:
                   continue
               try:
-                  candidate_value = json.loads(candidate)
-                  if isinstance(candidate_value, str):
-                      candidate_value = json.loads(candidate_value)
+                  candidate_value = parse_candidate(candidate)
                   candidate_errors = validate_source_evidence(candidate_value)
               except json.JSONDecodeError as exc:
                   candidate_errors = [
                       f"JSON không hợp lệ (line {exc.lineno}, column {exc.colno}); "
-                      "hãy dán nguyên JSON object, không thêm dấu code fence hoặc dấu nháy bao ngoài."
+                      "hệ thống đã thử nguồn dự phòng nếu có."
                   ]
                   candidate_value = None
               except (TypeError, ValueError):
-                  candidate_errors = ["Source evidence candidate có kiểu dữ liệu không hợp lệ."]
+                  candidate_errors = ["Source evidence candidate có kiểu dữ liệu hoặc schema không hợp lệ."]
                   candidate_value = None
               if not candidate_errors:
                   value = candidate_value
@@ -150,9 +166,9 @@ jobs:
                   selected_path = Path("input/source_evidence.json")
                   selected_path.parent.mkdir(parents=True, exist_ok=True)
                   selected_path.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
-                  print(f"Source evidence accepted from candidate {index + 1}.")
+                  print(f"Source evidence accepted from: {label}.")
                   break
-              errors = candidate_errors
+              errors = [f"{label}: {error}" for error in candidate_errors]
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write("valid=" + ("true" if valid else "false") + "\n")
           print("Source evidence input:", "valid" if valid else "missing/invalid; production blocked")
