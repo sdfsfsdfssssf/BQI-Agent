@@ -243,7 +243,8 @@ jobs:
           BQI_UPLOAD_LEDGER_PATH: input/upload-ledger.json
           BQI_TTS_PROVIDER: vieneu
           BQI_TTS_VOICE: Thái Sơn
-          BQI_TTS_SPEAKER_MAP_JSON: ${{ github.event_name == 'workflow_dispatch' && inputs.tts_speaker_map_json || secrets.BQI_TTS_SPEAKER_MAP_JSON }}
+          BQI_TTS_SPEAKER_MAP_JSON: "" # use only the validated map persisted by preflight
+
           BQI_SOURCE_EVIDENCE_VALID: ${{ steps.production_inputs.outputs.ready }}
         run: |
           if [ "${BQI_SOURCE_EVIDENCE_VALID:-false}" != "true" ]; then
