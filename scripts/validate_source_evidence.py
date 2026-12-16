@@ -7,7 +7,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-SUPPORTED_SOURCE_HOSTS = {"douyin.com", "www.douyin.com", "v.douyin.com"}
+def _is_douyin_host(host: str) -> bool:
+    """Accept the official Douyin apex domain and its genuine subdomains."""
+    return host == "douyin.com" or host.endswith(".douyin.com")
 
 
 def validate_source_evidence(value: Any) -> list[str]:
@@ -92,7 +94,7 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
             source_host = (parsed.hostname or "").lower()
             source_port = parsed.port
             invalid_source_url = (
-                parsed.scheme.lower() != "https" or source_host not in SUPPORTED_SOURCE_HOSTS
+                parsed.scheme.lower() != "https" or not _is_douyin_host(source_host)
                 or parsed.username is not None or parsed.password is not None
                 or source_port is not None or bool(parsed.fragment)
             )
@@ -100,7 +102,7 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
             invalid_source_url = True
         if invalid_source_url:
             errors.append(
-                "source_url phải là HTTPS từ Douyin (douyin.com, www.douyin.com hoặc v.douyin.com); "
+                "source_url phải là HTTPS từ douyin.com hoặc tên miền con chính thức của Douyin; "
                 "không chấp nhận nền tảng khác, thông tin đăng nhập, cổng tùy chỉnh hoặc fragment."
             )
     source_video_id = str(value.get("source_video_id") or "").strip()
