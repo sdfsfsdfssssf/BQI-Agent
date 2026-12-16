@@ -5,7 +5,7 @@ Tự động nghiên cứu và chuẩn bị nội dung cho kênh **BQI.P11** (@B
 ## Production workflow
 Workflow `.github/workflows/daily.yml` nối research → xác minh nội dung nguồn → tải video từ Douyin → tạo lời thuyết minh → lồng tiếng Việt → dựng trực tiếp trên footage nguồn → phụ đề → technical QC → release audit → YouTube upload.
 
-- Nguồn footage duy nhất: **Douyin** (`douyin.com`, `www.douyin.com`, `v.douyin.com`). Không lấy video từ bất kỳ nền tảng nào khác ngoài Douyin.
+- Nguồn footage duy nhất: **Douyin** (`douyin.com` và các tên miền con chính thức như `www.douyin.com`, `v.douyin.com`, `m.douyin.com`, `jingxuan.douyin.com`). Bộ lọc chỉ chấp nhận hostname kết thúc đúng bằng `.douyin.com`, không nhận tên miền giả mạo hoặc nền tảng khác.
 - Video dài: 16:9, H.264, AAC, phụ đề nhúng; chỉ dùng `long_video_source`.
 - Short: 9:16, H.264, AAC, phụ đề nhúng; chỉ dùng `short_video_source`. Pipeline từ chối hai URL trùng nhau và không chia/crop lại cùng một clip.
 - Chấp nhận phim người đóng (`live_action`), hoạt hình (`animation`), video AI tạo sinh (`ai_generated`) và footage/nhãn nguồn chưa xác định (`unknown`). Ghi đúng nhãn đã biết; không tự suy đoán hoặc biến `unknown` thành đã xác minh. Yêu cầu người vận hành xem trực tiếp footage (`human_visual_reviewed: true`).
