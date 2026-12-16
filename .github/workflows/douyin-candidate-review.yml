@@ -9,6 +9,7 @@ on:
       - scripts/douyin_source_intake.py
       - bqi_agent/douyin_discovery.py
       - bqi_agent/source_downloader.py
+      - bqi_agent/savetik_ui_downloader.py
       - .github/workflows/douyin-candidate-review.yml
   workflow_dispatch:
   schedule:
