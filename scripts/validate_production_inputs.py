@@ -10,9 +10,9 @@ from typing import Any
 def _json_value(raw: str, label: str) -> Any:
     """Parse JSON configuration, tolerating common Markdown/quoted copy-paste wrappers."""
     candidate = raw.strip()
-    if candidate.startswith("\`\`\`"):
-        candidate = re.sub(r"^\`\`\`(?:json)?\s*", "", candidate, flags=re.IGNORECASE)
-        candidate = re.sub(r"\s*\`\`\`$", "", candidate)
+    if candidate.startswith(chr(96) * 3):
+        candidate = re.sub(r"^" + re.escape(chr(96) * 3) + r"(?:json)?\s*", "", candidate, flags=re.IGNORECASE)
+        candidate = re.sub(r"\s*" + re.escape(chr(96) * 3) + r"$", "", candidate)
     try:
         value: Any = json.loads(candidate)
     except json.JSONDecodeError as exc:
