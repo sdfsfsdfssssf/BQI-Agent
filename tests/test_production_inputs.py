@@ -78,9 +78,9 @@ class ProductionInputValidationTests(unittest.TestCase):
     def test_accepts_markdown_fenced_json_inputs(self):
         evidence, _approval, voices = self.package()
         ready, reasons = validate_production_inputs(
-            "```json\\n" + evidence + "\\n```",
+            "```json\n" + evidence + "\n```",
             "",
-            "```json\\n" + voices + "\\n```",
+            "```json\n" + voices + "\n```",
             source_evidence_valid=True,
         )
         self.assertTrue(ready)
