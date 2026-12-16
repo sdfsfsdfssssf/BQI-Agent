@@ -111,6 +111,14 @@ class ProductionInputValidationTests(unittest.TestCase):
         self.assertFalse(ready)
         self.assertTrue(any("Character A" in reason for reason in reasons))
 
+    def test_allows_missing_speaker_map_using_default_voice(self):
+        evidence, _approval, _voices = self.package()
+        ready, reasons = validate_production_inputs(
+            evidence, "", "", source_evidence_valid=True
+        )
+        self.assertTrue(ready)
+        self.assertEqual(reasons, [])
+
     def test_blocks_approval_for_different_source_trend(self):
         evidence, approval, voices = self.package()
         value = json.loads(approval)
