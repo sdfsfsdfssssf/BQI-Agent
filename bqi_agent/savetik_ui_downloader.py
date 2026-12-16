@@ -123,8 +123,8 @@ def _download_from_public_douyin_page(source_url: str, video_id: str, dest: Path
 
             page.on("response", capture)
             page.goto(f"https://www.douyin.com/video/{video_id}",
-                      wait_until="domcontentloaded", timeout=60000)
-            page.wait_for_timeout(1200)
+                      wait_until="domcontentloaded", timeout=15000)
+            page.wait_for_timeout(800)
 
             # Close a visible login prompt only; never enter credentials or bypass a gate.
             for selector in ('button[aria-label="Close"]', 'button[aria-label="关闭"]',
@@ -146,10 +146,10 @@ def _download_from_public_douyin_page(source_url: str, video_id: str, dest: Path
                 context.close()
                 return None
 
-            for _ in range(20):
+            for _ in range(8):
                 if details:
                     break
-                page.wait_for_timeout(1000)
+                page.wait_for_timeout(500)
 
             if not details:
                 context.close()
@@ -173,7 +173,7 @@ def _download_from_public_douyin_page(source_url: str, video_id: str, dest: Path
                     response = context.request.get(
                         media_url,
                         headers={"Referer": "https://www.douyin.com/"},
-                        timeout=120000,
+                        timeout=15000,
                     )
                     data = response.body() if response.status == 200 else b""
                     if len(data) >= 1024 and b"ftyp" in data[:128]:
@@ -235,9 +235,9 @@ def download_via_savetik_ui(source_url: str, expected_video_id: str, output_path
 
                 page.on("response", on_response)
                 try:
-                    page.goto(url, wait_until="domcontentloaded", timeout=60000)
-                    page.locator("body").wait_for(state="visible", timeout=15000)
-                    page.wait_for_timeout(1500)
+                    page.goto(url, wait_until="domcontentloaded", timeout=15000)
+                    page.locator("body").wait_for(state="visible", timeout=4000)
+                    page.wait_for_timeout(800)
                     body = (page.locator("body").inner_text() or "").casefold()
                     if any(g in body for g in gates):
                         failures.append(f"{name}: verification/access gate; skipped")
@@ -262,16 +262,16 @@ def download_via_savetik_ui(source_url: str, expected_video_id: str, output_path
                         failures.append(f"{name}: submit control not found; title={page.title()!r}; url={page.url}")
                         continue
                     try:
-                        with page.expect_popup(timeout=1200) as popup_info:
+                        with page.expect_popup(timeout=1000) as popup_info:
                             submit.click(timeout=5000)
                         result_page = popup_info.value
-                        result_page.wait_for_load_state("domcontentloaded", timeout=15000)
-                        result_page.wait_for_timeout(3000)
+                        result_page.wait_for_load_state("domcontentloaded", timeout=6000)
+                        result_page.wait_for_timeout(1000)
                         target_page = result_page
                     except PlaywrightTimeoutError:
                         submit.click(timeout=5000) if not page.url else None
                         target_page = page
-                    target_page.wait_for_timeout(5000)
+                    target_page.wait_for_timeout(2500)
                     page = target_page
                     body = (page.locator("body").inner_text() or "").casefold()
                     if any(g in body for g in gates):
@@ -281,7 +281,7 @@ def download_via_savetik_ui(source_url: str, expected_video_id: str, output_path
                     # Some services expose the MP4 as a public anchor rather than a browser download.
                     for href in _direct_mp4_links(page):
                         try:
-                            response = context.request.get(href, timeout=30000)
+                            response = context.request.get(href, timeout=12000)
                             if response.status == 200:
                                 data = response.body()
                                 if len(data) >= 1024 and b"ftyp" in data[:128]:
@@ -310,7 +310,7 @@ def download_via_savetik_ui(source_url: str, expected_video_id: str, output_path
                             if not (_is_direct_mp4(href) or item.get_attribute("download") is not None or re.search(r"mp4|download|save|tải|hd|video", label)):
                                 continue
                             try:
-                                with page.expect_download(timeout=7000) as info:
+                                with page.expect_download(timeout=4000) as info:
                                     item.click(timeout=5000)
                                 download = info.value
                                 download.save_as(str(dest))
@@ -326,10 +326,10 @@ def download_via_savetik_ui(source_url: str, expected_video_id: str, output_path
                                             }
                             except PlaywrightTimeoutError:
                                 pass
-                            page.wait_for_timeout(1500)
+                            page.wait_for_timeout(800)
                             for href2 in _direct_mp4_links(page):
                                 try:
-                                    response = context.request.get(href2, timeout=30000)
+                                    response = context.request.get(href2, timeout=12000)
                                     data = response.body() if response.status == 200 else b""
                                     if len(data) >= 1024 and b"ftyp" in data[:128]:
                                         dest.write_bytes(data)
