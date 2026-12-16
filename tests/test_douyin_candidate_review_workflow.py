@@ -1,0 +1,28 @@
+from pathlib import Path
+import json
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class DouyinCandidateReviewWorkflowTests(unittest.TestCase):
+    def test_targets_are_two_distinct_douyin_candidates_and_not_rights_verified(self):
+        targets = json.loads((ROOT / "research/douyin_review_targets.json").read_text(encoding="utf-8"))
+        candidates = targets["candidates"]
+        self.assertEqual(len(candidates), 2)
+        self.assertEqual(targets["platform"], "Douyin")
+        self.assertFalse(targets["rights_verified"])
+        self.assertFalse(targets["content_verified"])
+        self.assertNotEqual(candidates[0]["source_video_id"], candidates[1]["source_video_id"])
+        self.assertTrue(all(x["source_url"].startswith("https://www.douyin.com/video/") for x in candidates))
+
+    def test_workflow_is_review_only_and_has_no_publish_action(self):
+        workflow = (ROOT / ".github/workflows/douyin-candidate-review.yml").read_text(encoding="utf-8")
+        self.assertIn("--review-only", workflow)
+        self.assertIn("no YouTube upload step exists", workflow)
+        self.assertNotIn("scripts.publish_daily", workflow)
+        self.assertIn("rights are unverified", workflow)
+
+
+if __name__ == "__main__":
+    unittest.main()
