@@ -214,6 +214,52 @@ class SourceDownloaderTests(unittest.TestCase):
         self.assertEqual(_validate_evidence(evidence), evidence["source_url"])
 
 
+    def test_retries_403_with_fresh_anonymous_guest_cookies_before_public_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            calls = []
+            class GuestRetryYDL:
+                def __init__(self, options):
+                    self.options = options
+                    calls.append(options)
+                def __enter__(self):
+                    return self
+                def __exit__(self, *args):
+                    return False
+                def extract_info(self, url, download=True):
+                    if len(calls) == 1:
+                        raise RuntimeError("HTTP Error 403: Fresh cookies are needed")
+                    Path(tmp, "source.mp4").write_bytes(b"guest-cookie-mp4")
+                    return {
+                        "id": "123456789",
+                        "title": "Guest retry",
+                        "extractor_key": "Douyin",
+                        "uploader": "Creator",
+                        "duration": 30,
+                    }
+                def prepare_filename(self, info):
+                    return str(Path(tmp, "source.webm"))
+            fake_module = types.SimpleNamespace(YoutubeDL=GuestRetryYDL)
+            def fake_guest_cookie_export(url, cookie_file):
+                Path(cookie_file).write_text("# anonymous guest cookies\\n", encoding="utf-8")
+                return True
+            with patch.dict(sys.modules, {"yt_dlp": fake_module}), \\
+                 patch("bqi_agent.savetik_ui_downloader.export_anonymous_douyin_cookies",
+                       side_effect=fake_guest_cookie_export) as guest_export, \\
+                 patch("bqi_agent.savetik_ui_downloader.download_via_savetik_ui") as public_ui, \\
+                 patch.dict(sys.modules, {"social_media_toolkit": types.SimpleNamespace(
+                     SocialMediaToolkit=lambda: (_ for _ in ()).throw(AssertionError("must not reach public adapter"))
+                 )}):
+                result = download_source_video(self.evidence(source_video_id="123456789"), tmp)
+            guest_export.assert_called_once()
+            self.assertEqual(len(calls), 2)
+            self.assertTrue(calls[1].get("cookiefile", "").endswith(".douyin-guest-cookies.txt"))
+            self.assertFalse(Path(tmp, ".douyin-guest-cookies.txt").exists())
+            public_ui.assert_not_called()
+            self.assertEqual(result["video_id"], "123456789")
+            self.assertIn("anonymous guest cookies", result["download_method"])
+            self.assertEqual(Path(result["local_path"]).read_bytes(), b"guest-cookie-mp4")
+
+
 class PublicDouyinVideoElementTests(unittest.TestCase):
     def test_extracts_direct_urls_from_public_video_elements(self):
         from bqi_agent.savetik_ui_downloader import _video_element_urls
