@@ -353,7 +353,7 @@ class AnonymousDouyinCookieExportTests(unittest.TestCase):
             lines = raw.splitlines()
             self.assertEqual(lines[0], "# Netscape HTTP Cookie File")
             self.assertEqual(len(lines), 2)
-            fields = lines[1].split("\\t")
+            fields = lines[1].split("\t")
             self.assertEqual(fields, [
                 ".douyin.com", "TRUE", "/", "TRUE", "0", "guest_token", "public-value"
             ])
