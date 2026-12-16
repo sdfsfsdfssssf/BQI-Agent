@@ -139,6 +139,47 @@ def download_source_video(
                 if rejected.is_file():
                     rejected.unlink()
             raise
+        # Retry once with cookies created by a fresh anonymous visit to the public
+        # Douyin page. No saved browser profile, login, CAPTCHA solving, or proxy is used.
+        guest_cookie_file = folder / ".douyin-guest-cookies.txt"
+        try:
+            from bqi_agent.savetik_ui_downloader import export_anonymous_douyin_cookies
+            if export_anonymous_douyin_cookies(url, guest_cookie_file):
+                guest_options = {**options, "cookiefile": str(guest_cookie_file), "retries": 1, "fragment_retries": 1}
+                try:
+                    with yt_dlp.YoutubeDL(guest_options) as guest_ydl:
+                        guest_info = guest_ydl.extract_info(url, download=True)
+                        if not isinstance(guest_info, dict):
+                            raise RuntimeError("Anonymous guest retry returned no video metadata")
+                        guest_id = str(guest_info.get("id") or "").strip()
+                        if expected_id and guest_id != expected_id:
+                            raise RuntimeError(f"Douyin guest retry returned ID {guest_id or 'missing'}, expected {expected_id}")
+                        guest_extractor = str(guest_info.get("extractor_key") or guest_info.get("extractor") or "").strip()
+                        if guest_extractor and "douyin" not in guest_extractor.casefold():
+                            raise RuntimeError(f"Guest retry resolved to non-Douyin extractor {guest_extractor}")
+                        prepared = Path(guest_ydl.prepare_filename(guest_info))
+                        candidates = [prepared, prepared.with_suffix(".mp4"), *folder.glob("source.*")]
+                        video = next((p for p in candidates if p.is_file() and p.stat().st_size > 0), None)
+                        if video is None:
+                            raise RuntimeError("Anonymous guest retry produced no media file")
+                        info = guest_info
+                        download_method = "yt-dlp Douyin public extractor with fresh anonymous guest cookies; no login"
+                except Exception as guest_exc:
+                    guest_cookie_error = f"Anonymous guest-cookie retry: {type(guest_exc).__name__}: {guest_exc}"
+                    for stale in folder.glob("source.*"):
+                        if stale.is_file():
+                            stale.unlink()
+            else:
+                guest_cookie_error = "Anonymous public Douyin page exposed no usable guest cookies or showed an access gate"
+        except Exception as guest_exc:
+            guest_cookie_error = f"Anonymous guest-cookie setup: {type(guest_exc).__name__}: {guest_exc}"
+        finally:
+            guest_cookie_file.unlink(missing_ok=True)
+
+        if video is not None:
+            # The anonymous guest retry succeeded; do not call third-party fallbacks.
+            pass
+        else:
         # First retry through a separate, open-source public Douyin adapter.
         # It uses public post parsing and ordinary media requests only; no
         # browser login, cookies, CAPTCHA solving, or access-control bypass.
@@ -146,36 +187,38 @@ def download_source_video(
             if stale.is_file():
                 stale.unlink()
         socialkit_error = ""
-        try:
-            from social_media_toolkit import SocialMediaToolkit
-            socialkit_result = SocialMediaToolkit().download(
-                url, output_dir=str(folder / "socialkit"), include="video"
-            )
-            if str(socialkit_result.get("platform") or "").casefold() != "douyin":
-                raise RuntimeError("SocialMediaToolkit did not confirm Douyin as the platform")
-            socialkit_id = str(socialkit_result.get("post_id") or "").strip()
-            if expected_id and socialkit_id != expected_id:
-                raise RuntimeError(
-                    f"SocialMediaToolkit returned ID {socialkit_id or 'missing'} but expected {expected_id}"
+        if video is None:
+            try:
+                    from social_media_toolkit import SocialMediaToolkit
+                socialkit_result = SocialMediaToolkit().download(
+                    url, output_dir=str(folder / "socialkit"), include="video"
                 )
-            video_items = [
-                item for item in (socialkit_result.get("items") or [])
-                if str(item.get("kind") or "").casefold() == "video"
-            ]
-            if not video_items:
-                raise RuntimeError(
-                    "SocialMediaToolkit returned no video item: "
-                    + "; ".join(str(x.get("error") or x.get("kind")) for x in (socialkit_result.get("errors") or []))
-                )
-            socialkit_file = Path(video_items[0].get("local_path") or "")
-            if not socialkit_file.is_file() or socialkit_file.stat().st_size <= 0:
-                raise RuntimeError("SocialMediaToolkit video item has no valid local file")
-            video = folder / "source.mp4"
-            if socialkit_file.resolve() != video.resolve():
-                video.write_bytes(socialkit_file.read_bytes())
-            info = {"id": socialkit_id, "title": "", "uploader": "", "duration": None}
-            download_method = "social-media-toolkit v0.4.1 public Douyin adapter; no login/cookies"
-            public_provider = "social-media-toolkit"
+                if str(socialkit_result.get("platform") or "").casefold() != "douyin":
+                    raise RuntimeError("SocialMediaToolkit did not confirm Douyin as the platform")
+                socialkit_id = str(socialkit_result.get("post_id") or "").strip()
+                if expected_id and socialkit_id != expected_id:
+                    raise RuntimeError(
+                        f"SocialMediaToolkit returned ID {socialkit_id or 'missing'} but expected {expected_id}"
+                    )
+                video_items = [
+                    item for item in (socialkit_result.get("items") or [])
+                    if str(item.get("kind") or "").casefold() == "video"
+                ]
+                if not video_items:
+                    raise RuntimeError(
+                        "SocialMediaToolkit returned no video item: "
+                        + "; ".join(str(x.get("error") or x.get("kind")) for x in (socialkit_result.get("errors") or []))
+                    )
+                socialkit_file = Path(video_items[0].get("local_path") or "")
+                if not socialkit_file.is_file() or socialkit_file.stat().st_size <= 0:
+                    raise RuntimeError("SocialMediaToolkit video item has no valid local file")
+                video = folder / "source.mp4"
+                if socialkit_file.resolve() != video.resolve():
+                    video.write_bytes(socialkit_file.read_bytes())
+                info = {"id": socialkit_id, "title": "", "uploader": "", "duration": None}
+                download_method = "social-media-toolkit v0.4.1 public Douyin adapter; no login/cookies"
+                public_provider = "social-media-toolkit"
+
         except Exception as exc:
             socialkit_error = f"SocialMediaToolkit: {type(exc).__name__}: {exc}"
             for stale in folder.glob("source.*"):
