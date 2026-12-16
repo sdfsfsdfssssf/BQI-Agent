@@ -16,7 +16,9 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from bqi_agent.source_downloader import download_source_video
 
-ALLOWED_HOSTS = {"douyin.com", "www.douyin.com", "v.douyin.com"}
+def _is_douyin_host(host: str) -> bool:
+    """Accept the apex domain and genuine Douyin subdomains, not lookalike suffixes."""
+    return host == "douyin.com" or host.endswith(".douyin.com")
 DOUYIN_APP_PLACEHOLDER_TEXT = (
     "请前往抖音app观看",
     "当前app不支持播放本视频",
@@ -33,10 +35,10 @@ def validate_input(label: str, url: str, video_id: str, rights_confirmed: bool, 
         port = parsed.port
     except ValueError as exc:
         raise ValueError(f"{label}: URL Douyin không hợp lệ.") from exc
-    if (parsed.scheme.lower() != "https" or host not in ALLOWED_HOSTS
+    if (parsed.scheme.lower() != "https" or not _is_douyin_host(host)
             or parsed.username is not None or parsed.password is not None
             or port is not None or parsed.fragment):
-        raise ValueError(f"{label}: chỉ nhận HTTPS Douyin công khai; không nhận nền tảng khác hoặc URL có thông tin đăng nhập.")
+        raise ValueError(f"{label}: chỉ nhận HTTPS từ douyin.com hoặc tên miền con chính thức của Douyin; không nhận tên miền giả mạo hoặc URL có thông tin đăng nhập.")
     if not re.fullmatch(r"\d{8,30}", identifier):
         raise ValueError(f"{label}: video ID phải gồm 8–30 chữ số.")
     match = re.search(r"/video/(\d{8,30})(?:/|$)", parsed.path)
