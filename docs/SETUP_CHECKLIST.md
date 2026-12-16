@@ -84,3 +84,14 @@ Không có cách hợp lệ để tự tạo thay chủ sở hữu OAuth token, 
 ## 7. Chạy kiểm tra nguồn Douyin
 
 Workflow `BQI Douyin Internal Review Intake` chỉ chạy thủ công từ GitHub Actions, không tự gọi các ID mẫu khi có commit code. Khi chạy, nhập hai URL Douyin công khai khác nhau và ID tương ứng. URL dạng `/video/ID` hoặc `?modal_id=ID` đều được đối chiếu ID trước khi tải. Nếu Douyin trả 403/cookie wall, workflow dừng nguồn đó, lưu manifest lỗi và không thử né hạn chế truy cập. CI và unit tests tiếp tục chạy độc lập khi commit.
+
+
+## 8. Tự động thu nhận ứng viên để rà soát nội bộ
+
+Workflow `BQI Douyin Candidate Internal Review` được kích hoạt khi file `research/douyin_review_targets.json` thay đổi trên nhánh `main`. Danh sách này chứa hai URL tìm kiếm công khai để bắt đầu kiểm tra. Workflow dùng `--review-only`: không yêu cầu xác nhận quyền tái sử dụng, không đánh dấu quyền đã có, không cho phép dùng trong sản xuất và không có bước đăng YouTube. Nếu tải được, artifact chứa MP4, ffprobe, contact sheet và bản ASR nháp; nếu bị Douyin chặn, artifact ghi lại lỗi. Đây là bước kiểm tra nội bộ, không phải quy trình phê duyệt quyền sử dụng.
+
+
+Lịch workflow nội bộ: `BQI Douyin Candidate Internal Review` chạy hằng ngày lúc 08:30 Việt Nam. Mỗi lần chạy tự truy vấn Douyin công khai, chọn hai ID khác nhau chưa nằm trong seed hiện tại; nếu search provider không trả đủ hai kết quả thì dùng seed fallback và ghi lại lỗi. Các tệp tải được chỉ nằm trong artifact rà soát nội bộ 14 ngày; không được đưa vào pipeline sản xuất hoặc YouTube upload vì `production_use_approved=false`.
+
+
+Chống lặp nguồn: chỉ sau khi manifest xác nhận tải thành công hai video khác nhau, workflow mới cập nhật seed bằng hai ID vừa rà soát. Nếu thiếu một video, bị 403 hoặc tải lỗi, seed cũ được giữ lại để lần chạy kế tiếp có thể thử lại. Push seed được tạo bằng GitHub Actions token và không kích hoạt lại workflow, tránh vòng lặp.

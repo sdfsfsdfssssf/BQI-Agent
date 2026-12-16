@@ -13,6 +13,19 @@ from typing import Any
 DOUYIN_SEARCH_URL = "https://www.douyin.com/search/"
 
 
+def _is_official_douyin_host(host: str) -> bool:
+    normalized = str(host or "").strip().lower().rstrip(".")
+    return normalized == "douyin.com" or normalized.endswith(".douyin.com")
+
+
+def _extract_video_id(parsed: urllib.parse.SplitResult) -> str:
+    match = re.search(r"/video/([0-9]{8,30})(?:/|$)", parsed.path)
+    if match:
+        return match.group(1)
+    modal_ids = urllib.parse.parse_qs(parsed.query).get("modal_id", [])
+    return modal_ids[0] if modal_ids and re.fullmatch(r"[0-9]{8,30}", modal_ids[0]) else ""
+
+
 def _parse_douyin_index_payload(payload: str, query: str, limit: int, base_url: str) -> list[dict[str, Any]]:
     """Parse a public search result page and keep exact Douyin video URLs only."""
     lowered = payload.lower()
@@ -43,12 +56,11 @@ def _parse_douyin_index_payload(payload: str, query: str, limit: int, base_url: 
             target = urllib.parse.unquote(target)
             parsed = urllib.parse.urlsplit(target)
             host = (parsed.hostname or "").lower()
-            match = re.search(r"/video/([0-9]{8,30})(?:/|$)", parsed.path)
-            if (parsed.scheme.lower() != "https" or host not in {"douyin.com", "www.douyin.com", "v.douyin.com"}
+            video_id = _extract_video_id(parsed)
+            if (parsed.scheme.lower() != "https" or not _is_official_douyin_host(host)
                     or parsed.username is not None or parsed.password is not None
-                    or parsed.port is not None or not match):
+                    or parsed.port is not None or not video_id):
                 continue
-            video_id = match.group(1)
             url = f"https://www.douyin.com/video/{video_id}"
             if url in seen:
                 continue
@@ -108,12 +120,11 @@ def _douyin_bing_rss_fallback(query: str, limit: int) -> list[dict[str, Any]]:
         try:
             parsed = urllib.parse.urlsplit(raw_url)
             host = (parsed.hostname or "").lower()
-            match = re.search(r"/video/([0-9]{8,30})(?:/|$)", parsed.path)
-            if (parsed.scheme.lower() != "https" or host not in {"douyin.com", "www.douyin.com", "v.douyin.com"}
+            video_id = _extract_video_id(parsed)
+            if (parsed.scheme.lower() != "https" or not _is_official_douyin_host(host)
                     or parsed.username is not None or parsed.password is not None
-                    or parsed.port is not None or not match):
+                    or parsed.port is not None or not video_id):
                 continue
-            video_id = match.group(1)
             url = f"https://www.douyin.com/video/{video_id}"
             if url in seen:
                 continue
@@ -140,6 +151,33 @@ def _douyin_bing_rss_fallback(query: str, limit: int) -> list[dict[str, Any]]:
     if not results:
         return [{"error": "Bing RSS returned no direct Douyin video URLs; other platforms are excluded.", "query": query}]
     return results
+
+
+
+def _douyin_baidu_fallback(query: str, limit: int) -> list[dict[str, Any]]:
+    """Search Baidu's public web index and retain only direct, official Douyin posts."""
+    search_url = "https://www.baidu.com/s?" + urllib.parse.urlencode({
+        "wd": f"site:douyin.com/video {query[:80]}",
+        "rn": max(10, min(int(limit) * 2, 30)),
+    })
+    request = urllib.request.Request(search_url, headers={
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml",
+        "Accept-Language": "zh-CN,zh;q=0.9",
+    })
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            payload = response.read(5_000_000).decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as exc:
+        return [{"error": f"Baidu search returned HTTP {exc.code}.", "query": query}]
+    except Exception as exc:
+        return [{"error": f"Baidu search failed: {type(exc).__name__}: {exc}", "query": query}]
+    parsed = _parse_douyin_index_payload(payload, query, limit, "https://www.baidu.com/")
+    if parsed and not parsed[0].get("error"):
+        for item in parsed:
+            item["source"] = "Baidu public search index → Douyin"
+        return parsed
+    return [{"error": f"Baidu search: {parsed[0].get('error', 'no direct Douyin result')}", "query": query}]
 
 
 def _douyin_index_fallback(query: str, limit: int) -> list[dict[str, Any]]:
@@ -184,6 +222,10 @@ def _douyin_index_fallback(query: str, limit: int) -> list[dict[str, Any]]:
     if bing_results and not bing_results[0].get("error"):
         return bing_results
     errors.append(f"Bing RSS: {bing_results[0].get('error', 'no result')}")
+    baidu_results = _douyin_baidu_fallback(query, limit)
+    if baidu_results and not baidu_results[0].get("error"):
+        return baidu_results
+    errors.append(f"Baidu: {baidu_results[0].get('error', 'no result')}")
     return [{
         "error": "No public search index returned a Douyin video URL (" + "; ".join(errors) + "); no anti-bot or login bypass attempted.",
         "query": query,

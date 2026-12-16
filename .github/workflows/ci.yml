@@ -29,20 +29,15 @@ jobs:
           cache: pip
           cache-dependency-path: |
             requirements.txt
-            requirements-production.txt
-            requirements-translation.txt
 
-      - name: Install FFmpeg
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ffmpeg
-          ffmpeg -version | head -n 1
-
+      # FFmpeg integration tests are optional in unit CI and self-skip when unavailable.
+      # Production and intake workflows install FFmpeg and run real-media QC.
       - name: Install test dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
-          python -m pip install -r requirements-production.txt
+          # Production-only packages (VieNeu and yt-dlp) are mocked in unit tests;
+          # install them in production workflows, not on every source-code test run.
 
       - name: Run complete unit test suite
         run: python -m unittest discover -s tests -v

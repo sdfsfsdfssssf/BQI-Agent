@@ -52,3 +52,10 @@ A discovered Douyin link is not automatically a production-ready source. Before 
 ## Dựng footage theo edit plan
 
 Công cụ dựng nhiều đoạn footage thật từ các mốc cắt do người biên tập chọn và kiểm tra SHA-256 từng nguồn: [docs/FOOTAGE_ASSEMBLY.md](docs/FOOTAGE_ASSEMBLY.md). Có lệnh kiểm tra video dài và Shorts không dùng trùng tệp nguồn. Đây là preview nội bộ; không tự chọn cảnh, không tạo cảnh AI và không tự đăng công khai.
+
+
+## Tự động rà soát ứng viên Douyin (không đăng)
+
+Workflow `.github/workflows/douyin-candidate-review.yml` chạy hằng ngày lúc 08:30 giờ Việt Nam, khi danh sách seed thay đổi trên `main`, hoặc khi chủ kênh chạy thủ công. Trước mỗi lần tải, script `scripts/refresh_douyin_review_targets.py` tìm ứng viên từ các truy vấn Douyin công khai, chỉ giữ URL HTTPS trên tên miền Douyin chính thức, kiểm tra ID và loại trùng. Nếu không tìm được hai ứng viên mới, dùng hai URL seed đã ghi rõ làm phương án dự phòng và lưu chẩn đoán tìm kiếm. Workflow tải tối đa hai video chỉ cho **rà soát nội bộ** bằng chế độ `--review-only`; quyền tái sử dụng vẫn để `unverified`, `production_use_approved=false`, và không có bước upload YouTube. Nếu Douyin từ chối truy cập công khai (403, login wall, CAPTCHA hoặc rate limit), workflow ghi lỗi và không né hạn chế.
+
+Danh sách seed là các kết quả tìm kiếm công khai ngày 2026-12-16, không phải xác minh nội dung hoặc quyền sử dụng. Thời lượng và loại footage chỉ được kết luận sau khi tải được và kiểm tra trực tiếp. Chỉ khi tải được đủ hai video khác nhau, workflow mới ghi hai ID vào seed để tránh rà soát lặp lại ngày hôm sau; nếu tải thiếu/hỏng thì giữ seed cũ để thử lại. Artifact có tên `bqi-douyin-internal-review-<run_id>`, retention 14 ngày.

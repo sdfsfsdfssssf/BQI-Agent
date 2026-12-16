@@ -166,6 +166,27 @@ class SourceEvidenceValidatorTests(unittest.TestCase):
         pair["short_video_source"]["source_video_id"] = "1234567890123456789"
         self.assertEqual(validate_source_evidence(pair), [])
 
+
+    def test_accepts_official_jingxuan_modal_id_without_explicit_id(self):
+        pair = self.valid_pair()
+        pair["long_video_source"]["source_url"] = "https://jingxuan.douyin.com/jingxuan?modal_id=1234567890"
+        pair["long_video_source"].pop("source_video_id", None)
+        self.assertEqual(validate_source_evidence(pair), [])
+
+    def test_rejects_explicit_id_that_conflicts_with_modal_id(self):
+        pair = self.valid_pair()
+        pair["long_video_source"]["source_url"] = "https://jingxuan.douyin.com/jingxuan?modal_id=1234567890"
+        pair["long_video_source"]["source_video_id"] = "1111111111"
+        self.assertTrue(any("không khớp ID" in error for error in validate_source_evidence(pair)))
+
+    def test_rejects_duplicate_ids_hidden_in_modal_id_urls(self):
+        pair = self.valid_pair()
+        pair["long_video_source"]["source_url"] = "https://jingxuan.douyin.com/jingxuan?modal_id=1234567890"
+        pair["short_video_source"]["source_url"] = "https://www.douyin.com/video/1234567890"
+        pair["long_video_source"].pop("source_video_id", None)
+        pair["short_video_source"].pop("source_video_id", None)
+        self.assertTrue(any("hai source_video_id" in error for error in validate_source_evidence(pair)))
+
     def test_rejects_legacy_single_source_package(self):
         self.assertTrue(any("long_video_source" in error for error in
                             validate_source_evidence(self.source("https://www.douyin.com/video/1234567890"))))
