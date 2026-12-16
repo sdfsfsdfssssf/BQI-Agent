@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 DOUYIN_SEARCH_URL = "https://www.douyin.com/search/"
+SEARCH_TIMEOUT_SECONDS = 8
 
 
 def _is_official_douyin_host(host: str) -> bool:
@@ -104,7 +105,7 @@ def _douyin_bing_rss_fallback(query: str, limit: int) -> list[dict[str, Any]]:
         "Accept-Language": "zh-CN,zh;q=0.9",
     })
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
+        with urllib.request.urlopen(request, timeout=SEARCH_TIMEOUT_SECONDS) as response:
             payload = response.read(5_000_000)
         root = ET.fromstring(payload)
     except urllib.error.HTTPError as exc:
@@ -166,7 +167,7 @@ def _douyin_baidu_fallback(query: str, limit: int) -> list[dict[str, Any]]:
         "Accept-Language": "zh-CN,zh;q=0.9",
     })
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
+        with urllib.request.urlopen(request, timeout=SEARCH_TIMEOUT_SECONDS) as response:
             payload = response.read(5_000_000).decode("utf-8", errors="replace")
     except urllib.error.HTTPError as exc:
         return [{"error": f"Baidu search returned HTTP {exc.code}.", "query": query}]
@@ -206,7 +207,7 @@ def _douyin_index_fallback(query: str, limit: int) -> list[dict[str, Any]]:
             "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.5",
         })
         try:
-            with urllib.request.urlopen(request, timeout=20) as response:
+            with urllib.request.urlopen(request, timeout=SEARCH_TIMEOUT_SECONDS) as response:
                 payload = response.read(5_000_000).decode("utf-8", errors="replace")
         except urllib.error.HTTPError as exc:
             errors.append(f"{name} HTTP {exc.code}")
@@ -250,7 +251,7 @@ def douyin_public_search(query: str, limit: int = 10) -> list[dict[str, Any]]:
         "Accept-Language": "zh-CN,zh;q=0.9",
     })
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
+        with urllib.request.urlopen(request, timeout=SEARCH_TIMEOUT_SECONDS) as response:
             payload = response.read(5_000_000).decode("utf-8", errors="replace")
     except urllib.error.HTTPError as exc:
         fallback = _douyin_index_fallback(query, safe_limit)
