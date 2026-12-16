@@ -73,7 +73,9 @@ def build_targets(
     seen: set[str] = set()
     errors: list[dict[str, str]] = []
     queries = [str(q).strip() for q in config.get("douyin_queries", []) if str(q).strip()]
-    for query in queries:
+    # Keep scheduled refresh bounded: one broad, high-signal query per run;
+    # if the public indexes are blocked, immediately use the current Douyin-only seed.
+    for query in queries[:1]:
         try:
             rows = search_fn(query, int(config.get("max_items_per_platform_query", 10)))
         except Exception as exc:
