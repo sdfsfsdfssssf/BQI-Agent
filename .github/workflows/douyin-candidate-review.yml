@@ -36,15 +36,19 @@ jobs:
           cache: pip
           cache-dependency-path: |
             requirements-intake.txt
-            requirements-production.txt
-            requirements-translation.txt
+
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: bqi-playwright-chromium-1259-ubuntu-24.04
 
       - name: Install media tools and public Douyin intake dependencies
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg tesseract-ocr tesseract-ocr-chi-sim
           python -m pip install --disable-pip-version-check -r requirements-intake.txt
-          python -m pip install --disable-pip-version-check -r requirements-production.txt
+          # VieNeu/Torch is a production voice dependency and is not needed for source intake.
           python -m playwright install --with-deps chromium
           ffmpeg -version | head -n 1
           yt-dlp --version
