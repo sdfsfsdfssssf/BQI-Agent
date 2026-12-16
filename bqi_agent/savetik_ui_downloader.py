@@ -49,7 +49,7 @@ def export_anonymous_douyin_cookies(source_url: str, cookie_file: str | Path) ->
                 rows.append("\t".join((domain, include_subdomains, path, secure, str(expiry), name, value)))
             if len(rows) == 1:
                 return False
-            target.write_text("\n".join(rows) + "\\n", encoding="utf-8")
+            target.write_text("\n".join(rows) + "\n", encoding="utf-8")
             return True
         finally:
             browser.close()
