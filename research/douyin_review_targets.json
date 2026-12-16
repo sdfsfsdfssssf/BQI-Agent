@@ -3,25 +3,31 @@
   "purpose": "internal_review_candidates_only",
   "discovered_at": "2026-12-16",
   "platform": "Douyin",
+  "discovery_mode": "public_search_index_metadata_seed",
   "rights_verified": false,
   "content_verified": false,
-  "note": "Search-index metadata only. These are candidate URLs for private review, not production-approved sources. The review workflow must not publish or mark reuse rights as confirmed.",
+  "production_use_approved": false,
+  "note": "Two newer public Douyin search-index candidates replace the previous pair. Metadata only; source content, footage type, downloadable status and reuse rights remain unverified. Download only for private internal review.",
   "candidates": [
     {
       "slot": "candidate_a",
       "title": "全程高能反转短剧，打脸一波接着一波，力荐！",
-      "source_url": "https://www.douyin.com/video/7711832009882062143",
-      "source_video_id": "7711832009882062143",
-      "discovery": "Public Douyin search result, dated 2026-11-25; search snippet reports 1.43M followers and 17.904M likes.",
+      "source_url": "https://www.douyin.com/video/7718908243782749494",
+      "source_video_id": "7718908243782749494",
+      "platform": "Douyin",
+      "query": "中国微短剧 反转短剧",
+      "discovery": "Public search index result, published 2026-12-14; snippet reports 1.457M followers and 18.336M likes.",
       "footage_type": "unknown"
     },
     {
       "slot": "candidate_b",
-      "title": "让你直播捡破烂，你一路解锁惊喜",
-      "source_url": "https://www.douyin.com/video/7716956494230752552",
-      "source_video_id": "7716956494230752552",
-      "discovery": "Public Douyin search result, dated 2026-12-14; tagged urban fantasy, comedy and plot twist; search snippet reports 109K followers and 1.133M likes.",
-      "footage_type": "unknown"
+      "title": "笑到捶床！超搞笑动漫短剧来袭",
+      "source_url": "https://www.douyin.com/video/7718949517055364361",
+      "source_video_id": "7718949517055364361",
+      "platform": "Douyin",
+      "query": "搞笑动画短剧",
+      "discovery": "Public search index result, published 2026-12-14; snippet attributes it to 剧小锗漫剧场 and reports 5,104 followers and 109K likes.",
+      "footage_type": "animation_unverified"
     }
   ]
 }
