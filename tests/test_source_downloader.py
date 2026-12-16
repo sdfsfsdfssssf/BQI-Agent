@@ -212,3 +212,40 @@ class SourceDownloaderTests(unittest.TestCase):
             "download_authorization_basis": "operator-instructed internal review only; creator reuse rights unverified; no publication",
         }
         self.assertEqual(_validate_evidence(evidence), evidence["source_url"])
+
+
+class PublicDouyinVideoElementTests(unittest.TestCase):
+    def test_extracts_direct_urls_from_public_video_elements(self):
+        from bqi_agent.savetik_ui_downloader import _video_element_urls
+
+        class Locator:
+            def evaluate_all(self, script):
+                return [
+                    "https://media.example/video.mp4?token=public",
+                    "blob:https://www.douyin.com/temporary",
+                    "",
+                    "https://media.example/video.mp4?token=public",
+                ]
+
+        class Page:
+            def locator(self, selector):
+                self.selector = selector
+                return Locator()
+
+        page = Page()
+        urls = _video_element_urls(page)
+        self.assertEqual(page.selector, "video, video source")
+        self.assertEqual(urls, ["https://media.example/video.mp4?token=public"])
+
+    def test_returns_empty_when_page_has_no_public_video_element(self):
+        from bqi_agent.savetik_ui_downloader import _video_element_urls
+
+        class Locator:
+            def evaluate_all(self, script):
+                raise RuntimeError("no DOM access")
+
+        class Page:
+            def locator(self, selector):
+                return Locator()
+
+        self.assertEqual(_video_element_urls(Page()), [])
