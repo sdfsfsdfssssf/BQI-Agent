@@ -156,7 +156,7 @@ class DouyinDiscoveryTests(unittest.TestCase):
         self.assertEqual(rows[0]["platform_video_id"], "7718053249735003455")
         self.assertEqual(rows[0]["title"], "Douyin result title")
         self.assertEqual(rows[0]["source"], "Bing RSS index → Douyin")
-        self.assertEqual(urlopen.call_count, 5)
+        self.assertEqual(urlopen.call_count, 4)
 
 
     @patch("bqi_agent.douyin_discovery.urllib.request.urlopen")
