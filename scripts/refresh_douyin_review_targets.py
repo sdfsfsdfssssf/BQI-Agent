@@ -6,6 +6,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import parse_qs, urlsplit
+import sys
+
+# Running a file under scripts/ sets sys.path[0] to scripts/, not the repo root.
+# Add the project root so the same entry point works in GitHub Actions and locally.
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 from bqi_agent.douyin_discovery import douyin_public_search
 
