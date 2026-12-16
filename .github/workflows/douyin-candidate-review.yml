@@ -59,40 +59,46 @@ jobs:
         continue-on-error: true
         run: |
           python - <<'PY'
-          import json, os
+          import json
+          from argparse import Namespace
           from pathlib import Path
+          from scripts.douyin_source_intake import ingest_pair
+
           targets = json.loads(Path("source-intake/douyin_review_targets.json").read_text(encoding="utf-8"))
           candidates = targets.get("candidates", [])
           if len(candidates) < 2:
               raise SystemExit("At least two distinct candidate records are required.")
-          a, b = candidates[:2]
-          if str(a.get("platform", "Douyin")).casefold() != "douyin" or str(b.get("platform", "Douyin")).casefold() != "douyin":
+          long_candidate, short_candidate = candidates[:2]
+          if str(long_candidate.get("platform", "Douyin")).casefold() != "douyin" or str(short_candidate.get("platform", "Douyin")).casefold() != "douyin":
               raise SystemExit("Only Douyin candidates are accepted.")
-          if a.get("source_video_id") == b.get("source_video_id"):
+          if long_candidate.get("source_video_id") == short_candidate.get("source_video_id"):
               raise SystemExit("Candidate IDs must be distinct.")
-          values = {
-              "LONG_URL": a["source_url"], "LONG_ID": a["source_video_id"],
-              "SHORT_URL": b["source_url"], "SHORT_ID": b["source_video_id"],
-          }
-          import re
-          for key, value in values.items():
-              value = str(value).strip()
-              if not value:
-                  raise SystemExit(f"Empty candidate field: {key}")
-              if key.endswith("_URL"):
-                  if not value.startswith("https://"):
-                      raise SystemExit(f"Candidate URL must use HTTPS: {key}")
-              elif key.endswith("_ID"):
-                  if not re.fullmatch(r"[0-9]{8,30}", value):
-                      raise SystemExit(f"Candidate ID must contain 8-30 digits: {key}")
-          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-              for key, value in values.items():
-                  env.write(f"{key}={value}\n")
+
+          args = Namespace(
+              long_url=str(long_candidate["source_url"]),
+              long_id=str(long_candidate["source_video_id"]),
+              short_url=str(short_candidate["source_url"]),
+              short_id=str(short_candidate["source_video_id"]),
+              rights_confirmed=False,
+              long_rights_basis="",
+              short_rights_basis="",
+              review_only=True,
+              output_dir="source-intake",
+          )
+          print("Internal review candidates:", json.dumps({
+              "long": {"url": args.long_url, "id": args.long_id},
+              "short": {"url": args.short_url, "id": args.short_id},
+          }, ensure_ascii=False))
+          manifest = ingest_pair(args)
+          print("Intake outcome:", json.dumps({
+              "status": manifest.get("status"),
+              "assets": len(manifest.get("assets", [])),
+              "failures": len(manifest.get("failures", [])),
+              "production_use_approved": manifest.get("production_use_approved"),
+          }, ensure_ascii=False))
+          if len(manifest.get("assets", [])) != 2:
+              raise SystemExit("Internal review requires two distinct downloaded source files; inspect the manifest failures.")
           PY
-          python scripts/douyin_source_intake.py \
-            --long-url "$LONG_URL" --long-id "$LONG_ID" \
-            --short-url "$SHORT_URL" --short-id "$SHORT_ID" \
-            --review-only --output-dir source-intake
 
       - name: Persist candidate IDs only after both sources download successfully
         if: always() && github.ref == 'refs/heads/main'
