@@ -102,7 +102,7 @@ def _validate_source_evidence_object(value: Any) -> list[str]:
             invalid_source_url = True
         if invalid_source_url:
             errors.append(
-                "source_url phải là HTTPS từ douyin.com hoặc tên miền con chính thức của Douyin; "
+                "source_url phải là HTTPS từ Douyin (douyin.com hoặc tên miền con chính thức như m.douyin.com, jingxuan.douyin.com); "
                 "không chấp nhận nền tảng khác, thông tin đăng nhập, cổng tùy chỉnh hoặc fragment."
             )
     source_video_id = str(value.get("source_video_id") or "").strip()
