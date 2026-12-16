@@ -28,6 +28,9 @@ class DouyinCandidateReviewWorkflowTests(unittest.TestCase):
         self.assertIn("no YouTube upload step exists", workflow)
         self.assertNotIn("scripts.publish_daily", workflow)
         self.assertIn("rights are unverified", workflow)
+        download_step = workflow.split("- name: Download candidate footage for private internal review only", 1)[1].split("- name:", 1)[0]
+        self.assertNotIn("continue-on-error: true", download_step)
+        self.assertIn("if: always()", workflow.split("- name: Upload private-review package and diagnostics", 1)[1])
 
 
 if __name__ == "__main__":
