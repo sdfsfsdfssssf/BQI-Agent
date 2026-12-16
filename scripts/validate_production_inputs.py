@@ -84,11 +84,12 @@ def validate_production_inputs(
                     if speaker:
                         speakers.add(speaker)
     try:
-        mapping = _json_object(speaker_map_raw, "speaker map")
-        if not mapping:
-            raise ValueError("speaker map must not be empty")
+        # Character-specific mappings improve dialogue, but are optional: the
+        # pipeline has a verified default VieNeu voice for every unmapped speaker.
+        # A supplied non-empty map remains strict so typos never silently change voices.
+        mapping = _json_object(speaker_map_raw, "speaker map") if speaker_map_raw.strip() else {}
         normalized_keys = {str(key).strip() for key in mapping}
-        missing = sorted(speakers - normalized_keys)
+        missing = sorted(speakers - normalized_keys) if mapping else []
         invalid = [
             key for key, value in mapping.items()
             if not str(key).strip() or not isinstance(value, str) or not value.strip()
@@ -97,6 +98,8 @@ def validate_production_inputs(
             raise ValueError("missing character voice mappings: " + ", ".join(missing))
         if invalid:
             raise ValueError("speaker map contains blank keys or voice names")
+        if not mapping:
+            print("Speaker map absent; all speakers will use the configured default VieNeu voice.")
     except (json.JSONDecodeError, TypeError, ValueError) as exc:
         ready = False
         reasons.append(f"speaker map: {exc}")
