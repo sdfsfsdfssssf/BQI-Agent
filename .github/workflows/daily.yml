@@ -117,12 +117,14 @@ jobs:
           raw = os.environ.get("BQI_SOURCE_EVIDENCE_JSON", "").strip()
           candidates = []
           fallback = Path(os.environ.get("BQI_SOURCE_EVIDENCE_PATH", "input/source_evidence.json"))
-          # An explicit manual/secret payload is authoritative: if invalid, fail closed.
-          # Only use the fetched file/feed when no raw payload was supplied.
+          # Try an explicitly supplied payload first, but never let a malformed
+          # secret/input suppress a valid, freshly fetched feed or checked-in file.
           if raw:
               candidates.append(raw)
-          elif fallback.is_file():
-              candidates.append(fallback.read_text(encoding="utf-8").strip())
+          if fallback.is_file():
+              file_candidate = fallback.read_text(encoding="utf-8").strip()
+              if file_candidate and file_candidate not in candidates:
+                  candidates.append(file_candidate)
           value = None
           errors = ["Source evidence is missing."]
           valid = False
@@ -150,9 +152,12 @@ jobs:
                   selected_path = Path("input/source_evidence.json")
                   selected_path.parent.mkdir(parents=True, exist_ok=True)
                   selected_path.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
-                  print(f"Source evidence accepted from candidate {index + 1}.")
+                  source_label = "manual/secret" if raw and index == 0 else "feed/file fallback"
+                  print(f"Source evidence accepted from {source_label}.")
                   break
               errors = candidate_errors
+          if not valid and raw and len(candidates) > 1:
+              print("Manual/secret source evidence was invalid; fallback source was also rejected.")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write("valid=" + ("true" if valid else "false") + "\n")
           print("Source evidence input:", "valid" if valid else "missing/invalid; production blocked")
