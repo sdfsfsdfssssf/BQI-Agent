@@ -41,15 +41,15 @@ def export_anonymous_douyin_cookies(source_url: str, cookie_file: str | Path) ->
                 name = str(cookie.get("name") or "")
                 value = str(cookie.get("value") or "")
                 path = str(cookie.get("path") or "/")
-                if not domain.endswith("douyin.com") or not name or any(c in value for c in "\\r\\n\\t"):
+                if not domain.endswith("douyin.com") or not name or any(c in value for c in "\r\n\t"):
                     continue
                 include_subdomains = "TRUE" if domain.startswith(".") else "FALSE"
                 secure = "TRUE" if cookie.get("secure") else "FALSE"
                 expiry = int(cookie.get("expires") or 0)
-                rows.append("\\t".join((domain, include_subdomains, path, secure, str(expiry), name, value)))
+                rows.append("\t".join((domain, include_subdomains, path, secure, str(expiry), name, value)))
             if len(rows) == 1:
                 return False
-            target.write_text("\\n".join(rows) + "\\n", encoding="utf-8")
+            target.write_text("\n".join(rows) + "\\n", encoding="utf-8")
             return True
         finally:
             browser.close()
