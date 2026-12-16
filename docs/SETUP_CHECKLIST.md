@@ -1,6 +1,6 @@
 # BQI-Agent – cấu hình để tự động tạo video dài, Short và đăng YouTube
 
-Workflow sản xuất chỉ tải video trực tiếp từ URL Douyin công khai bằng yt-dlp. Không nhận tệp video từ máy tính, GitHub Release, Commons, Bilibili, YouTube, stock hoặc nền tảng khác. Cả hai nguồn long/short phải là hai bài đăng Douyin riêng biệt; mỗi nguồn cần `download_authorized: true` và `download_authorization_basis` có căn cứ thật. Không dùng cookie/proxy, downloader private API hoặc vượt kiểm soát truy cập.
+Workflow sản xuất chỉ tải video trực tiếp từ URL Douyin công khai bằng yt-dlp. Chấp nhận `douyin.com` và các tên miền con thực sự kết thúc bằng `.douyin.com` (ví dụ `m.douyin.com`, `jingxuan.douyin.com`); từ chối tên miền giả mạo như `douyin.com.attacker.example`. Không nhận tệp video từ máy tính, GitHub Release, Commons, Bilibili, YouTube, stock hoặc nền tảng khác. Cả hai nguồn long/short phải là hai bài đăng Douyin riêng biệt; mỗi nguồn cần `download_authorized: true` và `download_authorization_basis` có căn cứ thật. Không dùng cookie/proxy, downloader private API hoặc vượt kiểm soát truy cập.
 
 Các thông tin xác thực thuộc chủ tài khoản không thể tự sinh hoặc tự cấp quyền thay chủ sở hữu. Không gửi khóa trong ChatGPT, issue, commit hoặc log.
 
