@@ -205,6 +205,52 @@ def _download_from_public_douyin_page(source_url: str, video_id: str, dest: Path
                         }
                 except Exception:
                     continue
+            # Alternate public share page: some guest sessions expose the player
+            # here even when the canonical www.douyin.com page is only a shell.
+            details.clear()
+            share_url = f"https://www.iesdouyin.com/share/video/{video_id}/?region=CN&mid={video_id}"
+            try:
+                page.goto(share_url, wait_until="domcontentloaded", timeout=15000)
+                for _ in range(16):
+                    media_urls = _video_element_urls(page)
+                    if media_urls or details:
+                        break
+                    page.wait_for_timeout(500)
+                body = (page.locator("body").inner_text() or "").casefold()
+                blocked = any(term in body for term in (
+                    "verify you are human", "captcha", "turnstile",
+                    "access denied", "unusual traffic", "内容不可见", "作品已删除"
+                ))
+                if not blocked:
+                    if details:
+                        detail = details[-1]
+                        returned_id = str(detail.get("aweme_id") or detail.get("group_id") or "").strip()
+                        if returned_id and returned_id != video_id:
+                            raise RuntimeError(f"Douyin share page returned ID {returned_id}, expected {video_id}")
+                        video = detail.get("video") or {}
+                        for rate in sorted(video.get("bit_rate") or [], key=lambda x: int(x.get("bit_rate") or 0), reverse=True):
+                            media_urls.extend((rate.get("play_addr") or {}).get("url_list") or [])
+                        media_urls.extend((video.get("play_addr") or {}).get("url_list") or [])
+                    for media_url in dict.fromkeys(media_urls):
+                        try:
+                            response = context.request.get(
+                                media_url, headers={"Referer": "https://www.iesdouyin.com/"}, timeout=20000
+                            )
+                            data = response.body() if response.status == 200 else b""
+                            if len(data) >= 1024 and b"ftyp" in data[:128]:
+                                dest.write_bytes(data)
+                                context.close()
+                                return {
+                                    "local_path": str(dest),
+                                    "download_method": "Douyin public iesdouyin share page guest video element/media URL",
+                                    "suggested_filename": f"douyin-{video_id}.mp4",
+                                    "savetik_used": False,
+                                    "public_provider": "Douyin public share page",
+                                }
+                        except Exception:
+                            continue
+            except Exception:
+                pass
             context.close()
             return None
         finally:
