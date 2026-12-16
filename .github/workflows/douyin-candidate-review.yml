@@ -47,33 +47,28 @@ jobs:
         continue-on-error: true
         run: |
           python - <<'PY'
-          import json
+          import json, os
           from pathlib import Path
           targets = json.loads(Path("research/douyin_review_targets.json").read_text(encoding="utf-8"))
           candidates = targets.get("candidates", [])
           if len(candidates) < 2:
               raise SystemExit("At least two distinct candidate records are required.")
           a, b = candidates[:2]
-          if a.get("platform", "Douyin").casefold() != "douyin" or b.get("platform", "Douyin").casefold() != "douyin":
+          if str(a.get("platform", "Douyin")).casefold() != "douyin" or str(b.get("platform", "Douyin")).casefold() != "douyin":
               raise SystemExit("Only Douyin candidates are accepted.")
           if a.get("source_video_id") == b.get("source_video_id"):
               raise SystemExit("Candidate IDs must be distinct.")
-          for key, value in {
+          values = {
               "LONG_URL": a["source_url"], "LONG_ID": a["source_video_id"],
               "SHORT_URL": b["source_url"], "SHORT_ID": b["source_video_id"],
-          }.items():
+          }
+          for key, value in values.items():
               if not str(value).startswith("https://") or not str(value):
                   raise SystemExit(f"Invalid candidate field: {key}")
-              print(f"{key}={value}")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              for key, value in values.items():
+                  env.write(f"{key}={value}\\n")
           PY
-          eval "$(python - <<'PY'
-          import json
-          from pathlib import Path
-          a, b = json.loads(Path("research/douyin_review_targets.json").read_text(encoding="utf-8"))["candidates"][:2]
-          for k, v in (("LONG_URL",a["source_url"]),("LONG_ID",a["source_video_id"]),("SHORT_URL",b["source_url"]),("SHORT_ID",b["source_video_id"])):
-              print(f"{k}='{v}'")
-          PY
-          )"
           python scripts/douyin_source_intake.py \
             --long-url "$LONG_URL" --long-id "$LONG_ID" \
             --short-url "$SHORT_URL" --short-id "$SHORT_ID" \
