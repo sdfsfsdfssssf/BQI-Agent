@@ -35,7 +35,7 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: |
-            requirements-intake.txt
+            requirements-download.txt
 
       - name: Cache Playwright Chromium
         uses: actions/cache@v4
@@ -47,7 +47,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg tesseract-ocr tesseract-ocr-chi-sim
-          python -m pip install --disable-pip-version-check -r requirements-intake.txt
+          python -m pip install --disable-pip-version-check -r requirements-download.txt
           # VieNeu/Torch is a production voice dependency and is not needed for source intake.
           python -m playwright install --with-deps chromium
           ffmpeg -version | head -n 1
@@ -140,6 +140,15 @@ jobs:
           git add research/douyin_review_targets.json
           git commit -m "chore: rotate Douyin internal-review candidates"
           git push
+
+      - name: Install ASR only when actual footage was downloaded
+        if: always()
+        run: |
+          if compgen -G "source-intake/*.mp4" > /dev/null; then
+            python -m pip install --disable-pip-version-check "faster-whisper>=1.1.0,<2.0.0" "av>=15,<19"
+          else
+            echo "No downloaded MP4; skip ASR dependency install."
+          fi
 
       - name: Probe downloaded media and create contact sheets
         if: always()
