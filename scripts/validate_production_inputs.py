@@ -163,12 +163,31 @@ def _load_input(raw_name: str, path_name: str, default_path: str,
 
 
 def main() -> int:
+    source_evidence_raw = _load_input(
+        "BQI_SOURCE_EVIDENCE_JSON", "BQI_SOURCE_EVIDENCE_PATH",
+        "input/source_evidence.json", fallback_on_invalid_json_object=True,
+    )
+    editorial_approval_raw = _load_input(
+        "BQI_EDITORIAL_APPROVAL_JSON", "BQI_EDITORIAL_APPROVAL_PATH",
+        "input/editorial_approval.json", fallback_on_invalid_json_object=True,
+    )
+    speaker_map_raw = _load_input(
+        "BQI_TTS_SPEAKER_MAP_JSON", "BQI_TTS_SPEAKER_MAP_PATH",
+        "input/speaker_voice_map.json", fallback_on_invalid_json_object=True,
+    )
     ready, reasons = validate_production_inputs(
-        _load_input("BQI_SOURCE_EVIDENCE_JSON", "BQI_SOURCE_EVIDENCE_PATH", "input/source_evidence.json", fallback_on_invalid_json_object=True),
-        _load_input("BQI_EDITORIAL_APPROVAL_JSON", "BQI_EDITORIAL_APPROVAL_PATH", "input/editorial_approval.json", fallback_on_invalid_json_object=True),
-        _load_input("BQI_TTS_SPEAKER_MAP_JSON", "BQI_TTS_SPEAKER_MAP_PATH", "input/speaker_voice_map.json", fallback_on_invalid_json_object=True),
+        source_evidence_raw, editorial_approval_raw, speaker_map_raw,
         source_evidence_valid=os.environ.get("SOURCE_EVIDENCE_VALID") == "true",
     )
+    # Persist the validated map (or an empty map for the default-voice fallback).
+    # Later production steps read this file, never the possibly malformed secret.
+    if ready:
+        mapping = _json_object(speaker_map_raw, "speaker map") if speaker_map_raw.strip() else {}
+        speaker_map_path = os.environ.get("BQI_TTS_SPEAKER_MAP_PATH", "input/speaker_voice_map.json")
+        import os.path
+        os.makedirs(os.path.dirname(speaker_map_path) or ".", exist_ok=True)
+        with open(speaker_map_path, "w", encoding="utf-8") as handle:
+            json.dump(mapping, handle, ensure_ascii=False)
     output_path = os.environ.get("GITHUB_OUTPUT")
     if output_path:
         with open(output_path, "a", encoding="utf-8") as output:
