@@ -295,3 +295,66 @@ class PublicDouyinVideoElementTests(unittest.TestCase):
                 return Locator()
 
         self.assertEqual(_video_element_urls(Page()), [])
+
+
+class AnonymousDouyinCookieExportTests(unittest.TestCase):
+    def test_writes_real_netscape_cookie_file_with_tabs_and_newlines(self):
+        class FakePage:
+            def goto(self, *args, **kwargs):
+                return None
+            def locator(self, selector):
+                class Body:
+                    def inner_text(self, **kwargs):
+                        return "Public video page"
+                return Body()
+
+        class FakeContext:
+            def new_page(self):
+                return FakePage()
+            def cookies(self, urls):
+                return [{
+                    "domain": ".douyin.com", "name": "guest_token",
+                    "value": "public-value", "path": "/", "secure": True,
+                    "expires": 0,
+                }]
+
+        class FakeBrowser:
+            def new_context(self, **kwargs):
+                return FakeContext()
+            def close(self):
+                return None
+
+        class FakeChromium:
+            def launch(self, **kwargs):
+                return FakeBrowser()
+
+        class FakePlaywrightManager:
+            chromium = FakeChromium()
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+
+        fake_sync_api = types.ModuleType("playwright.sync_api")
+        fake_sync_api.sync_playwright = lambda: FakePlaywrightManager()
+        fake_playwright = types.ModuleType("playwright")
+        fake_playwright.sync_api = fake_sync_api
+
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(
+            sys.modules,
+            {"playwright": fake_playwright, "playwright.sync_api": fake_sync_api},
+        ):
+            from bqi_agent.savetik_ui_downloader import export_anonymous_douyin_cookies
+            target = Path(tmp) / "guest-cookies.txt"
+            self.assertTrue(export_anonymous_douyin_cookies(
+                "https://www.douyin.com/video/123456789", target
+            ))
+            raw = target.read_text(encoding="utf-8")
+            lines = raw.splitlines()
+            self.assertEqual(lines[0], "# Netscape HTTP Cookie File")
+            self.assertEqual(len(lines), 2)
+            fields = lines[1].split("\\t")
+            self.assertEqual(fields, [
+                ".douyin.com", "TRUE", "/", "TRUE", "0", "guest_token", "public-value"
+            ])
+
