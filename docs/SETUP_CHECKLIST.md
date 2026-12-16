@@ -89,3 +89,6 @@ Workflow `BQI Douyin Internal Review Intake` chỉ chạy thủ công từ GitHu
 ## 8. Tự động thu nhận ứng viên để rà soát nội bộ
 
 Workflow `BQI Douyin Candidate Internal Review` được kích hoạt khi file `research/douyin_review_targets.json` thay đổi trên nhánh `main`. Danh sách này chứa hai URL tìm kiếm công khai để bắt đầu kiểm tra. Workflow dùng `--review-only`: không yêu cầu xác nhận quyền tái sử dụng, không đánh dấu quyền đã có, không cho phép dùng trong sản xuất và không có bước đăng YouTube. Nếu tải được, artifact chứa MP4, ffprobe, contact sheet và bản ASR nháp; nếu bị Douyin chặn, artifact ghi lại lỗi. Đây là bước kiểm tra nội bộ, không phải quy trình phê duyệt quyền sử dụng.
+
+
+Lịch workflow nội bộ: `BQI Douyin Candidate Internal Review` chạy hằng ngày lúc 08:30 Việt Nam. Mỗi lần chạy tự truy vấn Douyin công khai, chọn hai ID khác nhau chưa nằm trong seed hiện tại; nếu search provider không trả đủ hai kết quả thì dùng seed fallback và ghi lại lỗi. Các tệp tải được chỉ nằm trong artifact rà soát nội bộ 14 ngày; không được đưa vào pipeline sản xuất hoặc YouTube upload vì `production_use_approved=false`.
