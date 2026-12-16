@@ -92,3 +92,6 @@ Workflow `BQI Douyin Candidate Internal Review` được kích hoạt khi file `
 
 
 Lịch workflow nội bộ: `BQI Douyin Candidate Internal Review` chạy hằng ngày lúc 08:30 Việt Nam. Mỗi lần chạy tự truy vấn Douyin công khai, chọn hai ID khác nhau chưa nằm trong seed hiện tại; nếu search provider không trả đủ hai kết quả thì dùng seed fallback và ghi lại lỗi. Các tệp tải được chỉ nằm trong artifact rà soát nội bộ 14 ngày; không được đưa vào pipeline sản xuất hoặc YouTube upload vì `production_use_approved=false`.
+
+
+Chống lặp nguồn: chỉ sau khi manifest xác nhận tải thành công hai video khác nhau, workflow mới cập nhật seed bằng hai ID vừa rà soát. Nếu thiếu một video, bị 403 hoặc tải lỗi, seed cũ được giữ lại để lần chạy kế tiếp có thể thử lại. Push seed được tạo bằng GitHub Actions token và không kích hoạt lại workflow, tránh vòng lặp.
