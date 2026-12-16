@@ -9,6 +9,11 @@ class PublicSubtitleTests(unittest.TestCase):
     def test_only_supported_https_video_hosts(self):
         self.assertTrue(_allowed_public_url("https://www.douyin.com/video/1234567890"))
         self.assertTrue(_allowed_public_url("https://v.douyin.com/abc123/"))
+        self.assertTrue(_allowed_public_url("https://m.douyin.com/share/video/1234567890"))
+        self.assertTrue(_allowed_public_url("https://jingxuan.douyin.com/m/video/1234567890"))
+        self.assertFalse(_allowed_public_url("https://douyin.com.attacker.example/video/1234567890"))
+        self.assertFalse(_allowed_public_url("https://www.douyin.com:8443/video/1234567890"))
+        self.assertFalse(_allowed_public_url("https://www.douyin.com/video/1234567890#fragment"))
         self.assertFalse(_allowed_public_url("http://www.douyin.com/video/1234567890"))
         self.assertFalse(_allowed_public_url("https://www.bilibili.com/video/BV123"))
         self.assertFalse(_allowed_public_url("https://www.youtube.com/watch?v=abc"))

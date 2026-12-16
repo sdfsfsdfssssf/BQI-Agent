@@ -5,12 +5,71 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.douyin_source_intake import ingest_pair, validate_input
+from scripts.validate_source_evidence import validate_source_evidence
+from bqi_agent.source_downloader import _validate_evidence
 
 
 class DouyinSourceIntakeTests(unittest.TestCase):
     def test_rejects_non_douyin_hosts(self):
         with self.assertRaisesRegex(ValueError, "chỉ nhận HTTPS Douyin"):
             validate_input("long", "https://www.bilibili.com/video/BV123456", "1234567890", True, "I own this")
+
+    def test_accepts_official_douyin_subdomains(self):
+        urls = [
+            ("https://m.douyin.com/share/video/1234567890", "1234567890"),
+            ("https://jingxuan.douyin.com/m/video/1234567891", "1234567891"),
+            ("https://v.douyin.com/short-link", "1234567892"),
+        ]
+        for url, video_id in urls:
+            with self.subTest(url=url):
+                result = validate_input("source", url, video_id, False, "", review_only=True)
+                self.assertEqual(result["source_video_id"], video_id)
+
+    def test_rejects_lookalike_douyin_domains(self):
+        for host in ("douyin.com.attacker.example", "notdouyin.com"):
+            with self.subTest(host=host):
+                with self.assertRaisesRegex(ValueError, "chỉ nhận HTTPS"):
+                    validate_input("source", f"https://{host}/video/1234567890",
+                                   "1234567890", False, "", review_only=True)
+
+    def test_source_evidence_accepts_official_douyin_subdomains(self):
+        def source(url, video_id):
+            return {
+                "source_url": url, "platform": "douyin", "source_video_id": video_id,
+                "source_origin_status": "unknown", "footage_type": "animation",
+                "creator_ai_label": "unknown", "human_visual_reviewed": True,
+                "working_title_vi": "Một câu chuyện hoạt hình vui nhộn",
+                "content_verified": True, "verification_method": "human visual review",
+                "download_authorized": True, "download_authorization_basis": "creator permission",
+                "segments": [
+                    {"source_text": "你好", "vietnamese_translation": "Xin chào",
+                     "visual_description": "Nhân vật chào nhau", "speaker": "Narrator"}
+                    for _ in range(6)
+                ],
+                "translation_metadata": {"status": "human_reviewed"},
+            }
+        package = {
+            "long_video_source": source("https://m.douyin.com/share/video/1234567890", "1234567890"),
+            "short_video_source": source("https://jingxuan.douyin.com/m/video/1234567891", "1234567891"),
+        }
+        errors = validate_source_evidence(package)
+        self.assertFalse([e for e in errors if "source_url" in e], errors)
+
+    def test_downloader_accepts_official_douyin_subdomain_for_review_only(self):
+        url = "https://jingxuan.douyin.com/m/video/1234567890"
+        basis = "operator-instructed internal review only; creator reuse rights unverified; no publication"
+        self.assertEqual(_validate_evidence({
+            "source_url": url, "source_video_id": "1234567890",
+            "internal_review_only": True, "download_authorization_basis": basis,
+        }), url)
+
+    def test_downloader_rejects_lookalike_domain(self):
+        with self.assertRaisesRegex(ValueError, "link HTTPS Douyin"):
+            _validate_evidence({
+                "source_url": "https://douyin.com.attacker.example/video/1234567890",
+                "source_video_id": "1234567890", "internal_review_only": True,
+                "download_authorization_basis": "operator-instructed internal review only; creator reuse rights unverified; no publication",
+            })
 
     def test_requires_explicit_rights_confirmation(self):
         with self.assertRaisesRegex(ValueError, "cần xác nhận có quyền"):

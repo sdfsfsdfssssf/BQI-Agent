@@ -6,9 +6,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-_ALLOWED_HOSTS = {
-    "douyin.com", "www.douyin.com", "v.douyin.com",
-}
+def _is_douyin_host(host: str) -> bool:
+    """Accept the Douyin apex domain and genuine subdomains such as m. and jingxuan."""
+    return host == "douyin.com" or host.endswith(".douyin.com")
 _TIMESTAMP = re.compile(
     r"^(?:(\d{2}):)?(\d{2}):(\d{2})[.,](\d{3})\s+-->\s+"
     r"(?:(\d{2}):)?(\d{2}):(\d{2})[.,](\d{3})"
@@ -20,9 +20,11 @@ def _allowed_public_url(url: str) -> bool:
         parsed = urlsplit(url)
         return (
             parsed.scheme == "https"
-            and (parsed.hostname or "").lower() in _ALLOWED_HOSTS
-            and not parsed.username
-            and not parsed.password
+            and _is_douyin_host((parsed.hostname or "").lower())
+            and parsed.port is None
+            and parsed.username is None
+            and parsed.password is None
+            and not parsed.fragment
         )
     except ValueError:
         return False

@@ -40,15 +40,19 @@ class DailyWorkflowConfigurationTests(unittest.TestCase):
             workflow.index("Refresh daily authorized source evidence feed"),
             workflow.index("Check source evidence (invalid input blocks production)"),
         )
+        self.assertIn("BQI_SOURCE_EVIDENCE_INPUT_JSON", workflow)
+        self.assertIn("BQI_SOURCE_EVIDENCE_SECRET_JSON", workflow)
         self.assertIn(
-            "# An explicit manual/secret payload is authoritative: if invalid, fail closed.",
+            "# Explicit one-off input remains authoritative; never silently replace it.",
             workflow,
         )
         self.assertLess(
-            workflow.index("candidates.append(raw)"),
-            workflow.index("candidates.append(fallback.read_text"),
+            workflow.index('candidates.append(("manual workflow input", manual))'),
+            workflow.index('candidates.append(("fresh source feed", fallback.read_text'),
         )
-        self.assertIn("elif fallback.is_file():", workflow)
+        self.assertIn("if manual:", workflow)
+        self.assertIn("if fallback.is_file():", workflow)
+        self.assertIn('candidates.append(("repository secret fallback", secret))', workflow)
 
     def test_production_filters_sources_using_restored_upload_ledger(self):
         pipeline = (ROOT / "bqi_agent" / "pipeline.py").read_text(encoding="utf-8")

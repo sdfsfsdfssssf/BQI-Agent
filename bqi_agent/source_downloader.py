@@ -9,7 +9,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-SUPPORTED_HOSTS = {"douyin.com", "www.douyin.com", "v.douyin.com"}
+def _is_douyin_host(host: str) -> bool:
+    """Accept douyin.com and genuine subdomains such as m. and jingxuan."""
+    return host == "douyin.com" or host.endswith(".douyin.com")
 MEDIA_EXTENSIONS = {".mp4", ".mov", ".mkv", ".webm"}
 
 
@@ -30,7 +32,7 @@ def _validate_evidence(evidence: dict[str, Any]) -> str:
         port = parsed.port
     except ValueError as exc:
         raise ValueError("URL nguồn không hợp lệ.") from exc
-    if (parsed.scheme.lower() != "https" or hostname not in SUPPORTED_HOSTS
+    if (parsed.scheme.lower() != "https" or not _is_douyin_host(hostname)
             or parsed.username is not None or parsed.password is not None
             or port is not None or parsed.fragment):
         raise ValueError(
