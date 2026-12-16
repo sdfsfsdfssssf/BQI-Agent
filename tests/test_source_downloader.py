@@ -253,6 +253,7 @@ class SourceDownloaderTests(unittest.TestCase):
             guest_export.assert_called_once()
             self.assertEqual(len(calls), 2)
             self.assertTrue(calls[1].get("cookiefile", "").endswith(".douyin-guest-cookies.txt"))
+            self.assertEqual(calls[1]["http_headers"]["User-Agent"], calls[0]["http_headers"]["User-Agent"])
             self.assertFalse(Path(tmp, ".douyin-guest-cookies.txt").exists())
             public_ui.assert_not_called()
             self.assertEqual(result["video_id"], "123456789")
