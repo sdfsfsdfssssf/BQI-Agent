@@ -74,9 +74,17 @@ jobs:
               "LONG_URL": a["source_url"], "LONG_ID": a["source_video_id"],
               "SHORT_URL": b["source_url"], "SHORT_ID": b["source_video_id"],
           }
+          import re
           for key, value in values.items():
-              if not str(value).startswith("https://") or not str(value):
-                  raise SystemExit(f"Invalid candidate field: {key}")
+              value = str(value).strip()
+              if not value:
+                  raise SystemExit(f"Empty candidate field: {key}")
+              if key.endswith("_URL"):
+                  if not value.startswith("https://"):
+                      raise SystemExit(f"Candidate URL must use HTTPS: {key}")
+              elif key.endswith("_ID"):
+                  if not re.fullmatch(r"[0-9]{8,30}", value):
+                      raise SystemExit(f"Candidate ID must contain 8-30 digits: {key}")
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
               for key, value in values.items():
                   env.write(f"{key}={value}\n")
