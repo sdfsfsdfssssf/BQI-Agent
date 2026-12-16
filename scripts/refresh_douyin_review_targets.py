@@ -25,16 +25,16 @@ def _candidate(row: dict[str, Any], query: str) -> dict[str, Any] | None:
                 or parsed.username is not None or parsed.password is not None
                 or parsed.port is not None or parsed.fragment):
             return None
-        video_id = str(row.get("platform_video_id") or "").strip()
-        if not video_id:
-            modal_ids = parse_qs(parsed.query).get("modal_id", [])
-            video_id = modal_ids[0] if modal_ids else ""
-        if not video_id:
-            import re
-            match = re.search(r"/video/(\d{8,30})(?:/|$)", parsed.path)
-            video_id = match.group(1) if match else ""
         import re
-        if not re.fullmatch(r"\d{8,30}", video_id):
+        path_match = re.search(r"/video/(\\d{8,30})(?:/|$)", parsed.path)
+        path_id = path_match.group(1) if path_match else ""
+        modal_ids = parse_qs(parsed.query).get("modal_id", [])
+        modal_id = modal_ids[0] if modal_ids else ""
+        embedded_id = path_id or modal_id
+        video_id = str(row.get("platform_video_id") or embedded_id).strip()
+        if not re.fullmatch(r"\\d{8,30}", video_id):
+            return None
+        if embedded_id and embedded_id != video_id:
             return None
     except ValueError:
         return None
