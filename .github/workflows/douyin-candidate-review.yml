@@ -7,6 +7,8 @@ on:
       - research/douyin_review_targets.json
       - .github/workflows/douyin-candidate-review.yml
   workflow_dispatch:
+  schedule:
+    - cron: "30 1 * * *"
 
 permissions:
   contents: read
@@ -43,13 +45,21 @@ jobs:
           ffmpeg -version | head -n 1
           yt-dlp --version
 
+      - name: Discover fresh public Douyin candidates (metadata only)
+        run: |
+          mkdir -p source-intake
+          python scripts/refresh_douyin_review_targets.py \
+            --config config.json \
+            --seed research/douyin_review_targets.json \
+            --output source-intake/douyin_review_targets.json
+
       - name: Download candidate footage for private internal review only
         continue-on-error: true
         run: |
           python - <<'PY'
           import json, os
           from pathlib import Path
-          targets = json.loads(Path("research/douyin_review_targets.json").read_text(encoding="utf-8"))
+          targets = json.loads(Path("source-intake/douyin_review_targets.json").read_text(encoding="utf-8"))
           candidates = targets.get("candidates", [])
           if len(candidates) < 2:
               raise SystemExit("At least two distinct candidate records are required.")
@@ -110,8 +120,8 @@ jobs:
         run: |
           {
             echo "## Douyin candidate internal review"
-            echo "Only two distinct public Douyin URLs were attempted."
-            echo "This workflow is private internal review only: reuse rights are unverified, production approval is false, and no YouTube upload step exists."
+            echo "Two distinct public Douyin URLs were selected from fresh public search or the documented seed fallback."
+            echo "This scheduled workflow is private internal review only: reuse rights are unverified, production approval is false, and no YouTube upload step exists."
             if [ -f source-intake/douyin-intake-manifest.json ]; then
               python - <<'PY'
           import json
