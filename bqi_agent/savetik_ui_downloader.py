@@ -93,6 +93,19 @@ def _direct_mp4_links(page):
     return list(dict.fromkeys(found))
 
 
+def _video_element_urls(page):
+    """Return media URLs explicitly exposed by public HTML video elements."""
+    try:
+        values = page.locator("video, video source").evaluate_all(
+            "els => els.flatMap(el => [el.currentSrc, el.src, el.getAttribute('src')]).filter(Boolean)"
+        )
+    except Exception:
+        return []
+    return list(dict.fromkeys(
+        value for value in values
+        if isinstance(value, str) and value.startswith(("https://", "http://"))
+    ))
+
 def _download_from_public_douyin_page(source_url: str, video_id: str, dest: Path) -> dict | None:
     """Read media exposed by a normal public Douyin page in an anonymous browser session."""
     from playwright.sync_api import sync_playwright
@@ -146,34 +159,38 @@ def _download_from_public_douyin_page(source_url: str, video_id: str, dest: Path
                 context.close()
                 return None
 
-            for _ in range(8):
-                if details:
+            # Prefer the public page's actual HTML video element when the web-detail
+            # endpoint returns no JSON in an anonymous session.
+            media_urls = []
+            for _ in range(12):
+                media_urls = _video_element_urls(page)
+                if media_urls or details:
                     break
                 page.wait_for_timeout(500)
 
-            if not details:
-                context.close()
-                return None
+            if details:
+                detail = details[-1]
+                returned_id = str(detail.get("aweme_id") or detail.get("group_id") or "").strip()
+                if returned_id and returned_id != video_id:
+                    raise RuntimeError(f"Douyin page returned video ID {returned_id}, expected {video_id}")
+                video = detail.get("video") or {}
+                candidates = []
+                for rate in video.get("bit_rate") or []:
+                    try:
+                        candidates.append((int(rate.get("bit_rate") or 0),
+                                           rate.get("play_addr", {}).get("url_list") or []))
+                    except Exception:
+                        pass
+                candidates.sort(key=lambda pair: pair[0], reverse=True)
+                media_urls.extend(u for _, group in candidates for u in group)
+                media_urls.extend((video.get("play_addr") or {}).get("url_list") or [])
 
-            detail = details[-1]
-            video = detail.get("video") or {}
-            candidates = []
-            for rate in video.get("bit_rate") or []:
-                try:
-                    candidates.append((int(rate.get("bit_rate") or 0),
-                                       rate.get("play_addr", {}).get("url_list") or []))
-                except Exception:
-                    pass
-            candidates.sort(key=lambda pair: pair[0], reverse=True)
-            urls = [u for _, group in candidates for u in group]
-            urls.extend((video.get("play_addr") or {}).get("url_list") or [])
-
-            for media_url in urls:
+            for media_url in dict.fromkeys(media_urls):
                 try:
                     response = context.request.get(
                         media_url,
                         headers={"Referer": "https://www.douyin.com/"},
-                        timeout=15000,
+                        timeout=20000,
                     )
                     data = response.body() if response.status == 200 else b""
                     if len(data) >= 1024 and b"ftyp" in data[:128]:
@@ -181,7 +198,7 @@ def _download_from_public_douyin_page(source_url: str, video_id: str, dest: Path
                         context.close()
                         return {
                             "local_path": str(dest),
-                            "download_method": "Douyin public page guest browser",
+                            "download_method": "Douyin public guest page HTML video element/media URL",
                             "suggested_filename": f"douyin-{video_id}.mp4",
                             "savetik_used": False,
                             "public_provider": "Douyin public page",
