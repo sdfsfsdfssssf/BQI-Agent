@@ -67,7 +67,7 @@ jobs:
                   raise SystemExit(f"Invalid candidate field: {key}")
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
               for key, value in values.items():
-                  env.write(f"{key}={value}\\n")
+                  env.write(f"{key}={value}\n")
           PY
           python scripts/douyin_source_intake.py \
             --long-url "$LONG_URL" --long-id "$LONG_ID" \
