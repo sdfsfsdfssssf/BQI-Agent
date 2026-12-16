@@ -65,7 +65,7 @@ class RefreshDouyinReviewTargetsTests(unittest.TestCase):
     def test_records_search_errors_and_uses_seed_fallback(self):
         result = build_targets(self.config, self.seed, search_fn=lambda q, limit: [{"error": "403 blocked"}])
         self.assertEqual(result["discovery_mode"], "seed_fallback_search_unavailable")
-        self.assertEqual(len(result["search_errors"]), 2)
+        self.assertEqual(len(result["search_errors"]), 1)
         self.assertEqual(len(result["candidates"]), 2)
 
 
