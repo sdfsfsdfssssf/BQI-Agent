@@ -242,10 +242,10 @@ class SourceDownloaderTests(unittest.TestCase):
             def fake_guest_cookie_export(url, cookie_file):
                 Path(cookie_file).write_text("# anonymous guest cookies\\n", encoding="utf-8")
                 return True
-            with patch.dict(sys.modules, {"yt_dlp": fake_module}), \\
+            with patch.dict(sys.modules, {"yt_dlp": fake_module}), \
                  patch("bqi_agent.savetik_ui_downloader.export_anonymous_douyin_cookies",
-                       side_effect=fake_guest_cookie_export) as guest_export, \\
-                 patch("bqi_agent.savetik_ui_downloader.download_via_savetik_ui") as public_ui, \\
+                       side_effect=fake_guest_cookie_export) as guest_export, \
+                 patch("bqi_agent.savetik_ui_downloader.download_via_savetik_ui") as public_ui, \
                  patch.dict(sys.modules, {"social_media_toolkit": types.SimpleNamespace(
                      SocialMediaToolkit=lambda: (_ for _ in ()).throw(AssertionError("must not reach public adapter"))
                  )}):
