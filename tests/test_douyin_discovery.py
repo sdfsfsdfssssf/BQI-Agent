@@ -111,10 +111,11 @@ class DouyinDiscoveryTests(unittest.TestCase):
             Response(b'<a class="result__a" href="https://www.bilibili.com/video/BV1234567890">not Douyin</a>'),
             Response(b'<a href="https://www.bilibili.com/video/BV1234567890">still not Douyin</a>'),
             Response(b'<rss><channel><item><title>Not Douyin</title><link>https://www.bilibili.com/video/BV1234567890</link></item></channel></rss>'),
+            Response(b"<html>no direct Douyin results</html>"),
         ]
         rows = douyin_public_search("中国微短剧", 5)
         self.assertIn("no valid Douyin video URLs", rows[0]["error"])
-        self.assertEqual(urlopen.call_count, 4)
+        self.assertEqual(urlopen.call_count, 5)
 
     @patch("bqi_agent.douyin_discovery.urllib.request.urlopen")
     def test_google_search_index_fallback_runs_after_duckduckgo_challenge(self, urlopen):
@@ -147,6 +148,7 @@ class DouyinDiscoveryTests(unittest.TestCase):
             Response(b"<html>captcha anomaly-modal</html>"),
             Response(b"<html>Google search page without Douyin links</html>"),
             Response(b'<rss><channel><item><title>Douyin result title</title><link>https://www.douyin.com/video/7718053249735003455</link></item></channel></rss>'),
+            Response(b"<html>no direct Douyin results</html>"),
         ]
         rows = douyin_public_search("中国微短剧", 5)
         self.assertEqual(len(rows), 1)
@@ -154,7 +156,7 @@ class DouyinDiscoveryTests(unittest.TestCase):
         self.assertEqual(rows[0]["platform_video_id"], "7718053249735003455")
         self.assertEqual(rows[0]["title"], "Douyin result title")
         self.assertEqual(rows[0]["source"], "Bing RSS index → Douyin")
-        self.assertEqual(urlopen.call_count, 4)
+        self.assertEqual(urlopen.call_count, 5)
 
 
     @patch("bqi_agent.douyin_discovery.urllib.request.urlopen")
