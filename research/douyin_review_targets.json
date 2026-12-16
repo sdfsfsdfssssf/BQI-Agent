@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "purpose": "internal_review_candidates_only",
+  "discovered_at": "2026-12-16",
+  "platform": "Douyin",
+  "rights_verified": false,
+  "content_verified": false,
+  "note": "Search-index metadata only. These are candidate URLs for private review, not production-approved sources. The review workflow must not publish or mark reuse rights as confirmed.",
+  "candidates": [
+    {
+      "slot": "candidate_a",
+      "title": "全程高能反转短剧，打脸一波接着一波，力荐！",
+      "source_url": "https://www.douyin.com/video/7711832009882062143",
+      "source_video_id": "7711832009882062143",
+      "discovery": "Public Douyin search result, dated 2026-11-25; search snippet reports 1.43M followers and 17.904M likes.",
+      "footage_type": "unknown"
+    },
+    {
+      "slot": "candidate_b",
+      "title": "让你直播捡破烂，你一路解锁惊喜",
+      "source_url": "https://www.douyin.com/video/7716956494230752552",
+      "source_video_id": "7716956494230752552",
+      "discovery": "Public Douyin search result, dated 2026-12-14; tagged urban fantasy, comedy and plot twist; search snippet reports 109K followers and 1.133M likes.",
+      "footage_type": "unknown"
+    }
+  ]
+}
