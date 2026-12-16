@@ -12,7 +12,7 @@ Mở repository `BQI-Agent` → Settings → Secrets and variables → Actions �
 |---|---|
 | `BQI_SOURCE_EVIDENCE_FEED_URL` (khuyến nghị) | URL HTTPS tới JSON feed được cập nhật hằng ngày trên raw.githubusercontent.com, gist.githubusercontent.com hoặc gitlab.com; feed được kiểm tra schema trước khi dùng. Không chấp nhận redirect hoặc host khác. |
 | `BQI_SOURCE_EVIDENCE_JSON` (fallback) | Một JSON object hoặc mảng JSON gồm nhiều gói nguồn độc lập; mỗi gói có transcript, bản dịch tiếng Việt do người cung cấp, mô tả cảnh, URL và phương pháp xác minh. Dùng khi feed không cấu hình hoặc không khả dụng. |
-| `BQI_TTS_SPEAKER_MAP_JSON` | Ánh xạ mỗi nhãn nhân vật sang preset VieNeu riêng |
+| `BQI_TTS_SPEAKER_MAP_JSON` (tùy chọn) | Ánh xạ mỗi nhãn nhân vật sang preset VieNeu riêng; nếu bỏ trống hoặc secret cũ sai JSON, preflight dùng voice VieNeu mặc định `Thái Sơn` cho mọi người nói. Mapping đã nhập nhưng thiếu nhãn hoặc sai cấu trúc vẫn bị chặn. |
 | `YOUTUBE_CLIENT_ID` | OAuth YouTube |
 | `YOUTUBE_CLIENT_SECRET` | OAuth YouTube |
 | `YOUTUBE_REFRESH_TOKEN` | OAuth YouTube |
@@ -21,7 +21,7 @@ Mở repository `BQI-Agent` → Settings → Secrets and variables → Actions �
 
 **Nhập trực tiếp khi chạy thủ công (mới):** vào Actions → BQI Daily Video Production and YouTube Publishing → Run workflow. Có hai ô tùy chọn:
 - `source_evidence_json`: dán nguyên JSON object chứa `long_video_source` và `short_video_source`; ô này ưu tiên hơn secret `BQI_SOURCE_EVIDENCE_JSON` trong lần chạy thủ công đó.
-- `tts_speaker_map_json`: dán JSON object ánh xạ chính xác nhãn `speaker` sang tên voice VieNeu; ô này ưu tiên hơn secret `BQI_TTS_SPEAKER_MAP_JSON`.
+- `tts_speaker_map_json`: tùy chọn, dán JSON object ánh xạ chính xác nhãn `speaker` sang tên voice VieNeu; nếu bỏ trống, dùng voice mặc định `Thái Sơn`.
 Có thể dán JSON thuần hoặc JSON nằm trong code fence Markdown (```json ... ```); hệ thống tự bóc lớp code fence và lớp JSON được quote phổ biến. Không nhập token/khóa OAuth vào các ô này. Hai ô chỉ áp dụng cho lần chạy thủ công, không lưu lại thành secret và không tự cập nhật lịch chạy hằng ngày. Nếu ô nhập thủ công có dữ liệu nhưng sai, lần chạy sẽ dừng an toàn thay vì tự đổi sang nguồn khác. Preflight báo vị trí dòng/cột khi JSON sai mà không in nội dung bí mật ra log. Nhãn AI hoặc nguồn gốc không rõ không tự động chặn tiếp nhận/biên tập; tuy nhiên nếu thiếu căn cứ quyền tải và tái sử dụng thì hệ thống không được đánh dấu `download_authorized: true` hoặc tự đăng công khai.
 
 ## 2. Source evidence
