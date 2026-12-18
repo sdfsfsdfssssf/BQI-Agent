@@ -100,10 +100,13 @@ def _build_source(asset: dict[str, Any], root: Path, title: str, manifest: dict[
             continue
         key = (round(float(row.get("start", 0)), 2), round(float(row.get("end", 0)), 2))
         segments.append({
+            "start_seconds": round(float(row.get("start", 0)), 3),
+            "end_seconds": round(float(row.get("end", 0)), 3),
             "source_text": source_text,
             "vietnamese_translation": translation_by_time.get(key, ""),
             "visual_description": "",
-            "speaker": "",
+            "speaker": str(row.get("speaker") or ""),
+            "speaker_assignment": str(row.get("speaker_assignment") or ""),
         })
         if len(segments) >= 60:
             break
