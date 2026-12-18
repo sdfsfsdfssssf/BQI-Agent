@@ -237,5 +237,32 @@ class ControlTowerTests(unittest.TestCase):
         self.assertEqual(result["status"], "blocked_no_verified_long_short_pair")
         self.assertTrue(any("QC report" in error for error in result["errors"]))
 
+    def test_release_ready_rejects_qc_claim_with_wrong_dimensions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            production = Path(tmp) / "production"
+            production.mkdir()
+            for fmt, video_id in (("long", "1234567890"), ("short", "9876543210")):
+                preview = production / f"{fmt}.mp4"
+                preview.write_bytes(b"rendered-" + fmt.encode())
+                _write_matching_qc(preview)
+                qc_path = preview.with_suffix(".qc.json")
+                qc = json.loads(qc_path.read_text(encoding="utf-8"))
+                if fmt == "short":
+                    qc["width"], qc["height"] = 720, 1280
+                qc_path.write_text(json.dumps(qc), encoding="utf-8")
+                source_file = production / f"{fmt}-source.mp4"
+                source_file.write_bytes(b"source-" + fmt.encode())
+                source_hash = hashlib.sha256(source_file.read_bytes()).hexdigest()
+                (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
+                    "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "preview_file": str(preview),
+                    "source_video_metadata": {"platform": "Douyin", "video_id": video_id,
+                        "sha256": source_hash, "file_size_bytes": source_file.stat().st_size,
+                        "local_path": str(source_file), "production_use_approved": True},
+                }), encoding="utf-8")
+            result = control_tower._inspect_release_outputs(tmp, time.time() - 1)
+        self.assertEqual(result["status"], "blocked_no_verified_long_short_pair")
+        self.assertTrue(any("báo cáo QC" in error for error in result["errors"]))
+
 if __name__ == "__main__":
     unittest.main()
