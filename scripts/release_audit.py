@@ -197,7 +197,15 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
     if not public_upload_allowed:
         reasons.append("Đăng công khai đang khóa; cần chủ kênh cho phép rõ ràng.")
 
-    base_ready = all(
+    pair_integrity_passed = True
+    if requested_format in {"both", "none"}:
+        pair_integrity_passed = (
+            bool(long_video_id) and bool(short_video_id) and long_video_id != short_video_id
+            and bool(long_source_hash) and bool(short_source_hash) and long_source_hash != short_source_hash
+            and bool(expected_source_urls["long"]) and bool(expected_source_urls["short"])
+            and expected_source_urls["long"].casefold() != expected_source_urls["short"].casefold()
+        )
+    base_ready = pair_integrity_passed and all(
         item["script_approved"] and item["real_footage_present"] and item["natural_voice_passed"]
         and item["speaker_mapping_passed"] and item["technical_qc_passed"]
         and item["audio_present"] and item["embedded_subtitles_present"] and item["preview_exists"]
