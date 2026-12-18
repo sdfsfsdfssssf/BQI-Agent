@@ -228,6 +228,12 @@ def synthesize_plan_item(
             raise RuntimeError("Hãy đặt PIPER_MODEL_PATH để dùng Piper fallback.")
         result = synthesize_text(text, selected_model, output_path)
         provider_label = "Piper TTS fallback"
+        voice_report = {
+            "mode": "single_voice_piper",
+            "segments_rendered": len(script.get("sections") or script.get("beats") or []),
+            "speaker_voice_map": {},
+            "note": "Piper applies one configured model to the complete narration; character-specific voice mapping is unavailable in this provider.",
+        }
     else:
         raise ValueError("BQI_TTS_PROVIDER chỉ nhận 'vieneu' hoặc 'piper'.")
     manifest_path = output_dir / f"idea-{rank:02d}-{video_format}-manifest.json"
