@@ -56,11 +56,13 @@ def inspect_video(path: str | Path, video_format: str, ffprobe: str = "ffprobe")
     duration = float((data.get("format") or {}).get("duration", 0) or 0)
     audio_duration = float((audio or {}).get("duration", 0) or 0)
     subtitle_duration = _subtitle_end_seconds(file_path, ffprobe) if subtitle else 0.0
+    expected_width, expected_height = (1080, 1920) if video_format == "short" else (1920, 1080)
     expected = (height > width) if video_format == "short" else (width > height)
     checks = {
         "has_video": True,
         "orientation_matches": expected,
         "resolution_at_least_720p": min(width, height) >= 720,
+        "resolution_matches_render_target": (width, height) == (expected_width, expected_height),
         "duration_positive": duration > 0,
         "has_audio": audio is not None and audio_duration > 0,
         "audio_duration_matches_video": audio is not None and abs(audio_duration - duration) <= 1.5,
