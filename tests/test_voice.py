@@ -256,6 +256,52 @@ class VoiceTests(unittest.TestCase):
                         Path(tmp) / "overlap.wav", default_voice="Thái Sơn", pause_ms=0,
                     )
 
+    @patch("bqi_agent.voice.synthesize_natural_script")
+    def test_plan_item_replaces_estimated_subtitles_with_measured_voice_timing(self, synthesize):
+        import json
+        import numpy as np
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            plan = root / "plan.json"
+            plan.write_text(json.dumps({
+                "ideas": [{
+                    "rank": 1,
+                    "scripts": {
+                        "long_video": {
+                            "sections": [
+                                {"speaker": "SPEAKER_00", "narration": "Xin chào."},
+                                {"speaker": "SPEAKER_01", "narration": "Tạm biệt."},
+                            ]
+                        }
+                    }
+                }]
+            }), encoding="utf-8")
+            production = root / "production"
+            production.mkdir()
+            wav = production / "idea-01-long-voice.wav"
+            wav.write_bytes(b"RIFF-test")
+            subtitle = production / "idea-01-long.srt"
+            subtitle.write_text("estimated subtitles", encoding="utf-8")
+            manifest = production / "idea-01-long-manifest.json"
+            manifest.write_text("{}", encoding="utf-8")
+            synthesize.return_value = (wav, {
+                "mode": "speaker_mapped",
+                "segments_rendered": 2,
+                "segment_timing": [
+                    {"start": 0.0, "end": 0.8, "text": "Xin chào.", "speaker": "SPEAKER_00"},
+                    {"start": 1.0, "end": 1.7, "text": "Tạm biệt.", "speaker": "SPEAKER_01"},
+                ],
+            })
+            with patch.dict("os.environ", {"BQI_TTS_PROVIDER": "vieneu"}, clear=False):
+                result = synthesize_plan_item(plan, 1, "long")
+            self.assertEqual(result, wav)
+            synced = subtitle.read_text(encoding="utf-8")
+            self.assertNotEqual(synced, "estimated subtitles")
+            self.assertIn("00:00:00,000 --> 00:00:00,800", synced)
+            self.assertIn("00:00:01,000 --> 00:00:01,700", synced)
+            saved_manifest = json.loads(manifest.read_text(encoding="utf-8"))
+            self.assertEqual(saved_manifest["voice_render"]["segment_timing"][1]["start"], 1.0)
+
 
 if __name__ == "__main__":
     unittest.main()
