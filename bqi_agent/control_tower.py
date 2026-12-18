@@ -5,6 +5,7 @@ from __future__ import annotations
 The dashboard reports observed pipeline output. It never fabricates source,
 render, QC, or upload success and binds only to localhost by default.
 """
+import hashlib
 import json
 import re
 import threading
@@ -128,11 +129,23 @@ def _inspect_release_outputs(output_dir, run_started_epoch: float) -> dict:
                     raise ValueError(f"{label}: thiếu metadata định danh video nguồn Douyin.")
                 source_id = str(source_meta.get("video_id") or "").strip()
                 source_hash = str(source_meta.get("sha256") or "").strip().casefold()
+                source_file = Path(str(source_meta.get("local_path") or ""))
                 if (str(source_meta.get("platform") or "").strip().casefold() != "douyin"
-                        or not re.fullmatch(r"\d{8,30}", source_id)
+                        or not re.fullmatch(r"\\d{8,30}", source_id)
                         or not re.fullmatch(r"[a-f0-9]{64}", source_hash)
                         or source_meta.get("production_use_approved") is not True):
                     raise ValueError(f"{label}: nguồn không có ID/hash Douyin hợp lệ hoặc chưa được duyệt sử dụng.")
+                if not source_file.is_file() or source_file.stat().st_size <= 0:
+                    raise ValueError(f"{label}: không tìm thấy tệp Douyin nguồn thực tế.")
+                source_size = source_meta.get("file_size_bytes")
+                if source_size is not None and int(source_size) != source_file.stat().st_size:
+                    raise ValueError(f"{label}: dung lượng tệp nguồn không khớp metadata.")
+                digest = hashlib.sha256()
+                with source_file.open("rb") as source_stream:
+                    for chunk in iter(lambda: source_stream.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                if digest.hexdigest() != source_hash:
+                    raise ValueError(f"{label}: SHA-256 tệp nguồn thực tế không khớp metadata.")
                 candidate[label] = {
                     "preview_file": str(preview),
                     "technical_qc": "passed",
