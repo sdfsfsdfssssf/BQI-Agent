@@ -11,6 +11,8 @@ on:
       - "tests/test_build_source_evidence_review.py"
       - "tests/test_pipeline_guard.py"
       - "tests/test_source_evidence_validator.py"
+      - "tests/test_translation.py"
+      - "tests/test_source_adaptation.py"
       - "tests/test_source_downloader.py"
       - "tests/test_douyin_source_intake.py"
       - "requirements-intake.txt"
@@ -52,3 +54,5 @@ jobs:
           python -m unittest discover -s tests -p 'test_build_source_evidence_review.py' -v
           python -m unittest discover -s tests -p 'test_pipeline_guard.py' -v
           python -m unittest discover -s tests -p 'test_source_evidence_validator.py' -v
+          python -m unittest discover -s tests -p 'test_translation.py' -v
+          python -m unittest discover -s tests -p 'test_source_adaptation.py' -v
