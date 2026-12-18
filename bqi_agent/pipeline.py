@@ -540,27 +540,30 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
 
         # These two tracks have independent source IDs, workspaces, manifests,
         # voice files and render targets, so they can safely run concurrently.
-        from concurrent.futures import ThreadPoolExecutor, as_completed
+        from .worker_pool import Task, execute_task_graph
         tracks = {"long": long_evidence, "short": short_evidence}
-        with ThreadPoolExecutor(max_workers=2, thread_name_prefix="bqi-format") as executor:
-            futures = {
-                executor.submit(produce_format, video_format, source_evidence): video_format
-                for video_format, source_evidence in tracks.items()
-            }
-            for future in as_completed(futures):
-                video_format = futures[future]
-                try:
-                    future.result()
-                except Exception as exc:
-                    reason = f"{type(exc).__name__}: {exc}"
-                    print(f"PRODUCTION BLOCKED ({video_format}): source download/edit failed: {reason}")
-                    manifest_path = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}-manifest.json"
-                    if manifest_path.is_file():
-                        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-                        manifest["source_download_status"] = "blocked"
-                        manifest["source_download_error"] = reason
-                        manifest["render_status"] = "blocked_source_download_or_edit"
-                        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        worker_tasks = [
+            Task(
+                task_id=video_format,
+                run=lambda fmt=video_format, source=source_evidence: produce_format(fmt, source),
+                max_retries=0,
+            )
+            for video_format, source_evidence in tracks.items()
+        ]
+        execution = execute_task_graph(worker_tasks, max_workers=2)
+        for video_format, record in execution.tasks.items():
+            if record.status != "succeeded":
+                reason = record.error or record.status
+                print(f"PRODUCTION BLOCKED ({video_format}): source download/edit failed: {reason}")
+                manifest_path = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}-manifest.json"
+                if manifest_path.is_file():
+                    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                    manifest["source_download_status"] = "blocked"
+                    manifest["source_download_error"] = reason
+                    manifest["render_status"] = "blocked_source_download_or_edit"
+                    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"PARALLEL WORKER EXECUTION: {execution.status}; " +
+              ", ".join(f"{key}={record.status}" for key, record in execution.tasks.items()))
     return json_path, md_path
 
 
