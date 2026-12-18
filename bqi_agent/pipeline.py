@@ -550,7 +550,8 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
             )
             for video_format, source_evidence in tracks.items()
         ]
-        execution = execute_task_graph(worker_tasks, max_workers=2)
+        from . import control_tower
+        execution = execute_task_graph(worker_tasks, max_workers=2, on_update=control_tower._report_worker)
         for video_format, record in execution.tasks.items():
             if record.status != "succeeded":
                 reason = record.error or record.status
