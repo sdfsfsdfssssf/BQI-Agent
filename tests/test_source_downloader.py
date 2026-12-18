@@ -144,11 +144,11 @@ class SourceDownloaderTests(unittest.TestCase):
                 def extract_info(self, url, download=True):
                     raise RuntimeError("HTTP Error 403: Forbidden")
             fake_module = types.SimpleNamespace(YoutubeDL=ForbiddenYDL)
-            with patch.dict(sys.modules, {"yt_dlp": fake_module}), \\
-                 patch("bqi_agent.savetik_ui_downloader.download_via_savetik_ui") as public_ui:
-                with self.assertRaisesRegex(RuntimeError, "không chuyển link qua website tải hộ"):
-                    download_source_video(self.evidence(source_video_id="123456789"), tmp)
-            public_ui.assert_not_called()
+            with patch.dict(sys.modules, {"yt_dlp": fake_module}):
+                with patch("bqi_agent.savetik_ui_downloader.download_via_savetik_ui") as public_ui:
+                    with self.assertRaisesRegex(RuntimeError, "không chuyển link qua website tải hộ"):
+                        download_source_video(self.evidence(source_video_id="123456789"), tmp)
+                    public_ui.assert_not_called()
             self.assertFalse(stale.exists())
 
     def test_allows_internal_review_only_without_claiming_reuse_rights(self):
