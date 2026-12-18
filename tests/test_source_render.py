@@ -92,7 +92,10 @@ class SourceRenderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             source, voice, subtitles, output = self._inputs(root)
-            output = voice.with_suffix(".mp4")
+            voice.unlink()
+            voice = root / "rendered.synced.srt"
+            voice.write_bytes(b"voice")
+            output = root / "rendered.mp4"
             with patch("bqi_agent.render_source._probe_duration", side_effect=[8.0, 10.0]):
                 with self.assertRaisesRegex(ValueError, "ghi đè một đầu vào"):
                     render_source_video(source, voice, subtitles, output, "long")
