@@ -52,7 +52,7 @@ class ReleaseAuditTests(unittest.TestCase):
             folder.mkdir(parents=True)
             (folder / f"preview-{fmt}.mp4").write_bytes(b"video")
             source_clip = folder / "authorized-source.mp4"
-            source_clip.write_bytes(b"source")
+            source_clip.write_bytes(b"source-long" if fmt == "long" else b"source-short")
             (prod / f"idea-01-{fmt}-manifest.json").write_text(
                 json.dumps({
                     "copyright_confirmation": "disabled_by_owner_configuration",
