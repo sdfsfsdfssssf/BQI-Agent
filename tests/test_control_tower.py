@@ -1,4 +1,8 @@
+import json
+import tempfile
+import time
 import unittest
+from pathlib import Path
 
 from bqi_agent import control_tower
 
@@ -40,6 +44,47 @@ class ControlTowerTests(unittest.TestCase):
 
     def test_snapshot_has_eight_department_lanes(self):
         self.assertEqual(len(control_tower._snapshot()["agents"]), 8)
+
+
+    def test_pipeline_without_fresh_rendered_pair_is_reported_blocked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = control_tower._inspect_release_outputs(tmp, time.time() - 1)
+        self.assertEqual(result["status"], "blocked_no_verified_long_short_pair")
+
+    def test_release_ready_requires_fresh_long_and_short_mp4_and_qc(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            production = Path(tmp) / "production"
+            production.mkdir()
+            for fmt in ("long", "short"):
+                preview = production / f"{fmt}.mp4"
+                preview.write_bytes(b"valid-test-media")
+                qc = preview.with_suffix(".qc.json")
+                qc.write_text(json.dumps({"passed_preview_technical_qc": True}), encoding="utf-8")
+                manifest = production / f"idea-01-{fmt}-manifest.json"
+                manifest.write_text(json.dumps({
+                    "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "preview_file": str(preview),
+                }), encoding="utf-8")
+            result = control_tower._inspect_release_outputs(tmp, time.time() - 1)
+        self.assertEqual(result["status"], "ready_for_human_release_review")
+        self.assertEqual(set(result["formats"]), {"long", "short"})
+
+    def test_release_ready_rejects_failed_technical_qc(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            production = Path(tmp) / "production"
+            production.mkdir()
+            for fmt in ("long", "short"):
+                preview = production / f"{fmt}.mp4"
+                preview.write_bytes(b"valid-test-media")
+                preview.with_suffix(".qc.json").write_text(
+                    json.dumps({"passed_preview_technical_qc": fmt == "long"}), encoding="utf-8"
+                )
+                (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
+                    "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "preview_file": str(preview),
+                }), encoding="utf-8")
+            result = control_tower._inspect_release_outputs(tmp, time.time() - 1)
+        self.assertEqual(result["status"], "blocked_no_verified_long_short_pair")
 
 
 if __name__ == "__main__":
