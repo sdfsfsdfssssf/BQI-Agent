@@ -43,6 +43,26 @@ class ControlTowerTests(unittest.TestCase):
             control_tower._EVENTS[:] = self.original_events
             control_tower._AGENTS[:] = self.original_agents
 
+    def test_local_request_guard_accepts_local_hosts_and_same_origin(self):
+        self.assertTrue(control_tower._request_is_local({
+            "Host": "127.0.0.1:8765",
+            "Origin": "http://127.0.0.1:8765",
+        }))
+        self.assertTrue(control_tower._request_is_local({"Host": "localhost:8765"}))
+
+    def test_local_request_guard_rejects_cross_origin_and_unexpected_host(self):
+        self.assertFalse(control_tower._request_is_local({
+            "Host": "127.0.0.1:8765",
+            "Origin": "https://attacker.example",
+        }))
+        self.assertFalse(control_tower._request_is_local({
+            "Host": "attacker.example",
+        }))
+        self.assertFalse(control_tower._request_is_local({
+            "Host": "127.0.0.1:8765",
+            "Origin": "null",
+        }))
+
     def test_dashboard_exposes_release_audit_readiness_separately(self):
         self.assertIn('id="auditStatus"', control_tower._PAGE)
         self.assertIn('id="privateReady"', control_tower._PAGE)
