@@ -17,6 +17,7 @@ on:
       - "tests/test_source_render.py"
       - "tests/test_transcribe_source_intake.py"
       - "tests/test_prepare_dubbing_cues.py"
+      - "tests/test_voice.py"
       - "scripts/prepare_dubbing_cues.py"
       - "tests/test_douyin_source_intake.py"
       - "requirements-intake.txt"
