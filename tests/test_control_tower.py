@@ -145,9 +145,7 @@ class ControlTowerTests(unittest.TestCase):
                 old = time.time() - 100
                 import os
                 os.utime(preview, (old, old))
-                preview.with_suffix(".qc.json").write_text(
-                    json.dumps({"passed_preview_technical_qc": True}), encoding="utf-8"
-                )
+                _write_matching_qc(preview)
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
                     "preview_file": str(preview),
@@ -189,9 +187,7 @@ class ControlTowerTests(unittest.TestCase):
             for fmt in ("long", "short"):
                 preview = production / f"{fmt}.mp4"
                 preview.write_bytes(b"valid-test-media")
-                preview.with_suffix(".qc.json").write_text(
-                    json.dumps({"passed_preview_technical_qc": True}), encoding="utf-8"
-                )
+                _write_matching_qc(preview)
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
                     "preview_file": str(preview),
@@ -205,6 +201,29 @@ class ControlTowerTests(unittest.TestCase):
             result = control_tower._inspect_release_outputs(tmp, time.time() - 1)
         self.assertEqual(result["status"], "blocked_no_verified_long_short_pair")
 
+
+    def test_release_ready_rejects_mp4_changed_after_qc(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            production = Path(tmp) / "production"
+            production.mkdir()
+            for fmt, video_id in (("long", "1234567890"), ("short", "9876543210")):
+                preview = production / f"{fmt}.mp4"
+                preview.write_bytes(b"rendered-" + fmt.encode())
+                _write_matching_qc(preview)
+                source_file = production / f"{fmt}-source.mp4"
+                source_file.write_bytes(b"source-" + fmt.encode())
+                source_hash = hashlib.sha256(source_file.read_bytes()).hexdigest()
+                (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
+                    "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "preview_file": str(preview),
+                    "source_video_metadata": {"platform": "Douyin", "video_id": video_id,
+                        "sha256": source_hash, "file_size_bytes": source_file.stat().st_size,
+                        "local_path": str(source_file), "production_use_approved": True},
+                }), encoding="utf-8")
+            (production / "long.mp4").write_bytes(b"tampered-after-qc")
+            result = control_tower._inspect_release_outputs(tmp, time.time() - 1)
+        self.assertEqual(result["status"], "blocked_no_verified_long_short_pair")
+        self.assertTrue(any("QC report" in error for error in result["errors"]))
 
 if __name__ == "__main__":
     unittest.main()
