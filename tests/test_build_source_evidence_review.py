@@ -27,7 +27,7 @@ class BuildSourceEvidenceReviewTests(unittest.TestCase):
                     "download_authorization_basis": "Creator written permission",
                     "production_use_approved": True,
                 })
-                rows = [{"start": i * 2, "end": i * 2 + 1, "text_zh": f"中文台词{i}"} for i in range(6)]
+                rows = [{"start": i * 2, "end": i * 2 + 1, "text_zh": f"中文台词{i}", "speaker": "SPEAKER_00", "speaker_assignment": "audio_diarization_pending_visual_identity_review"} for i in range(6)]
                 (root / "transcripts" / f"{fmt}.transcript.zh.json").write_text(
                     json.dumps({"segments": rows}, ensure_ascii=False), encoding="utf-8"
                 )
@@ -53,6 +53,10 @@ class BuildSourceEvidenceReviewTests(unittest.TestCase):
             self.assertEqual(package["long_video_source"]["translation_metadata"]["status"],
                              "machine_translated_pending_human_review")
             self.assertEqual(len(package["short_video_source"]["segments"]), 6)
+            cue = package["long_video_source"]["segments"][1]
+            self.assertEqual(cue["start_seconds"], 2.0)
+            self.assertEqual(cue["end_seconds"], 3.0)
+            self.assertEqual(cue["speaker"], "SPEAKER_00")
 
 
     def test_internal_review_manifest_never_becomes_reuse_authorized(self):
