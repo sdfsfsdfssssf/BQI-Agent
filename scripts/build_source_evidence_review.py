@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,58 @@ def _load_json(path: Path) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ValueError(f"Expected a JSON object in {path}")
     return value
+
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _validate_intake_assets(manifest: dict[str, Any], root: Path) -> dict[str, dict[str, Any]]:
+    assets = manifest.get("assets")
+    if manifest.get("status") != "downloaded_two_distinct_sources":
+        raise ValueError("Intake status must be downloaded_two_distinct_sources.")
+    if not isinstance(assets, list) or len(assets) != 2:
+        raise ValueError("Intake manifest must contain exactly two assets.")
+    by_format: dict[str, dict[str, Any]] = {}
+    for asset in assets:
+        if not isinstance(asset, dict):
+            raise ValueError("Each intake asset must be a JSON object.")
+        fmt = str(asset.get("format") or "")
+        if fmt not in {"long", "short"} or fmt in by_format:
+            raise ValueError("Intake must contain exactly one long and one short asset.")
+        expected_name = f"{fmt}.mp4"
+        if str(asset.get("filename") or "") != expected_name:
+            raise ValueError(f"{fmt}: unexpected or unsafe media filename.")
+        media = root / expected_name
+        if not media.is_file() or media.stat().st_size <= 0:
+            raise ValueError(f"{fmt}: downloaded MP4 is missing or empty.")
+        try:
+            expected_size = int(asset.get("size_bytes") or 0)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{fmt}: invalid recorded file size.") from exc
+        if expected_size != media.stat().st_size:
+            raise ValueError(f"{fmt}: MP4 size does not match intake manifest.")
+        expected_hash = str(asset.get("sha256") or "").strip().casefold()
+        if len(expected_hash) != 64 or _sha256(media) != expected_hash:
+            raise ValueError(f"{fmt}: MP4 SHA-256 does not match intake manifest.")
+        if not str(asset.get("source_video_id") or "").strip():
+            raise ValueError(f"{fmt}: missing Douyin source video ID.")
+        by_format[fmt] = asset
+    if set(by_format) != {"long", "short"}:
+        raise ValueError("Intake must contain separate long and short assets.")
+    long_asset, short_asset = by_format["long"], by_format["short"]
+    if str(long_asset["source_video_id"]) == str(short_asset["source_video_id"]):
+        raise ValueError("Long and Short must have distinct Douyin video IDs.")
+    if str(long_asset["source_url"]).rstrip("/").casefold() == str(short_asset["source_url"]).rstrip("/").casefold():
+        raise ValueError("Long and Short must have distinct Douyin source URLs.")
+    if str(long_asset["sha256"]).casefold() == str(short_asset["sha256"]).casefold():
+        raise ValueError("Long and Short MP4 files must contain distinct content.")
+    return by_format
 
 
 def _build_source(asset: dict[str, Any], root: Path, title: str, manifest: dict[str, Any]) -> dict[str, Any]:
@@ -90,12 +143,9 @@ def _build_source(asset: dict[str, Any], root: Path, title: str, manifest: dict[
 
 def build_review_package(root: Path) -> dict[str, Any]:
     manifest = _load_json(root / "douyin-intake-manifest.json")
-    assets = manifest.get("assets")
-    if manifest.get("source_policy") != "douyin_only" or not isinstance(assets, list):
+    if manifest.get("source_policy") != "douyin_only":
         raise ValueError("Manifest must describe a Douyin-only intake.")
-    by_format = {str(item.get("format")): item for item in assets if isinstance(item, dict)}
-    if set(by_format) != {"long", "short"}:
-        raise ValueError("Manifest must contain separate long and short assets.")
+    by_format = _validate_intake_assets(manifest, root)
     long_source = _build_source(by_format["long"], root, "TIÊU ĐỀ VIDEO DÀI – CẦN BIÊN TẬP", manifest)
     short_source = _build_source(by_format["short"], root, "TIÊU ĐỀ SHORT – CẦN BIÊN TẬP", manifest)
     return {
