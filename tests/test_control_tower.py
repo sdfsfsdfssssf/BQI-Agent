@@ -10,7 +10,19 @@ from bqi_agent import control_tower
 
 def _write_matching_qc(preview, passed=True):
     payload = preview.read_bytes()
-    report = {"file": str(preview.resolve()), "file_size_bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest(), "passed_preview_technical_qc": passed}
+    video_format = "short" if "short" in preview.stem else "long"
+    width, height = (1080, 1920) if video_format == "short" else (1920, 1080)
+    checks = {key: True for key in (
+        "has_video", "orientation_matches", "resolution_at_least_720p",
+        "resolution_matches_render_target", "duration_positive", "has_audio",
+        "audio_duration_matches_video", "has_embedded_subtitles",
+        "subtitle_duration_matches_video", "h264_video"
+    )}
+    report = {"file": str(preview.resolve()), "file_size_bytes": len(payload),
+              "sha256": hashlib.sha256(payload).hexdigest(), "passed_preview_technical_qc": passed,
+              "format": video_format, "width": width, "height": height,
+              "video_codec": "h264", "audio_codec": "aac",
+              "subtitle_codec": "mov_text", "checks": checks}
     preview.with_suffix(".qc.json").write_text(json.dumps(report), encoding="utf-8")
 
 
