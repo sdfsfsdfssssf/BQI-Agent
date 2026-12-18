@@ -360,5 +360,39 @@ class ControlTowerTests(unittest.TestCase):
                 self.assertEqual(result["status"], "blocked_no_verified_long_short_pair")
                 self.assertTrue(any(artifact_kind in error for error in result["errors"]))
 
+    def test_release_ready_rejects_long_short_from_different_script_packages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            production = Path(tmp) / "production"
+            production.mkdir()
+            for fmt, video_id, digest in (
+                ("long", "1234567890", "a" * 64),
+                ("short", "9876543210", "b" * 64),
+            ):
+                preview = production / f"{fmt}.mp4"
+                preview.write_bytes(b"rendered-" + fmt.encode())
+                _write_matching_qc(preview)
+                source_file = production / f"{fmt}-source.mp4"
+                source_file.write_bytes(b"source-" + fmt.encode())
+                (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
+                    "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "script_sha256": digest,
+                    "preview_file": str(preview),
+                    "voice_file": str(preview.with_suffix(".voice.wav")),
+                    "voice_size_bytes": preview.with_suffix(".voice.wav").stat().st_size,
+                    "voice_sha256": hashlib.sha256(preview.with_suffix(".voice.wav").read_bytes()).hexdigest(),
+                    "subtitle_sidecar": str(preview.with_suffix(".srt")),
+                    "subtitle_size_bytes": preview.with_suffix(".srt").stat().st_size,
+                    "subtitle_sha256": hashlib.sha256(preview.with_suffix(".srt").read_bytes()).hexdigest(),
+                    "source_video_metadata": {
+                        "platform": "Douyin", "video_id": video_id,
+                        "sha256": hashlib.sha256(source_file.read_bytes()).hexdigest(),
+                        "file_size_bytes": source_file.stat().st_size,
+                        "local_path": str(source_file), "production_use_approved": True,
+                    },
+                }), encoding="utf-8")
+            result = control_tower._inspect_release_outputs(tmp, time.time() - 1)
+        self.assertEqual(result["status"], "blocked_no_verified_long_short_pair")
+        self.assertTrue(any("kịch bản" in error for error in result["errors"]))
+
 if __name__ == "__main__":
     unittest.main()
