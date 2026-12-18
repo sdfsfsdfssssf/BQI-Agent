@@ -36,6 +36,27 @@ class PrepareDubbingCuesTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Timestamp"):
                 build_dubbing_sheet(source, root / "out")
 
+    def test_imports_diarization_labels_and_translation_fields_without_assigning_voice(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "clip.bilingual.zh-vi.json"
+            source.write_text(json.dumps({
+                "source_file": "clip.mp4",
+                "segments": [{
+                    "start": 0.5, "end": 1.7,
+                    "source_text": "你好", "vietnamese_translation": "Xin chào",
+                    "speaker": "SPEAKER_00",
+                }]
+            }, ensure_ascii=False), encoding="utf-8")
+            build_dubbing_sheet(source, root / "out")
+            with (root / "out" / "clip.dubbing-cues.csv").open(encoding="utf-8-sig") as handle:
+                row = next(csv.DictReader(handle))
+            self.assertEqual(row["text_zh"], "你好")
+            self.assertEqual(row["text_vi"], "Xin chào")
+            self.assertEqual(row["speaker_id"], "SPEAKER_00")
+            self.assertEqual(row["voice_id"], "")
+            self.assertIn("pending_visual_identity", row["review_status"])
+
 
 if __name__ == "__main__":
     unittest.main()
