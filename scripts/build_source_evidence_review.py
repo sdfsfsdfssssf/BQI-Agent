@@ -3,7 +3,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
+from urllib.parse import urlsplit
 from typing import Any
 
 
@@ -43,7 +45,34 @@ def _validate_intake_assets(manifest: dict[str, Any], root: Path) -> dict[str, d
     if set(by_format) != {"long", "short"}:
         raise ValueError("Intake must contain exactly one long and one short asset.")
 
+    manifest_approved = manifest.get("production_use_approved") is True
+    operator_attested = manifest.get("rights_confirmation") == "operator_attested_for_this_manual_run"
+    if manifest_approved and not operator_attested:
+        raise ValueError("Production approval requires the explicit operator rights attestation.")
+
     for fmt, asset in by_format.items():
+        if str(asset.get("platform") or "").strip().casefold() != "douyin":
+            raise ValueError(f"{fmt}: intake asset platform must be Douyin.")
+        source_url = str(asset.get("source_url") or "").strip()
+        try:
+            parsed_url = urlsplit(source_url)
+            host = (parsed_url.hostname or "").lower()
+            port = parsed_url.port
+        except ValueError as exc:
+            raise ValueError(f"{fmt}: invalid Douyin source URL.") from exc
+        if (parsed_url.scheme.lower() != "https" or host not in {"douyin.com", "www.douyin.com", "v.douyin.com"}
+                or parsed_url.username is not None or parsed_url.password is not None
+                or port is not None or parsed_url.fragment):
+            raise ValueError(f"{fmt}: source URL must be a public HTTPS Douyin URL without credentials, custom port, or fragment.")
+        source_id = str(asset.get("source_video_id") or "").strip()
+        if not re.fullmatch(r"\\d{8,30}", source_id):
+            raise ValueError(f"{fmt}: Douyin source video ID must contain 8–30 digits.")
+        path_match = re.search(r"/video/(\\d{8,30})(?:/|$)", parsed_url.path)
+        if path_match and path_match.group(1) != source_id:
+            raise ValueError(f"{fmt}: source video ID does not match the URL.")
+        asset_approved = asset.get("production_use_approved") is True
+        if asset_approved != manifest_approved:
+            raise ValueError(f"{fmt}: asset production approval conflicts with the intake manifest.")
         expected_name = f"{fmt}.mp4"
         if str(asset.get("filename") or "") != expected_name:
             raise ValueError(f"{fmt}: unexpected or unsafe media filename.")
