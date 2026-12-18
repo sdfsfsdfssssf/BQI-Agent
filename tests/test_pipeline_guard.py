@@ -2,7 +2,9 @@ import hashlib
 import json
 import re
 import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from bqi_agent import pipeline
@@ -119,30 +121,50 @@ class PipelineSourceGuardTests(unittest.TestCase):
         self.assertEqual(plan["ideas"][0]["script_sha256"], pipeline.scripts_sha256(scripts))
 
 
-    def test_downloaded_source_must_match_reviewed_douyin_id_and_hash(self):
+    def test_downloaded_source_must_match_reviewed_douyin_id_hash_and_actual_file(self):
         evidence = source("https://www.douyin.com/video/1234567890")
-        metadata = {
-            "platform": "Douyin", "video_id": evidence["source_video_id"],
-            "sha256": evidence["source_sha256"], "file_size_bytes": 123,
-        }
-        pipeline._validate_downloaded_source(metadata, evidence)
-        with self.assertRaisesRegex(RuntimeError, "video ID mismatch"):
-            pipeline._validate_downloaded_source({**metadata, "video_id": "9999999999"}, evidence)
-        with self.assertRaisesRegex(RuntimeError, "SHA-256"):
-            pipeline._validate_downloaded_source({**metadata, "sha256": "0" * 64}, evidence)
-        with self.assertRaisesRegex(RuntimeError, "Douyin-only"):
-            pipeline._validate_downloaded_source({**metadata, "platform": "Bilibili"}, evidence)
+        with tempfile.TemporaryDirectory() as temp:
+            media = Path(temp) / "source.mp4"
+            media.write_bytes(b"verified-source-bytes")
+            digest = hashlib.sha256(media.read_bytes()).hexdigest()
+            evidence.update({"source_sha256": digest, "source_size_bytes": media.stat().st_size})
+            metadata = {
+                "platform": "Douyin", "video_id": evidence["source_video_id"],
+                "sha256": digest, "file_size_bytes": media.stat().st_size,
+                "local_path": str(media), "production_use_approved": True,
+            }
+            pipeline._validate_downloaded_source(metadata, evidence)
+            with self.assertRaisesRegex(RuntimeError, "video ID mismatch"):
+                pipeline._validate_downloaded_source({**metadata, "video_id": "9999999999"}, evidence)
+            with self.assertRaisesRegex(RuntimeError, "Actual downloaded MP4 SHA-256"):
+                media.write_bytes(b"tampered-source-bytes")
+                pipeline._validate_downloaded_source(metadata, evidence)
+            with self.assertRaisesRegex(RuntimeError, "Douyin-only"):
+                pipeline._validate_downloaded_source({**metadata, "platform": "Bilibili"}, evidence)
+            with self.assertRaisesRegex(RuntimeError, "approval"):
+                pipeline._validate_downloaded_source({**metadata, "production_use_approved": False}, evidence)
 
-    def test_downloaded_source_rejects_invalid_or_missing_expected_hash(self):
+    def test_downloaded_source_rejects_invalid_hash_missing_file_and_size_mismatch(self):
         evidence = source("https://www.douyin.com/video/1234567890")
-        metadata = {
-            "platform": "Douyin", "video_id": evidence["source_video_id"],
-            "sha256": evidence["source_sha256"], "file_size_bytes": 123,
-        }
-        with self.assertRaisesRegex(RuntimeError, "SHA-256"):
-            pipeline._validate_downloaded_source(metadata, {**evidence, "source_sha256": "invalid"})
-        with self.assertRaisesRegex(RuntimeError, "size"):
-            pipeline._validate_downloaded_source(metadata, {**evidence, "source_size_bytes": 999})
+        with tempfile.TemporaryDirectory() as temp:
+            media = Path(temp) / "source.mp4"
+            media.write_bytes(b"verified-source-bytes")
+            digest = hashlib.sha256(media.read_bytes()).hexdigest()
+            evidence.update({"source_sha256": digest, "source_size_bytes": media.stat().st_size})
+            metadata = {
+                "platform": "Douyin", "video_id": evidence["source_video_id"],
+                "sha256": digest, "file_size_bytes": media.stat().st_size,
+                "local_path": str(media), "production_use_approved": True,
+            }
+            with self.assertRaisesRegex(RuntimeError, "SHA-256"):
+                pipeline._validate_downloaded_source(metadata, {**evidence, "source_sha256": "invalid"})
+            with self.assertRaisesRegex(RuntimeError, "size"):
+                pipeline._validate_downloaded_source(metadata, {**evidence, "source_size_bytes": 999})
+            with self.assertRaisesRegex(RuntimeError, "metadata does not match"):
+                pipeline._validate_downloaded_source({**metadata, "file_size_bytes": 999}, evidence)
+            media.unlink()
+            with self.assertRaisesRegex(RuntimeError, "missing or empty"):
+                pipeline._validate_downloaded_source(metadata, evidence)
 
     def test_source_evidence_can_be_loaded_from_environment_secret(self):
         payload = pair("Trend", "https://www.douyin.com/video/1", "https://www.douyin.com/video/2")
