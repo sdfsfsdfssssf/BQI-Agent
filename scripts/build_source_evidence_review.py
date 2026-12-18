@@ -116,6 +116,7 @@ def _build_source(asset: dict[str, Any], root: Path, title: str, manifest: dict[
         "platform": "Douyin",
         "source_language": "zh-CN",
         "source_video_id": str(asset.get("source_video_id") or ""),
+        "source_sha256": str(asset.get("sha256") or ""),
         "source_origin_status": "unknown",
         "footage_type": "unknown",
         "creator_ai_label": "unknown",
