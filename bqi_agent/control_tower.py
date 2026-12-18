@@ -147,6 +147,23 @@ def _inspect_release_outputs(output_dir, run_started_epoch: float) -> dict:
                         or qc.get("file_size_bytes") != preview_resolved.stat().st_size
                         or str(qc.get("sha256") or "").casefold() != preview_digest.hexdigest()):
                     raise ValueError(f"{label}: QC report không khớp đúng MP4 hiện tại (path/size/SHA-256).")
+                # The release must be bound to the exact narration WAV and subtitle sidecar
+                # used for this render; paths alone are not sufficient evidence.
+                for artifact_name, size_key, hash_key in (
+                    ("voice_file", "voice_size_bytes", "voice_sha256"),
+                    ("subtitle_sidecar", "subtitle_size_bytes", "subtitle_sha256"),
+                ):
+                    artifact = Path(str(manifest.get(artifact_name) or ""))
+                    if (not artifact.is_file() or artifact.stat().st_size <= 0
+                            or artifact.stat().st_mtime < run_started_epoch):
+                        raise ValueError(f"{label}: thiếu tệp {artifact_name} mới, rỗng hoặc không thuộc lần chạy hiện tại.")
+                    artifact_digest = hashlib.sha256()
+                    with artifact.open("rb") as artifact_stream:
+                        for chunk in iter(lambda: artifact_stream.read(1024 * 1024), b""):
+                            artifact_digest.update(chunk)
+                    if (manifest.get(size_key) != artifact.stat().st_size
+                            or str(manifest.get(hash_key) or "").casefold() != artifact_digest.hexdigest()):
+                        raise ValueError(f"{label}: {artifact_name} không khớp dung lượng/SHA-256 trong manifest.")
                 source_meta = manifest.get("source_video_metadata")
                 if not isinstance(source_meta, dict):
                     raise ValueError(f"{label}: thiếu metadata định danh video nguồn Douyin.")
