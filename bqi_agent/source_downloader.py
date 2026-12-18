@@ -3,14 +3,11 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import urllib.error
-import urllib.request
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 SUPPORTED_HOSTS = {"douyin.com", "www.douyin.com", "v.douyin.com"}
-MEDIA_EXTENSIONS = {".mp4", ".mov", ".mkv", ".webm"}
 
 
 def _sha256_file(path: Path) -> str:
@@ -56,10 +53,10 @@ def download_source_video(
     *,
     max_filesize: int = 2_000_000_000,
 ) -> dict[str, Any]:
-    """Download public Douyin media with yt-dlp, Social Media Toolkit, then public downloader UI on HTTP 403.
+    """Download public Douyin media with yt-dlp only; stop on provider access denial.
 
-    No unrelated source, undocumented endpoint, cookie reuse, proxy, CAPTCHA
-    solving, or access-control bypass is used.
+    No third-party downloader service, cookies, proxy, CAPTCHA solving, or
+    access-control bypass is used.
     """
     provider = str(evidence.get("platform") or "Douyin").strip().casefold()
     if provider != "douyin":
@@ -94,7 +91,6 @@ def download_source_video(
 
     info: dict[str, Any] = {}
     video: Path | None = None
-    savetik_used = False
     download_method = "yt-dlp public Douyin extractor; no cookies/proxy/access-control bypass"
     try:
         with yt_dlp.YoutubeDL(options) as ydl:
