@@ -88,6 +88,7 @@ class ControlTowerTests(unittest.TestCase):
                 manifest = production / f"idea-01-{fmt}-manifest.json"
                 manifest.write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "script_sha256": "c" * 64,
                     "voice_file": str(preview.with_suffix(".voice.wav")),
                     "voice_size_bytes": len(b"voice-fixture"),
                     "voice_sha256": hashlib.sha256(b"voice-fixture").hexdigest(),
@@ -121,6 +122,7 @@ class ControlTowerTests(unittest.TestCase):
                 source_file.write_bytes(b"actual-source-" + fmt.encode())
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "script_sha256": "c" * 64,
                     "voice_file": str(preview.with_suffix(".voice.wav")),
                     "voice_size_bytes": len(b"voice-fixture"),
                     "voice_sha256": hashlib.sha256(b"voice-fixture").hexdigest(),
@@ -151,6 +153,7 @@ class ControlTowerTests(unittest.TestCase):
                 _write_matching_qc(preview, passed=(fmt == "long"))
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "script_sha256": "c" * 64,
                     "voice_file": str(preview.with_suffix(".voice.wav")),
                     "voice_size_bytes": len(b"voice-fixture"),
                     "voice_sha256": hashlib.sha256(b"voice-fixture").hexdigest(),
@@ -182,6 +185,7 @@ class ControlTowerTests(unittest.TestCase):
                 _write_matching_qc(preview)
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "script_sha256": "c" * 64,
                     "voice_file": str(preview.with_suffix(".voice.wav")),
                     "voice_size_bytes": len(b"voice-fixture"),
                     "voice_sha256": hashlib.sha256(b"voice-fixture").hexdigest(),
@@ -209,6 +213,7 @@ class ControlTowerTests(unittest.TestCase):
             for fmt in ("long", "short"):
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "script_sha256": "c" * 64,
                     "voice_file": str(preview.with_suffix(".voice.wav")),
                     "voice_size_bytes": len(b"voice-fixture"),
                     "voice_sha256": hashlib.sha256(b"voice-fixture").hexdigest(),
@@ -236,6 +241,7 @@ class ControlTowerTests(unittest.TestCase):
                 _write_matching_qc(preview)
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "script_sha256": "c" * 64,
                     "voice_file": str(preview.with_suffix(".voice.wav")),
                     "voice_size_bytes": len(b"voice-fixture"),
                     "voice_sha256": hashlib.sha256(b"voice-fixture").hexdigest(),
@@ -267,6 +273,7 @@ class ControlTowerTests(unittest.TestCase):
                 source_hash = hashlib.sha256(source_file.read_bytes()).hexdigest()
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "script_sha256": "c" * 64,
                     "voice_file": str(preview.with_suffix(".voice.wav")),
                     "voice_size_bytes": len(b"voice-fixture"),
                     "voice_sha256": hashlib.sha256(b"voice-fixture").hexdigest(),
@@ -301,6 +308,7 @@ class ControlTowerTests(unittest.TestCase):
                 source_hash = hashlib.sha256(source_file.read_bytes()).hexdigest()
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "script_sha256": "c" * 64,
                     "voice_file": str(preview.with_suffix(".voice.wav")),
                     "voice_size_bytes": len(b"voice-fixture"),
                     "voice_sha256": hashlib.sha256(b"voice-fixture").hexdigest(),
@@ -331,6 +339,7 @@ class ControlTowerTests(unittest.TestCase):
                     subtitle = preview.with_suffix(".srt")
                     (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                         "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "script_sha256": "c" * 64,
                         "preview_file": str(preview),
                         "voice_file": str(voice),
                         "voice_size_bytes": voice.stat().st_size,
