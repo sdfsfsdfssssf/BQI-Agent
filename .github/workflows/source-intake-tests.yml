@@ -16,6 +16,8 @@ on:
       - "tests/test_source_downloader.py"
       - "tests/test_source_render.py"
       - "tests/test_transcribe_source_intake.py"
+      - "tests/test_prepare_dubbing_cues.py"
+      - "scripts/prepare_dubbing_cues.py"
       - "tests/test_douyin_source_intake.py"
       - "requirements-intake.txt"
       - ".github/workflows/source-intake-tests.yml"
@@ -30,6 +32,10 @@ on:
       - "tests/test_translation.py"
       - "tests/test_source_adaptation.py"
       - "tests/test_source_downloader.py"
+      - "tests/test_source_render.py"
+      - "tests/test_transcribe_source_intake.py"
+      - "tests/test_prepare_dubbing_cues.py"
+      - "scripts/prepare_dubbing_cues.py"
       - "tests/test_douyin_source_intake.py"
       - "requirements-intake.txt"
       - ".github/workflows/source-intake-tests.yml"
@@ -57,6 +63,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_source_downloader.py' -v
           python -m unittest discover -s tests -p 'test_source_render.py' -v
           python -m unittest discover -s tests -p 'test_transcribe_source_intake.py' -v
+          python -m unittest discover -s tests -p 'test_prepare_dubbing_cues.py' -v
           python -m unittest discover -s tests -p 'test_build_source_evidence_review.py' -v
           python -m unittest discover -s tests -p 'test_pipeline_guard.py' -v
           python -m unittest discover -s tests -p 'test_source_evidence_validator.py' -v
