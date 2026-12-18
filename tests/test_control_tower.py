@@ -44,8 +44,11 @@ class ControlTowerTests(unittest.TestCase):
             control_tower._AGENTS[:] = self.original_agents
 
     def test_dashboard_discloses_that_it_does_not_upload(self):
-        self.assertIn("It does not upload to YouTube", control_tower._PAGE)
+        self.assertIn("VIP Operations Center", control_tower._PAGE)
+        self.assertIn("chưa kích hoạt thực thi đồng thời độc lập", control_tower._PAGE)
+        self.assertIn("Không tự đăng YouTube", control_tower._PAGE)
         self.assertIn("publishing", control_tower._PAGE)
+        self.assertIn("Parallel department lanes", control_tower._PAGE)
 
     def test_observed_stage_updates_progress_only_during_run(self):
         with control_tower._LOCK:
