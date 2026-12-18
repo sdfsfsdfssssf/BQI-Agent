@@ -12,3 +12,5 @@ services:
     envVars:
       - key: BQI_PUBLIC_READ_ONLY
         value: "true"
+      - key: PYTHON_VERSION
+        value: 3.13.3
