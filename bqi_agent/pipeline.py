@@ -492,66 +492,75 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
         if not long_url or not short_url or long_url.casefold() == short_url.casefold():
             raise RuntimeError("Video dài và Short bắt buộc dùng hai URL nguồn khác nhau.")
 
-        def produce_format(video_format: str, source_evidence: dict[str, Any]) -> dict[str, Any]:
-            """Produce one isolated format track; Long and Short use separate workspaces."""
-            rank = int(top_idea["rank"])
+        from .worker_pool import Task, execute_task_graph
+        from . import control_tower
+        rank = int(top_idea["rank"])
+        worker_context: dict[str, dict[str, Any]] = {"long": {}, "short": {}}
+        tasks = []
+        for video_format, source_evidence in (("long", long_evidence), ("short", short_evidence)):
             workspace = output_dir / "production" / f"idea-{rank:02d}" / video_format
-            source_meta = download_source_video(source_evidence, workspace / "source")
-            _validate_downloaded_source(source_meta, source_evidence)
-            print(f"{source_meta['platform']} source identity and SHA-256 verified for {video_format}: {source_meta['local_path']} ({source_meta['file_size_bytes']} bytes)")
-            voice = synthesize_plan_item(json_path, rank, video_format)
             subtitle = output_dir / "production" / f"idea-{rank:02d}-{video_format}.srt"
             target = workspace / f"preview-{video_format}.mp4"
-            rendered = render_source_video(source_meta["local_path"], voice, subtitle, target, video_format)
-            report = save_video_qc(rendered, video_format)
-            manifest_path = output_dir / "production" / f"idea-{rank:02d}-{video_format}-manifest.json"
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            manifest.update({
-                "source_video_metadata": source_meta,
-                "source_url": source_evidence.get("source_url"),
-                "source_platform": source_meta["platform"],
-                "render_status": "original_source_video_edited_with_vietnamese_voice",
-                "preview_file": str(rendered),
-                "audio_included": True,
-                "subtitle_sidecar": str(subtitle),
-                "subtitle_size_bytes": subtitle.stat().st_size,
-                "subtitle_sha256": hashlib.sha256(subtitle.read_bytes()).hexdigest(),
-                "voice_file": str(voice),
-                "voice_size_bytes": Path(voice).stat().st_size,
-                "voice_sha256": hashlib.sha256(Path(voice).read_bytes()).hexdigest(),
-                "publishing_status": "pending_release_audit",
-                "render_style": "original_source_video + Vietnamese voice-over + embedded subtitles",
-                "source_subtitle_cleanup": (
-                    {
-                        "mode": "manual_delogo_mask",
-                        "normalized_region": os.environ.get("BQI_SOURCE_SUBTITLE_REGION", "").strip(),
-                        "note": "Vùng phụ đề được làm mờ nội suy theo tọa độ do người vận hành cung cấp; cần kiểm tra hình ảnh thủ công."
-                    }
-                    if os.environ.get("BQI_SOURCE_SUBTITLE_REGION", "").strip()
-                    else {
-                        "mode": "not_configured",
-                        "note": "Phụ đề cháy sẵn trong hình có thể vẫn còn; technical QC không tự phát hiện OCR."
-                    }
-                ),
-            })
-            manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-            print(f"Source video technical QC {video_format}: {report['passed_preview_technical_qc']}")
-            return {"format": video_format, "status": "completed", "preview_file": str(rendered)}
+            context = worker_context[video_format]
 
-        # These two tracks have independent source IDs, workspaces, manifests,
-        # voice files and render targets, so they can safely run concurrently.
-        from .worker_pool import Task, execute_task_graph
-        tracks = {"long": long_evidence, "short": short_evidence}
-        worker_tasks = [
-            Task(
-                task_id=video_format,
-                run=lambda fmt=video_format, source=source_evidence: produce_format(fmt, source),
-                max_retries=0,
-            )
-            for video_format, source_evidence in tracks.items()
-        ]
-        from . import control_tower
-        execution = execute_task_graph(worker_tasks, max_workers=2, on_update=control_tower._report_worker)
+            def download_stage(fmt=video_format, evidence=source_evidence, work=workspace, state=context):
+                source_meta = download_source_video(evidence, work / "source")
+                _validate_downloaded_source(source_meta, evidence)
+                state["source_meta"] = source_meta
+                print(f"Douyin source identity and SHA-256 verified for {fmt}: {source_meta['local_path']} ({source_meta['file_size_bytes']} bytes)")
+                return source_meta
+
+            def voice_stage(fmt=video_format, state=context):
+                voice_path = synthesize_plan_item(json_path, rank, fmt)
+                state["voice_path"] = voice_path
+                return voice_path
+
+            def render_stage(fmt=video_format, state=context, sub=subtitle, out=target):
+                source_meta = state["source_meta"]
+                rendered = render_source_video(source_meta["local_path"], state["voice_path"], sub, out, fmt)
+                state["rendered"] = rendered
+                return rendered
+
+            def qc_manifest_stage(fmt=video_format, evidence=source_evidence, state=context, sub=subtitle):
+                rendered = state["rendered"]
+                report = save_video_qc(rendered, fmt)
+                manifest_path = output_dir / "production" / f"idea-{rank:02d}-{fmt}-manifest.json"
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                manifest.update({
+                    "source_video_metadata": state["source_meta"],
+                    "source_url": evidence.get("source_url"),
+                    "source_platform": state["source_meta"]["platform"],
+                    "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "preview_file": str(rendered),
+                    "audio_included": True,
+                    "subtitle_sidecar": str(sub),
+                    "subtitle_size_bytes": sub.stat().st_size,
+                    "subtitle_sha256": hashlib.sha256(sub.read_bytes()).hexdigest(),
+                    "voice_file": str(state["voice_path"]),
+                    "voice_size_bytes": Path(state["voice_path"]).stat().st_size,
+                    "voice_sha256": hashlib.sha256(Path(state["voice_path"]).read_bytes()).hexdigest(),
+                    "publishing_status": "pending_release_audit",
+                    "render_style": "original_source_video + Vietnamese voice-over + embedded subtitles",
+                    "source_subtitle_cleanup": (
+                        {"mode": "manual_delogo_mask", "normalized_region": os.environ.get("BQI_SOURCE_SUBTITLE_REGION", "").strip(),
+                         "note": "Vùng phụ đề được làm mờ nội suy theo tọa độ do người vận hành cung cấp; cần kiểm tra hình ảnh thủ công."}
+                        if os.environ.get("BQI_SOURCE_SUBTITLE_REGION", "").strip() else
+                        {"mode": "not_configured", "note": "Phụ đề cháy sẵn trong hình có thể vẫn còn; technical QC không tự phát hiện OCR."}
+                    ),
+                })
+                manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+                print(f"Source video technical QC {fmt}: {report['passed_preview_technical_qc']}")
+                return {"format": fmt, "status": "completed", "preview_file": str(rendered)}
+
+            tasks.extend([
+                Task(task_id=f"{video_format}_download", run=download_stage, max_retries=0),
+                Task(task_id=f"{video_format}_voice", run=voice_stage, max_retries=0),
+                Task(task_id=f"{video_format}_render", run=render_stage, depends_on=(f"{video_format}_download", f"{video_format}_voice"), max_retries=0),
+                Task(task_id=f"{video_format}_qc_manifest", run=qc_manifest_stage, depends_on=(f"{video_format}_render",), max_retries=0),
+            ])
+        execution = execute_task_graph(tasks, max_workers=4, on_update=control_tower._report_worker)
+        print(f"PARALLEL WORKER EXECUTION: {execution.status}; " +
+              ", ".join(f"{key}={record.status}" for key, record in execution.tasks.items()))
         for video_format, record in execution.tasks.items():
             if record.status != "succeeded":
                 reason = record.error or record.status
