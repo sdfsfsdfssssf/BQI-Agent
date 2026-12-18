@@ -129,11 +129,14 @@ class PipelineSourceGuardTests(unittest.TestCase):
             digest = hashlib.sha256(media.read_bytes()).hexdigest()
             evidence.update({"source_sha256": digest, "source_size_bytes": media.stat().st_size})
             metadata = {
-                "platform": "Douyin", "video_id": evidence["source_video_id"],
-                "sha256": digest, "file_size_bytes": media.stat().st_size,
-                "local_path": str(media), "production_use_approved": True,
+                "platform": "Douyin", "source_url": evidence["source_url"],
+                "video_id": evidence["source_video_id"], "sha256": digest,
+                "file_size_bytes": media.stat().st_size, "local_path": str(media),
+                "production_use_approved": True,
             }
             pipeline._validate_downloaded_source(metadata, evidence)
+            with self.assertRaisesRegex(RuntimeError, "source URL"):
+                pipeline._validate_downloaded_source({**metadata, "source_url": "https://www.douyin.com/video/9999999999"}, evidence)
             with self.assertRaisesRegex(RuntimeError, "video ID mismatch"):
                 pipeline._validate_downloaded_source({**metadata, "video_id": "9999999999"}, evidence)
             with self.assertRaisesRegex(RuntimeError, "approval"):
@@ -152,9 +155,10 @@ class PipelineSourceGuardTests(unittest.TestCase):
             digest = hashlib.sha256(media.read_bytes()).hexdigest()
             evidence.update({"source_sha256": digest, "source_size_bytes": media.stat().st_size})
             metadata = {
-                "platform": "Douyin", "video_id": evidence["source_video_id"],
-                "sha256": digest, "file_size_bytes": media.stat().st_size,
-                "local_path": str(media), "production_use_approved": True,
+                "platform": "Douyin", "source_url": evidence["source_url"],
+                "video_id": evidence["source_video_id"], "sha256": digest,
+                "file_size_bytes": media.stat().st_size, "local_path": str(media),
+                "production_use_approved": True,
             }
             with self.assertRaisesRegex(RuntimeError, "SHA-256"):
                 pipeline._validate_downloaded_source(metadata, {**evidence, "source_sha256": "invalid"})
