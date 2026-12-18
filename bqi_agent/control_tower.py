@@ -60,16 +60,28 @@ def _set_agent(name: str, state: str) -> None:
                 agent["state"] = state
 
 def _report_worker(record) -> None:
-    """Publish actual worker-pool state to the dashboard and event stream."""
+    """Publish actual worker state and map active stages to their responsible lanes."""
     task_id = str(getattr(record, "task_id", "unknown"))
     state = str(getattr(record, "status", "unknown"))
     payload = {"task_id": task_id, "status": state, "attempts": int(getattr(record, "attempts", 0)), "error": getattr(record, "error", None), "updated_at": time.strftime("%H:%M:%S")}
+    stage_agents = {
+        "download": "SOURCE AUDITOR",
+        "voice": "VIETNAMESE VOICE",
+        "render": "VIDEO ENGINEER",
+        "qc_manifest": "QUALITY CONTROL",
+    }
     with _LOCK:
         _STATE.setdefault("workers", {})[task_id] = payload
-        active_formats = any(item.get("status") in {"running", "retrying"} for item in _STATE["workers"].values())
+        active_agents = {
+            agent_name
+            for worker_id, worker in _STATE["workers"].items()
+            if worker.get("status") in {"running", "retrying"}
+            for suffix, agent_name in stage_agents.items()
+            if worker_id.endswith(f"_{suffix}")
+        }
         for agent in _AGENTS:
-            if agent["name"] == "VIDEO ENGINEER":
-                agent["state"] = "active" if active_formats else "standby"
+            if agent["name"] in stage_agents.values():
+                agent["state"] = "active" if agent["name"] in active_agents else "standby"
     level = "error" if state == "failed" else ("success" if state == "succeeded" else "info")
     _event(f"Worker {task_id}: {state} (attempt {payload['attempts']})", level)
 
