@@ -374,12 +374,19 @@ setInterval(refresh,1500);setInterval(()=>document.getElementById("clock").textC
 _ALLOWED_LOCAL_HOSTS = {"127.0.0.1:8765", "localhost:8765"}
 _ALLOWED_LOCAL_ORIGINS = {"http://127.0.0.1:8765", "http://localhost:8765"}
 
-def _request_is_local(headers) -> bool:
-    """Reject unexpected Host headers and cross-origin browser requests."""
+def _request_is_local(headers, *, require_origin: bool = False) -> bool:
+    """Reject unexpected Host headers and cross-origin browser requests.
+
+    Read-only GETs may omit Origin (for direct local clients). State-changing
+    POSTs must carry the exact localhost Origin so a cross-site form or fetch
+    cannot trigger a pipeline run by relying on a missing Origin header.
+    """
     host = str(headers.get("Host", "")).strip().lower()
     if host not in _ALLOWED_LOCAL_HOSTS:
         return False
     origin = headers.get("Origin")
+    if require_origin and origin is None:
+        return False
     if origin is not None and str(origin).rstrip("/").lower() not in _ALLOWED_LOCAL_ORIGINS:
         return False
     return True
@@ -402,8 +409,8 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._send(404, b'{"error":"not found"}', "application/json")
     def do_POST(self) -> None:
-        if not _request_is_local(self.headers):
-            self._send(421, b'{"error":"same-origin localhost request required"}', "application/json")
+        if not _request_is_local(self.headers, require_origin=True):
+            self._send(421, b'{"error":"same-origin localhost Origin required"}', "application/json")
             return
         if urlparse(self.path).path != "/api/run":
             self._send(404, b'{"error":"not found"}', "application/json"); return
