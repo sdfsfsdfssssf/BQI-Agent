@@ -47,6 +47,8 @@ class SourceAdaptationTests(unittest.TestCase):
         def source(video_id, title):
             item = {
                 "source_url": f"https://www.douyin.com/video/{video_id}",
+                "source_video_id": video_id,
+                "source_sha256": __import__("hashlib").sha256(video_id.encode("utf-8")).hexdigest(),
                 "platform": "Douyin",
                 "source_origin_status": "unknown",
                 "footage_type": "ai_generated",
