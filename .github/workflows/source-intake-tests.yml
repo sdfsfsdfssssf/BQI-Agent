@@ -17,6 +17,8 @@ on:
     paths:
       - "bqi_agent/**"
       - "scripts/douyin_source_intake.py"
+      - "scripts/build_source_evidence_review.py"
+      - "tests/test_build_source_evidence_review.py"
       - "tests/test_source_downloader.py"
       - "tests/test_douyin_source_intake.py"
       - "requirements-intake.txt"
