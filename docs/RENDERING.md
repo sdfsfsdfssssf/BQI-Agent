@@ -17,6 +17,23 @@ Các module `bqi_agent.stock_media` và `bqi_agent.render_stock` hỗ trợ tìm
 
 Stock preview yêu cầu một clip cho mỗi cảnh, manifest xác định nguồn Pixabay/license, file local tồn tại, voice WAV và phụ đề SRT. Nếu thiếu bất kỳ điều kiện nào, renderer phải dừng thay vì tự chèn ảnh/clip không liên quan.
 
+## 3. Xử lý phụ đề cháy sẵn trong footage nguồn
+
+Renderer footage nguồn có bộ lọc `delogo` tùy chọn để làm mờ/nội suy một vùng phụ đề Trung Quốc đã bị ghi cứng vào hình. Bộ lọc **không tự nhận diện chữ bằng OCR** và không bảo đảm xóa sạch mọi nền/chữ; người vận hành phải xem frame mẫu và hiệu chỉnh vùng cho từng video. Không bật mặc định để tránh làm hỏng nội dung hình.
+
+Đặt `BQI_SOURCE_SUBTITLE_REGION` theo tọa độ chuẩn hóa `x,y,w,h` (mỗi giá trị 0..1), tính trên khung hình đầu ra sau crop/scale. Ví dụ vùng thấp chiếm 90% chiều ngang và 14% chiều cao:
+
+```bash
+export BQI_SOURCE_SUBTITLE_REGION="0.05,0.82,0.90,0.14"
+```
+
+- `x,y`: góc trên-trái của vùng.
+- `w,h`: chiều rộng và chiều cao vùng.
+- Không đặt biến nếu phụ đề không cháy sẵn hoặc vị trí thay đổi liên tục.
+- `delogo` làm mờ vùng, không phải xóa chữ bằng AI/inpainting; kiểm tra thủ công là bắt buộc.
+- Manifest ghi rõ `manual_delogo_mask` hoặc `not_configured`. Technical QC hiện không thể xác nhận chữ Trung Quốc đã biến mất khỏi pixel hình ảnh.
+
+
 ## Công cụ
 - Ubuntu: `sudo apt-get update && sudo apt-get install -y ffmpeg`
 - macOS: `brew install ffmpeg`
