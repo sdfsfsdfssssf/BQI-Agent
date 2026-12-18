@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -51,6 +53,10 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         "long": str((source_pair.get("long_video_source") or {}).get("source_url", "")).strip().rstrip("/"),
         "short": str((source_pair.get("short_video_source") or {}).get("source_url", "")).strip().rstrip("/"),
     }
+    expected_source_ids = {
+        "long": str((source_pair.get("long_video_source") or {}).get("source_video_id", "")).strip(),
+        "short": str((source_pair.get("short_video_source") or {}).get("source_video_id", "")).strip(),
+    }
 
     requested_format = str(env.get("BQI_PUBLISH_FORMAT", "both")).strip().lower()
     if requested_format not in {"long", "short", "both", "none"}:
@@ -66,19 +72,54 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         qc = _load(qc_path) if qc_path.is_file() else {}
         source_media = manifest.get("source_video_metadata") or {}
         source_url = str(source_media.get("source_url", "")).strip()
-        source_host = (urlsplit(source_url).hostname or "").lower()
+        source_host = ""
         source_path = Path(str(source_media.get("local_path", "")))
         source_video_id = str(source_media.get("video_id", "")).strip()
         expected_source_url = expected_source_urls[fmt]
+        source_hash = str(source_media.get("sha256", "")).strip().casefold()
+        try:
+            parsed_source_url = urlsplit(source_url)
+            source_host = (parsed_source_url.hostname or "").lower()
+            source_port = parsed_source_url.port
+            source_url_valid = (
+                parsed_source_url.scheme.lower() == "https"
+                and source_host in {"douyin.com", "www.douyin.com", "v.douyin.com"}
+                and parsed_source_url.username is None
+                and parsed_source_url.password is None
+                and source_port is None
+                and not parsed_source_url.fragment
+            )
+        except ValueError:
+            source_url_valid = False
+        embedded_id = re.search(r"/video/(\d{8,30})(?:/|$)", urlsplit(source_url).path) if source_url_valid else None
+        source_file_valid = source_path.is_file() and source_path.stat().st_size > 0
+        if source_file_valid and re.fullmatch(r"[a-f0-9]{64}", source_hash):
+            digest = hashlib.sha256()
+            with source_path.open("rb") as source_stream:
+                for chunk in iter(lambda: source_stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            source_hash_valid = digest.hexdigest() == source_hash
+        else:
+            source_hash_valid = False
+        source_size = source_media.get("file_size_bytes")
+        try:
+            source_size_valid = int(source_size) == source_path.stat().st_size if source_file_valid else False
+        except (TypeError, ValueError):
+            source_size_valid = False
         original_source_present = (
             source_media.get("status") == "downloaded"
-            and urlsplit(source_url).scheme == "https"
-            and source_host in {"douyin.com", "www.douyin.com", "v.douyin.com"}
+            and source_url_valid
+            and expected_source_url
             and source_url.rstrip("/").casefold() == expected_source_url.casefold()
-            and bool(source_video_id)
+            and bool(expected_source_ids[fmt])
+            and re.fullmatch(r"\d{8,30}", source_video_id) is not None
+            and source_video_id == expected_source_ids[fmt]
+            and (embedded_id is None or embedded_id.group(1) == source_video_id)
+            and source_media.get("production_use_approved") is True
             and len(str(source_media.get("authorization_basis", "")).strip()) >= 8
-            and source_path.is_file()
-            and source_path.stat().st_size > 0
+            and source_file_valid
+            and source_size_valid
+            and source_hash_valid
         )
         real_footage_present = original_source_present
         approval = script.get("approval") or {}
@@ -111,6 +152,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
             "copyright_confirmation_required": False,
             "real_footage_present": real_footage_present,
             "source_video_id": source_video_id,
+            "source_sha256": source_hash if source_hash_valid else "",
             "natural_voice_passed": natural_voice_passed,
             "speaker_mapping_passed": speaker_mapping_passed,
             "technical_qc_passed": technical_qc_passed,
@@ -139,6 +181,12 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         not long_video_id or not short_video_id or long_video_id == short_video_id
     ):
         reasons.append("Hai định dạng phải tải được hai video_id Douyin khác nhau; link rút gọn trỏ cùng video cũng bị chặn.")
+    long_source_hash = formats.get("long", {}).get("source_sha256", "")
+    short_source_hash = formats.get("short", {}).get("source_sha256", "")
+    if requested_format in {"both", "none"} and (
+        not long_source_hash or not short_source_hash or long_source_hash == short_source_hash
+    ):
+        reasons.append("Hai định dạng phải dùng hai tệp nguồn có SHA-256 khác nhau.")
     oauth_configured = all(bool(env.get(name)) for name in SECRET_NAMES)
     publishing_enabled = bool(config.get("publishing", {}).get("enabled", False))
     public_upload_allowed = env.get("BQI_ALLOW_PUBLIC_UPLOAD") == "YES"
@@ -149,7 +197,15 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
     if not public_upload_allowed:
         reasons.append("Đăng công khai đang khóa; cần chủ kênh cho phép rõ ràng.")
 
-    base_ready = all(
+    pair_integrity_passed = True
+    if requested_format in {"both", "none"}:
+        pair_integrity_passed = (
+            bool(long_video_id) and bool(short_video_id) and long_video_id != short_video_id
+            and bool(long_source_hash) and bool(short_source_hash) and long_source_hash != short_source_hash
+            and bool(expected_source_urls["long"]) and bool(expected_source_urls["short"])
+            and expected_source_urls["long"].casefold() != expected_source_urls["short"].casefold()
+        )
+    base_ready = pair_integrity_passed and all(
         item["script_approved"] and item["real_footage_present"] and item["natural_voice_passed"]
         and item["speaker_mapping_passed"] and item["technical_qc_passed"]
         and item["audio_present"] and item["embedded_subtitles_present"] and item["preview_exists"]

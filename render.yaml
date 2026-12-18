@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: bqi-p11-control-tower
+    runtime: python
+    plan: free
+    region: singapore
+    branch: feature/autonomous-video-factory-control-tower
+    buildCommand: pip install -r requirements.txt
+    startCommand: python scripts/run_control_tower.py
+    healthCheckPath: /
+    autoDeploy: false
+    envVars:
+      - key: BQI_PUBLIC_READ_ONLY
+        value: "true"
+      - key: PYTHON_VERSION
+        value: 3.13.3

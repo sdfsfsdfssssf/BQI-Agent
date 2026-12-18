@@ -118,20 +118,28 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
     source_url = str(source_media.get("source_url", "")).strip()
     source_host = (urlsplit(source_url).hostname or "").lower()
     source_path = Path(str(source_media.get("local_path", "")))
-    supported_hosts = {
-        "bilibili.com", "www.bilibili.com", "m.bilibili.com",
-        "youtube.com", "www.youtube.com", "youtu.be",
-        "douyin.com", "www.douyin.com", "v.douyin.com",
-    }
+    source_evidence = (idea.get("scripts") or {}).get("source_evidence") or {}
+    evidence_key = "long_video_source" if video_format == "long" else "short_video_source"
+    expected_source = source_evidence.get(evidence_key) if isinstance(source_evidence, dict) else {}
+    expected_source = expected_source if isinstance(expected_source, dict) else {}
+    expected_source_url = str(expected_source.get("source_url", "")).strip()
+    expected_source_id = str(expected_source.get("source_video_id", "")).strip()
+    # Production footage is Douyin-only and the downloaded manifest must
+    # match the exact URL and video ID approved in the source-evidence package.
+    supported_hosts = {"douyin.com", "www.douyin.com", "v.douyin.com"}
     if not (
         source_media.get("status") == "downloaded"
         and urlsplit(source_url).scheme == "https"
         and source_host in supported_hosts
+        and expected_source_url
+        and source_url.rstrip("/").casefold() == expected_source_url.rstrip("/").casefold()
+        and expected_source_id
+        and str(source_media.get("video_id", "")).strip() == expected_source_id
         and len(str(source_media.get("authorization_basis", "")).strip()) >= 8
         and source_path.is_file()
         and source_path.stat().st_size > 0
     ):
-        raise RuntimeError("Chặn upload: thiếu video nguồn thực tế hoặc căn cứ quyền tải/sử dụng hợp lệ.")
+        raise RuntimeError("Chặn upload: thiếu video nguồn thực tế Douyin khớp URL/ID đã duyệt hoặc căn cứ quyền tải/sử dụng hợp lệ.")
     video = Path(video_path)
     qc_path = video.with_suffix(".qc.json")
     if not qc_path.is_file():

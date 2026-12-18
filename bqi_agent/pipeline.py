@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
 import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
@@ -55,6 +57,8 @@ def _source_evidence_ready(item: dict[str, Any]) -> bool:
             and source.get("download_authorized") is True
             and len(str(source.get("download_authorization_basis", "")).strip()) >= 8
             and 10 <= len(str(source.get("working_title_vi", "")).strip()) <= 90
+            and bool(re.fullmatch(r"\d{8,30}", str(source.get("source_video_id", "")).strip()))
+            and bool(re.fullmatch(r"[a-fA-F0-9]{64}", str(source.get("source_sha256", "")).strip()))
             and source.get("human_visual_reviewed") is True
             and isinstance(segments, list) and len(segments) >= 6
             and all(isinstance(segment, dict) and all(bool(str(segment.get(field, "")).strip())
@@ -68,8 +72,53 @@ def _source_evidence_ready(item: dict[str, Any]) -> bool:
     long_media = str(long_source.get("media_download_url", "")).strip().rstrip("/")
     short_media = str(short_source.get("media_download_url", "")).strip().rstrip("/")
     distinct_media = not (long_media and short_media and long_media.casefold() == short_media.casefold())
+    distinct_ids = str(long_source.get("source_video_id", "")).strip() != str(short_source.get("source_video_id", "")).strip()
+    distinct_hashes = str(long_source.get("source_sha256", "")).casefold() != str(short_source.get("source_sha256", "")).casefold()
     return bool(long_url and short_url and long_url.casefold() != short_url.casefold()
-                and distinct_media and valid(long_source) and valid(short_source))
+                and distinct_ids and distinct_hashes and distinct_media
+                and valid(long_source) and valid(short_source))
+
+
+def _validate_downloaded_source(source_meta: dict[str, Any], source_evidence: dict[str, Any]) -> None:
+    """Fail closed if the downloaded asset does not match the reviewed Douyin source identity."""
+    if str(source_meta.get("platform") or "").strip().casefold() != "douyin":
+        raise RuntimeError("Downloaded media provider does not match Douyin-only source policy.")
+    expected_url = str(source_evidence.get("source_url") or "").strip().rstrip("/").casefold()
+    actual_url = str(source_meta.get("source_url") or "").strip().rstrip("/").casefold()
+    if not expected_url or actual_url != expected_url:
+        raise RuntimeError("Downloaded Douyin source URL does not match the reviewed source evidence.")
+    expected_id = str(source_evidence.get("source_video_id") or "").strip()
+    actual_id = str(source_meta.get("video_id") or "").strip()
+    if not expected_id or actual_id != expected_id:
+        raise RuntimeError(
+            f"Downloaded Douyin video ID mismatch: expected {expected_id or 'missing'}, "
+            f"received {actual_id or 'missing'}."
+        )
+    expected_hash = str(source_evidence.get("source_sha256") or "").strip().casefold()
+    actual_hash = str(source_meta.get("sha256") or "").strip().casefold()
+    if not re.fullmatch(r"[a-f0-9]{64}", expected_hash) or actual_hash != expected_hash:
+        raise RuntimeError("Downloaded MP4 SHA-256 does not match the reviewed source evidence.")
+    try:
+        expected_size = int(source_evidence.get("source_size_bytes") or 0)
+        recorded_size = int(source_meta.get("file_size_bytes") or 0)
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError("Downloaded media size metadata is invalid.") from exc
+    source_path = Path(str(source_meta.get("local_path") or ""))
+    if not source_path.is_file() or source_path.stat().st_size <= 0:
+        raise RuntimeError("Downloaded Douyin source file is missing or empty.")
+    actual_size = source_path.stat().st_size
+    if recorded_size != actual_size:
+        raise RuntimeError("Downloaded media size metadata does not match the actual file.")
+    if expected_size > 0 and actual_size != expected_size:
+        raise RuntimeError("Downloaded MP4 size does not match the reviewed source evidence.")
+    actual_digest = hashlib.sha256()
+    with source_path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            actual_digest.update(chunk)
+    if actual_digest.hexdigest() != expected_hash:
+        raise RuntimeError("Actual downloaded MP4 SHA-256 does not match the reviewed source evidence.")
+    if source_meta.get("production_use_approved") is not True:
+        raise RuntimeError("Downloaded source lacks explicit production-use approval.")
 
 
 def _load_external_source_evidence() -> list[dict[str, Any]] | None:
@@ -438,52 +487,100 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
     else:
         top_idea = production_plan["ideas"][0]
         evidence = top_idea.get("scripts", {}).get("source_evidence") or {}
-        try:
-            long_evidence = evidence.get("long_video_source") if isinstance(evidence, dict) else None
-            short_evidence = evidence.get("short_video_source") if isinstance(evidence, dict) else None
-            if not isinstance(long_evidence, dict) or not isinstance(short_evidence, dict):
-                raise RuntimeError("Thiếu hai gói nguồn độc lập đã được xác minh.")
-            long_url = str(long_evidence.get("source_url", "")).strip().rstrip("/")
-            short_url = str(short_evidence.get("source_url", "")).strip().rstrip("/")
-            if not long_url or not short_url or long_url.casefold() == short_url.casefold():
-                raise RuntimeError("Video dài và Short bắt buộc dùng hai URL nguồn khác nhau.")
-            for video_format, source_evidence in (("long", long_evidence), ("short", short_evidence)):
-                source_meta = download_source_video(
-                    source_evidence, output_dir / "production" / f"idea-{int(top_idea['rank']):02d}" / video_format / "source"
-                )
-                print(f"{source_meta['platform']} source downloaded for {video_format}: {source_meta['local_path']} ({source_meta['file_size_bytes']} bytes)")
-                voice = synthesize_plan_item(json_path, int(top_idea["rank"]), video_format)
-                subtitle = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}.srt"
-                target = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}" / f"preview-{video_format}.mp4"
-                rendered = render_source_video(source_meta["local_path"], voice, subtitle, target, video_format)
-                report = save_video_qc(rendered, video_format)
-                manifest_path = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}-manifest.json"
+        long_evidence = evidence.get("long_video_source") if isinstance(evidence, dict) else None
+        short_evidence = evidence.get("short_video_source") if isinstance(evidence, dict) else None
+        if not isinstance(long_evidence, dict) or not isinstance(short_evidence, dict):
+            raise RuntimeError("Thiếu hai gói nguồn độc lập đã được xác minh.")
+        long_url = str(long_evidence.get("source_url", "")).strip().rstrip("/")
+        short_url = str(short_evidence.get("source_url", "")).strip().rstrip("/")
+        if not long_url or not short_url or long_url.casefold() == short_url.casefold():
+            raise RuntimeError("Video dài và Short bắt buộc dùng hai URL nguồn khác nhau.")
+
+        from .worker_pool import Task, execute_task_graph
+        from . import control_tower
+        rank = int(top_idea["rank"])
+        worker_context: dict[str, dict[str, Any]] = {"long": {}, "short": {}}
+        tasks = []
+        for video_format, source_evidence in (("long", long_evidence), ("short", short_evidence)):
+            workspace = output_dir / "production" / f"idea-{rank:02d}" / video_format
+            subtitle = output_dir / "production" / f"idea-{rank:02d}-{video_format}.srt"
+            target = workspace / f"preview-{video_format}.mp4"
+            context = worker_context[video_format]
+
+            def download_stage(fmt=video_format, evidence=source_evidence, work=workspace, state=context):
+                source_meta = download_source_video(evidence, work / "source")
+                _validate_downloaded_source(source_meta, evidence)
+                state["source_meta"] = source_meta
+                print(f"Douyin source identity and SHA-256 verified for {fmt}: {source_meta['local_path']} ({source_meta['file_size_bytes']} bytes)")
+                return source_meta
+
+            def voice_stage(fmt=video_format, state=context):
+                voice_path = synthesize_plan_item(json_path, rank, fmt)
+                state["voice_path"] = voice_path
+                return voice_path
+
+            def render_stage(fmt=video_format, state=context, sub=subtitle, out=target):
+                source_meta = state["source_meta"]
+                rendered = render_source_video(source_meta["local_path"], state["voice_path"], sub, out, fmt)
+                state["rendered"] = rendered
+                return rendered
+
+            def qc_manifest_stage(fmt=video_format, evidence=source_evidence, state=context, sub=subtitle):
+                rendered = state["rendered"]
+                report = save_video_qc(rendered, fmt)
+                manifest_path = output_dir / "production" / f"idea-{rank:02d}-{fmt}-manifest.json"
                 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
                 manifest.update({
-                    "source_video_metadata": source_meta,
-                    "source_url": source_evidence.get("source_url"),
-                    "source_platform": source_meta["platform"],
+                    "source_video_metadata": state["source_meta"],
+                    "source_url": evidence.get("source_url"),
+                    "source_platform": state["source_meta"]["platform"],
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
                     "preview_file": str(rendered),
                     "audio_included": True,
-                    "subtitle_sidecar": str(subtitle),
-                    "voice_file": str(voice),
+                    "subtitle_sidecar": str(sub),
+                    "subtitle_size_bytes": sub.stat().st_size,
+                    "subtitle_sha256": hashlib.sha256(sub.read_bytes()).hexdigest(),
+                    "voice_file": str(state["voice_path"]),
+                    "voice_size_bytes": Path(state["voice_path"]).stat().st_size,
+                    "voice_sha256": hashlib.sha256(Path(state["voice_path"]).read_bytes()).hexdigest(),
                     "publishing_status": "pending_release_audit",
                     "render_style": "original_source_video + Vietnamese voice-over + embedded subtitles",
+                    "source_subtitle_cleanup": (
+                        {"mode": "manual_delogo_mask", "normalized_region": os.environ.get("BQI_SOURCE_SUBTITLE_REGION", "").strip(),
+                         "note": "Vùng phụ đề được làm mờ nội suy theo tọa độ do người vận hành cung cấp; cần kiểm tra hình ảnh thủ công."}
+                        if os.environ.get("BQI_SOURCE_SUBTITLE_REGION", "").strip() else
+                        {"mode": "not_configured", "note": "Phụ đề cháy sẵn trong hình có thể vẫn còn; technical QC không tự phát hiện OCR."}
+                    ),
                 })
                 manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-                print(f"Source video technical QC {video_format}: {report['passed_preview_technical_qc']}")
-        except Exception as exc:
-                reason = f"{type(exc).__name__}: {exc}"
-                print(f"PRODUCTION BLOCKED: source download/edit failed: {reason}")
-                for video_format in ("long", "short"):
-                    manifest_path = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}-manifest.json"
-                    if manifest_path.is_file():
-                        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-                        manifest["source_download_status"] = "blocked"
-                        manifest["source_download_error"] = reason
-                        manifest["render_status"] = "blocked_source_download_or_edit"
-                        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+                print(f"Source video technical QC {fmt}: {report['passed_preview_technical_qc']}")
+                return {"format": fmt, "status": "completed", "preview_file": str(rendered)}
+
+            tasks.extend([
+                Task(task_id=f"{video_format}_download", run=download_stage, max_retries=0),
+                Task(task_id=f"{video_format}_voice", run=voice_stage, max_retries=0),
+                Task(task_id=f"{video_format}_render", run=render_stage, depends_on=(f"{video_format}_download", f"{video_format}_voice"), max_retries=0),
+                Task(task_id=f"{video_format}_qc_manifest", run=qc_manifest_stage, depends_on=(f"{video_format}_render",), max_retries=0),
+            ])
+        execution = execute_task_graph(tasks, max_workers=4, on_update=control_tower._report_worker)
+        print(f"PARALLEL WORKER EXECUTION: {execution.status}; " +
+              ", ".join(f"{key}={record.status}" for key, record in execution.tasks.items()))
+        for video_format in ("long", "short"):
+            failed = [
+                (task_id, record) for task_id, record in execution.tasks.items()
+                if task_id.startswith(f"{video_format}_") and record.status != "succeeded"
+            ]
+            if failed:
+                task_id, record = failed[0]
+                reason = record.error or record.status
+                print(f"PRODUCTION BLOCKED ({video_format}, {task_id}): {reason}")
+                manifest_path = output_dir / "production" / f"idea-{rank:02d}-{video_format}-manifest.json"
+                if manifest_path.is_file():
+                    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                    manifest["production_worker_status"] = "blocked"
+                    manifest["production_worker_error"] = f"{task_id}: {reason}"
+                    manifest["render_status"] = "blocked_source_download_or_edit"
+                    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     return json_path, md_path
 
 

@@ -15,8 +15,8 @@ class ReleaseAuditTests(unittest.TestCase):
         plan = root / "plan.json"
         scripts = {
             "source_evidence": {
-                "long_video_source": {"source_url": "https://www.douyin.com/video/1111111111"},
-                "short_video_source": {"source_url": "https://www.douyin.com/video/2222222222"},
+                "long_video_source": {"source_url": "https://www.douyin.com/video/1111111111", "source_video_id": "1111111111"},
+                "short_video_source": {"source_url": "https://www.douyin.com/video/2222222222", "source_video_id": "2222222222"},
             },
             "long_video": {"status": "approved" if approved else "draft_needs_editorial_review",
                            "sections": [{"time": "00:00-00:05"}]},
@@ -52,7 +52,7 @@ class ReleaseAuditTests(unittest.TestCase):
             folder.mkdir(parents=True)
             (folder / f"preview-{fmt}.mp4").write_bytes(b"video")
             source_clip = folder / "authorized-source.mp4"
-            source_clip.write_bytes(b"source")
+            source_clip.write_bytes(b"source-long" if fmt == "long" else b"source-short")
             (prod / f"idea-01-{fmt}-manifest.json").write_text(
                 json.dumps({
                     "copyright_confirmation": "disabled_by_owner_configuration",
@@ -60,7 +60,10 @@ class ReleaseAuditTests(unittest.TestCase):
                         "status": "downloaded",
                         "source_url": "https://www.douyin.com/video/1111111111" if fmt == "long" else "https://www.douyin.com/video/2222222222",
                         "local_path": str(source_clip),
+                        "file_size_bytes": source_clip.stat().st_size,
+                        "sha256": __import__("hashlib").sha256(source_clip.read_bytes()).hexdigest(),
                         "authorization_basis": "Creator written permission",
+                        "production_use_approved": True,
                         "video_id": "1111111111" if fmt == "long" else "2222222222",
                     }} if include_footage else {}),
                     "voice_provider": "VieNeu-TTS v3 Turbo (Thái Sơn)",
@@ -164,6 +167,38 @@ class ReleaseAuditTests(unittest.TestCase):
             self.assertTrue(any("thiếu footage thật" in reason for reason in report["reasons"]))
 
 
+    def test_manifest_source_video_id_must_match_approved_source_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan, config = self._package(Path(tmp), approved=True)
+            manifest_path = Path(tmp) / "production/idea-01-short-manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["source_video_metadata"]["video_id"] = "9999999999"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            env = {name: "configured" for name in (
+                "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"
+            )}
+            report = build_release_audit(plan, config, env)
+            self.assertFalse(report["publish_private_ready"])
+            self.assertFalse(report["formats"]["short"]["real_footage_present"])
+            self.assertTrue(any("thiếu footage thật" in reason for reason in report["reasons"]))
+
+    def test_source_without_production_use_approval_blocks_release(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan, config = self._package(Path(tmp), approved=True)
+            production = Path(tmp) / "production"
+            for fmt in ("long", "short"):
+                path = production / f"idea-01-{fmt}-manifest.json"
+                manifest = json.loads(path.read_text(encoding="utf-8"))
+                manifest["source_video_metadata"]["production_use_approved"] = False
+                path.write_text(json.dumps(manifest), encoding="utf-8")
+            env = {name: "configured" for name in (
+                "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"
+            )}
+            report = build_release_audit(plan, config, env)
+            self.assertFalse(report["publish_private_ready"])
+            self.assertFalse(report["formats"]["long"]["real_footage_present"])
+            self.assertTrue(any("thiếu footage thật" in reason for reason in report["reasons"]))
+
     def test_missing_source_authorization_basis_blocks_release(self):
         with tempfile.TemporaryDirectory() as tmp:
             plan, config = self._package(Path(tmp), approved=True)
@@ -179,6 +214,37 @@ class ReleaseAuditTests(unittest.TestCase):
             report = build_release_audit(plan, config, env)
             self.assertFalse(report["publish_private_ready"])
             self.assertFalse(report["formats"]["long"]["real_footage_present"])
+
+    def test_source_file_hash_must_match_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan, config = self._package(Path(tmp), approved=True)
+            source_clip = Path(tmp) / "production/idea-01-long/authorized-source.mp4"
+            source_clip.write_bytes(b"tampered-source")
+            env = {name: "configured" for name in (
+                "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"
+            )}
+            report = build_release_audit(plan, config, env)
+            self.assertFalse(report["publish_private_ready"])
+            self.assertFalse(report["formats"]["long"]["real_footage_present"])
+
+    def test_long_and_short_must_have_distinct_source_content_hashes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan, config = self._package(Path(tmp), approved=True)
+            shared_bytes = b"same-source-content"
+            for fmt in ("long", "short"):
+                source_clip = Path(tmp) / f"production/idea-01-{fmt}/authorized-source.mp4"
+                source_clip.write_bytes(shared_bytes)
+                manifest_path = Path(tmp) / f"production/idea-01-{fmt}-manifest.json"
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                manifest["source_video_metadata"]["file_size_bytes"] = len(shared_bytes)
+                manifest["source_video_metadata"]["sha256"] = __import__("hashlib").sha256(shared_bytes).hexdigest()
+                manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            env = {name: "configured" for name in (
+                "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"
+            )}
+            report = build_release_audit(plan, config, env)
+            self.assertFalse(report["publish_private_ready"])
+            self.assertTrue(any("hai tệp nguồn có SHA-256 khác nhau" in reason for reason in report["reasons"]))
 
     def test_report_files_are_created(self):
         with tempfile.TemporaryDirectory() as tmp:

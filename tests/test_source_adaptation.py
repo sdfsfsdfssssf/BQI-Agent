@@ -47,6 +47,8 @@ class SourceAdaptationTests(unittest.TestCase):
         def source(video_id, title):
             item = {
                 "source_url": f"https://www.douyin.com/video/{video_id}",
+                "source_video_id": video_id,
+                "source_sha256": __import__("hashlib").sha256(video_id.encode("utf-8")).hexdigest(),
                 "platform": "Douyin",
                 "source_origin_status": "unknown",
                 "footage_type": "ai_generated",
@@ -124,6 +126,27 @@ class SourceAdaptationTests(unittest.TestCase):
         item = evidence()
         item["segments"] = item["segments"][:4]
         with self.assertRaises(SourceAdaptationError):
+            build_source_led_scripts(item)
+
+    def test_preserves_source_timestamps_and_audio_speaker_labels(self):
+        item = evidence()
+        for index, segment in enumerate(item["segments"]):
+            segment["start_seconds"] = float(index * 3)
+            segment["end_seconds"] = float(index * 3 + 2)
+            segment["speaker"] = "SPEAKER_00" if index % 2 == 0 else "SPEAKER_01"
+        result = build_source_led_scripts(item)
+        first_long = result["long_video"]["sections"][0]
+        second_short = result["short_video"]["beats"][1]
+        self.assertEqual(first_long["start_seconds"], 0.0)
+        self.assertEqual(first_long["end_seconds"], 2.0)
+        self.assertEqual(first_long["speaker"], "SPEAKER_00")
+        self.assertEqual(second_short["start_seconds"], 3.0)
+        self.assertEqual(second_short["speaker"], "SPEAKER_01")
+
+    def test_rejects_incomplete_source_timestamp_pair(self):
+        item = evidence()
+        item["segments"][0]["start_seconds"] = 1.0
+        with self.assertRaisesRegex(SourceAdaptationError, "both start and end"):
             build_source_led_scripts(item)
 
 
