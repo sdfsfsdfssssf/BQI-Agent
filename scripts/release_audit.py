@@ -151,6 +151,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
             "copyright_confirmation_required": False,
             "real_footage_present": real_footage_present,
             "source_video_id": source_video_id,
+            "source_sha256": source_hash if source_hash_valid else "",
             "natural_voice_passed": natural_voice_passed,
             "speaker_mapping_passed": speaker_mapping_passed,
             "technical_qc_passed": technical_qc_passed,
@@ -179,6 +180,12 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         not long_video_id or not short_video_id or long_video_id == short_video_id
     ):
         reasons.append("Hai định dạng phải tải được hai video_id Douyin khác nhau; link rút gọn trỏ cùng video cũng bị chặn.")
+    long_source_hash = formats.get("long", {}).get("source_sha256", "")
+    short_source_hash = formats.get("short", {}).get("source_sha256", "")
+    if requested_format in {"both", "none"} and (
+        not long_source_hash or not short_source_hash or long_source_hash == short_source_hash
+    ):
+        reasons.append("Hai định dạng phải dùng hai tệp nguồn có SHA-256 khác nhau.")
     oauth_configured = all(bool(env.get(name)) for name in SECRET_NAMES)
     publishing_enabled = bool(config.get("publishing", {}).get("enabled", False))
     public_upload_allowed = env.get("BQI_ALLOW_PUBLIC_UPLOAD") == "YES"
