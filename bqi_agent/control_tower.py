@@ -122,8 +122,22 @@ def _inspect_release_outputs(output_dir, run_started_epoch: float) -> dict:
                         or not qc_path.is_file() or qc_path.stat().st_mtime < run_started_epoch):
                     raise ValueError(f"{label}: thiếu MP4/QC mới của lần chạy hiện tại hoặc trạng thái render không hợp lệ")
                 qc = json.loads(qc_path.read_text(encoding="utf-8"))
-                if qc.get("passed_preview_technical_qc") is not True:
-                    raise ValueError(f"{label}: technical QC chưa đạt")
+                expected_dimensions = (1080, 1920) if label == "short" else (1920, 1080)
+                qc_checks = qc.get("checks")
+                if (qc.get("passed_preview_technical_qc") is not True
+                        or qc.get("format") != label
+                        or (qc.get("width"), qc.get("height")) != expected_dimensions
+                        or qc.get("video_codec") != "h264"
+                        or qc.get("audio_codec") != "aac"
+                        or qc.get("subtitle_codec") != "mov_text"
+                        or not isinstance(qc_checks, dict)
+                        or not all(qc_checks.get(key) is True for key in (
+                            "has_video", "orientation_matches", "resolution_at_least_720p",
+                            "resolution_matches_render_target", "duration_positive", "has_audio",
+                            "audio_duration_matches_video", "has_embedded_subtitles",
+                            "subtitle_duration_matches_video", "h264_video"
+                        ))):
+                    raise ValueError(f"{label}: báo cáo QC thiếu kiểm tra bắt buộc hoặc sai định dạng/codec/độ phân giải.")
                 preview_resolved = preview.resolve()
                 preview_digest = hashlib.sha256()
                 with preview_resolved.open("rb") as preview_stream:
