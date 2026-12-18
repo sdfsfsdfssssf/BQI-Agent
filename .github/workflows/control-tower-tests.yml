@@ -1,0 +1,30 @@
+name: BQI Control Tower Tests
+
+on:
+  pull_request:
+    paths:
+      - "bqi_agent/control_tower.py"
+      - "tests/test_control_tower.py"
+      - ".github/workflows/control-tower-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "bqi_agent/control_tower.py"
+      - "tests/test_control_tower.py"
+      - ".github/workflows/control-tower-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  control-tower:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Control Tower
+        run: python -m py_compile bqi_agent/control_tower.py scripts/run_control_tower.py
+      - name: Run Control Tower unit tests
+        run: python -m unittest discover -s tests -p 'test_control_tower.py' -v
