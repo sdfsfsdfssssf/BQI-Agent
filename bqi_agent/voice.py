@@ -150,6 +150,9 @@ def synthesize_natural_script(
     sample_rate = int(getattr(engine, "sample_rate", 48000))
     used_voices: dict[str, str] = {}
     unmapped_speakers: list[str] = []
+    segment_timing: list[dict[str, Any]] = []
+    total_frames = 0
+    pause_frames = max(0, int(sample_rate * pause_ms / 1000))
     rendered_segments = 0
     for entry in entries:
         spoken = " ".join(str(entry.get(field) or "").split())
@@ -162,9 +165,20 @@ def synthesize_natural_script(
         audio = np.asarray(engine.infer(spoken, voice=voice), dtype=np.float32).reshape(-1)
         if audio.size == 0:
             raise RuntimeError(f"VieNeu tạo đoạn âm thanh rỗng cho nhân vật '{speaker}'.")
-        if clips and pause_ms:
-            clips.append(np.zeros(int(sample_rate * pause_ms / 1000), dtype=np.float32))
+        if clips and pause_frames:
+            clips.append(np.zeros(pause_frames, dtype=np.float32))
+            total_frames += pause_frames
+        start_frame = total_frames
         clips.append(audio)
+        total_frames += int(audio.size)
+        segment_timing.append({
+            "segment_index": rendered_segments + 1,
+            "start": round(start_frame / sample_rate, 3),
+            "end": round(total_frames / sample_rate, 3),
+            "text": spoken,
+            "speaker": speaker,
+            "voice": voice,
+        })
         used_voices[speaker] = voice
         rendered_segments += 1
     if not clips:
@@ -181,9 +195,46 @@ def synthesize_natural_script(
         "unmapped_speakers_using_default_voice": unmapped_speakers,
         "pause_between_segments_ms": pause_ms,
         "segments_rendered": rendered_segments,
+        "duration_seconds": round(total_frames / sample_rate, 3),
+        "segment_timing": segment_timing,
     }
     return output, report
 
+
+
+def _timestamp_srt(seconds: float) -> str:
+    milliseconds = max(0, round(float(seconds) * 1000))
+    hours, remainder = divmod(milliseconds, 3_600_000)
+    minutes, remainder = divmod(remainder, 60_000)
+    secs, millis = divmod(remainder, 1000)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d},{millis:03d}"
+
+
+def write_voice_synced_srt(voice_report: dict[str, Any], output_path: str | Path) -> Path:
+    """Write subtitle cues against measured TTS segment durations, not guessed scene lengths."""
+    segments = voice_report.get("segment_timing")
+    if not isinstance(segments, list) or not segments:
+        raise ValueError("Voice report thiếu segment_timing; không thể căn phụ đề theo giọng đọc.")
+    cues = []
+    for index, segment in enumerate(segments, 1):
+        start, end = float(segment["start"]), float(segment["end"])
+        text = " ".join(str(segment.get("text") or "").split())
+        if start < 0 or end <= start or not text:
+            raise ValueError(f"Voice timing không hợp lệ tại cue {index}.")
+        words = text.split()
+        chunks = [" ".join(words[pos:pos + 9]) for pos in range(0, len(words), 9)]
+        duration = end - start
+        for chunk_index, chunk in enumerate(chunks):
+            cue_start = start + duration * chunk_index / len(chunks)
+            cue_end = start + duration * (chunk_index + 1) / len(chunks)
+            cues.append(
+                f"{len(cues) + 1}\\n{_timestamp_srt(cue_start)} --> "
+                f"{_timestamp_srt(cue_end)}\\n{chunk}\\n"
+            )
+    output = Path(output_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text("\\n".join(cues), encoding="utf-8")
+    return output
 
 
 
@@ -236,6 +287,11 @@ def synthesize_plan_item(
         }
     else:
         raise ValueError("BQI_TTS_PROVIDER chỉ nhận 'vieneu' hoặc 'piper'.")
+    # Replace estimated scene-based subtitles with cue timings measured from each
+    # synthesized voice segment. This keeps subtitle boundaries tied to the actual WAV.
+    if provider == "vieneu" and voice_report.get("segment_timing"):
+        subtitle_path = output_dir / f"idea-{rank:02d}-{video_format}.srt"
+        write_voice_synced_srt(voice_report, subtitle_path)
     manifest_path = output_dir / f"idea-{rank:02d}-{video_format}-manifest.json"
     if manifest_path.is_file():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
