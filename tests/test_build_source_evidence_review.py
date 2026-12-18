@@ -1,3 +1,4 @@
+import hashlib
 import json
 import tempfile
 import unittest
@@ -15,8 +16,16 @@ class BuildSourceEvidenceReviewTests(unittest.TestCase):
             assets = []
             for fmt, vid in (("long", "1234567890"), ("short", "9876543210")):
                 filename = f"{fmt}.mp4"
+                media = root / filename
+                media.write_bytes(f"test media {fmt}".encode())
+                media = root / filename
+                media.write_bytes(f"review media {fmt}".encode())
                 assets.append({
                     "format": fmt, "filename": filename,
+                    "size_bytes": media.stat().st_size,
+                    "sha256": hashlib.sha256(media.read_bytes()).hexdigest(),
+                    "size_bytes": media.stat().st_size,
+                    "sha256": hashlib.sha256(media.read_bytes()).hexdigest(),
                     "source_url": f"https://www.douyin.com/video/{vid}",
                     "source_video_id": vid,
                     "download_authorization_basis": "Creator written permission",
@@ -32,6 +41,7 @@ class BuildSourceEvidenceReviewTests(unittest.TestCase):
                 )
             (root / "douyin-intake-manifest.json").write_text(json.dumps({
                 "source_policy": "douyin_only",
+                "status": "downloaded_two_distinct_sources",
                 "rights_confirmation": "operator_attested_for_this_manual_run",
                 "production_use_approved": True,
                 "assets": assets,
@@ -70,6 +80,7 @@ class BuildSourceEvidenceReviewTests(unittest.TestCase):
                 )
             (root / "douyin-intake-manifest.json").write_text(json.dumps({
                 "source_policy": "douyin_only",
+                "status": "downloaded_two_distinct_sources",
                 "rights_confirmation": "not_confirmed_internal_review_only",
                 "production_use_approved": False,
                 "assets": assets,
@@ -79,6 +90,45 @@ class BuildSourceEvidenceReviewTests(unittest.TestCase):
             self.assertFalse(package["short_video_source"]["download_authorized"])
             self.assertEqual(package["long_video_source"]["rights_attestation_status"],
                              "not_authorized_or_internal_review_only")
+
+
+    def test_rejects_manifest_when_downloaded_mp4_hash_does_not_match(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "transcripts").mkdir()
+            assets = []
+            for fmt, vid in (("long", "1234567890"), ("short", "9876543210")):
+                media = root / f"{fmt}.mp4"
+                media.write_bytes(f"valid {fmt}".encode())
+                assets.append({
+                    "format": fmt, "filename": media.name,
+                    "source_url": f"https://www.douyin.com/video/{vid}",
+                    "source_video_id": vid,
+                    "size_bytes": media.stat().st_size,
+                    "sha256": hashlib.sha256(b"not-the-file").hexdigest(),
+                })
+                rows = [{"start": i, "end": i + 0.5, "text_zh": f"中文{i}"} for i in range(6)]
+                (root / "transcripts" / f"{fmt}.transcript.zh.json").write_text(
+                    json.dumps({"segments": rows}, ensure_ascii=False), encoding="utf-8"
+                )
+            (root / "douyin-intake-manifest.json").write_text(json.dumps({
+                "source_policy": "douyin_only",
+                "status": "downloaded_two_distinct_sources",
+                "assets": assets,
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                build_review_package(root)
+
+    def test_rejects_duplicate_format_entries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "douyin-intake-manifest.json").write_text(json.dumps({
+                "source_policy": "douyin_only",
+                "status": "downloaded_two_distinct_sources",
+                "assets": [{"format": "long"}, {"format": "long"}],
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "exactly one long and one short"):
+                build_review_package(root)
 
 
 if __name__ == "__main__":
