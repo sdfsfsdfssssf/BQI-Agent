@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -76,6 +77,30 @@ def _source_evidence_ready(item: dict[str, Any]) -> bool:
     return bool(long_url and short_url and long_url.casefold() != short_url.casefold()
                 and distinct_ids and distinct_hashes and distinct_media
                 and valid(long_source) and valid(short_source))
+
+
+def _validate_downloaded_source(source_meta: dict[str, Any], source_evidence: dict[str, Any]) -> None:
+    """Fail closed if the downloaded asset does not match the reviewed Douyin source identity."""
+    if str(source_meta.get("platform") or "").strip().casefold() != "douyin":
+        raise RuntimeError("Downloaded media provider does not match Douyin-only source policy.")
+    expected_id = str(source_evidence.get("source_video_id") or "").strip()
+    actual_id = str(source_meta.get("video_id") or "").strip()
+    if not expected_id or actual_id != expected_id:
+        raise RuntimeError(
+            f"Downloaded Douyin video ID mismatch: expected {expected_id or 'missing'}, "
+            f"received {actual_id or 'missing'}."
+        )
+    expected_hash = str(source_evidence.get("source_sha256") or "").strip().casefold()
+    actual_hash = str(source_meta.get("sha256") or "").strip().casefold()
+    if not re.fullmatch(r"[a-f0-9]{64}", expected_hash) or actual_hash != expected_hash:
+        raise RuntimeError("Downloaded MP4 SHA-256 does not match the reviewed source evidence.")
+    try:
+        expected_size = int(source_evidence.get("source_size_bytes") or 0)
+        actual_size = int(source_meta.get("file_size_bytes") or 0)
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError("Downloaded media size metadata is invalid.") from exc
+    if expected_size > 0 and actual_size != expected_size:
+        raise RuntimeError("Downloaded MP4 size does not match the reviewed source evidence.")
 
 
 def _load_external_source_evidence() -> list[dict[str, Any]] | None:
@@ -457,7 +482,8 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
                 source_meta = download_source_video(
                     source_evidence, output_dir / "production" / f"idea-{int(top_idea['rank']):02d}" / video_format / "source"
                 )
-                print(f"{source_meta['platform']} source downloaded for {video_format}: {source_meta['local_path']} ({source_meta['file_size_bytes']} bytes)")
+                _validate_downloaded_source(source_meta, source_evidence)
+                print(f"{source_meta['platform']} source identity and SHA-256 verified for {video_format}: {source_meta['local_path']} ({source_meta['file_size_bytes']} bytes)")
                 voice = synthesize_plan_item(json_path, int(top_idea["rank"]), video_format)
                 subtitle = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}.srt"
                 target = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}" / f"preview-{video_format}.mp4"
