@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "bqi_agent/control_tower.py"
+      - "bqi_agent/worker_pool.py"
+      - "tests/test_worker_pool.py"
       - "tests/test_control_tower.py"
       - ".github/workflows/control-tower-tests.yml"
   push:
@@ -25,6 +27,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile Control Tower
-        run: python -m py_compile bqi_agent/control_tower.py scripts/run_control_tower.py
+        run: python -m py_compile bqi_agent/control_tower.py bqi_agent/worker_pool.py scripts/run_control_tower.py
       - name: Run Control Tower unit tests
         run: python -m unittest discover -s tests -p 'test_control_tower.py' -v
+      - name: Run parallel worker unit tests
+        run: python -m unittest discover -s tests -p 'test_worker_pool.py' -v
