@@ -25,6 +25,8 @@ on:
       - "tests/test_build_source_evidence_review.py"
       - "tests/test_pipeline_guard.py"
       - "tests/test_source_evidence_validator.py"
+      - "tests/test_translation.py"
+      - "tests/test_source_adaptation.py"
       - "tests/test_source_downloader.py"
       - "tests/test_douyin_source_intake.py"
       - "requirements-intake.txt"
