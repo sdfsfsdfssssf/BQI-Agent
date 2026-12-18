@@ -15,8 +15,8 @@ class ReleaseAuditTests(unittest.TestCase):
         plan = root / "plan.json"
         scripts = {
             "source_evidence": {
-                "long_video_source": {"source_url": "https://www.douyin.com/video/1111111111"},
-                "short_video_source": {"source_url": "https://www.douyin.com/video/2222222222"},
+                "long_video_source": {"source_url": "https://www.douyin.com/video/1111111111", "source_video_id": "1111111111"},
+                "short_video_source": {"source_url": "https://www.douyin.com/video/2222222222", "source_video_id": "2222222222"},
             },
             "long_video": {"status": "approved" if approved else "draft_needs_editorial_review",
                            "sections": [{"time": "00:00-00:05"}]},
@@ -163,6 +163,21 @@ class ReleaseAuditTests(unittest.TestCase):
             self.assertFalse(report["formats"]["short"]["real_footage_present"])
             self.assertTrue(any("thiếu footage thật" in reason for reason in report["reasons"]))
 
+
+    def test_manifest_source_video_id_must_match_approved_source_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan, config = self._package(Path(tmp), approved=True)
+            manifest_path = Path(tmp) / "production/idea-01-short-manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["source_video_metadata"]["video_id"] = "9999999999"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            env = {name: "configured" for name in (
+                "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"
+            )}
+            report = build_release_audit(plan, config, env)
+            self.assertFalse(report["publish_private_ready"])
+            self.assertFalse(report["formats"]["short"]["real_footage_present"])
+            self.assertTrue(any("thiếu footage thật" in reason for reason in report["reasons"]))
 
     def test_missing_source_authorization_basis_blocks_release(self):
         with tempfile.TemporaryDirectory() as tmp:
