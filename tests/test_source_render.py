@@ -80,6 +80,24 @@ class SourceRenderTests(unittest.TestCase):
             self.assertIn("crop=1080:1920", vf)
             self.assertIn("delogo=x=54:y=1574:w=972:h=269:show=0", vf)
 
+    def test_rejects_output_path_that_would_overwrite_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, voice, subtitles, _ = self._inputs(Path(tmp))
+            with patch("bqi_agent.render_source._probe_duration", side_effect=[8.0, 10.0]):
+                with self.assertRaisesRegex(ValueError, "ghi đè footage nguồn"):
+                    render_source_video(source, voice, subtitles, source, "long")
+            self.assertEqual(source.read_bytes(), b"source")
+
+    def test_rejects_synced_subtitle_sidecar_that_would_overwrite_voice(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source, voice, subtitles, output = self._inputs(root)
+            output = voice.with_suffix(".mp4")
+            with patch("bqi_agent.render_source._probe_duration", side_effect=[8.0, 10.0]):
+                with self.assertRaisesRegex(ValueError, "ghi đè một đầu vào"):
+                    render_source_video(source, voice, subtitles, output, "long")
+            self.assertEqual(voice.read_bytes(), b"voice")
+
 
 if __name__ == "__main__":
     unittest.main()
