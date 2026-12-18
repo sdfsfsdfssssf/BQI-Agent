@@ -18,12 +18,8 @@ class BuildSourceEvidenceReviewTests(unittest.TestCase):
                 filename = f"{fmt}.mp4"
                 media = root / filename
                 media.write_bytes(f"test media {fmt}".encode())
-                media = root / filename
-                media.write_bytes(f"review media {fmt}".encode())
                 assets.append({
                     "format": fmt, "filename": filename,
-                    "size_bytes": media.stat().st_size,
-                    "sha256": hashlib.sha256(media.read_bytes()).hexdigest(),
                     "size_bytes": media.stat().st_size,
                     "sha256": hashlib.sha256(media.read_bytes()).hexdigest(),
                     "source_url": f"https://www.douyin.com/video/{vid}",
@@ -66,8 +62,12 @@ class BuildSourceEvidenceReviewTests(unittest.TestCase):
             assets = []
             for fmt, vid in (("long", "1234567890"), ("short", "9876543210")):
                 filename = f"{fmt}.mp4"
+                media = root / filename
+                media.write_bytes(f"internal review {fmt}".encode())
                 assets.append({
                     "format": fmt, "filename": filename,
+                    "size_bytes": media.stat().st_size,
+                    "sha256": hashlib.sha256(media.read_bytes()).hexdigest(),
                     "source_url": f"https://www.douyin.com/video/{vid}",
                     "source_video_id": vid,
                     "download_authorization_basis":
