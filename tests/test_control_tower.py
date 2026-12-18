@@ -47,6 +47,9 @@ class ControlTowerTests(unittest.TestCase):
         self.assertIn('id="auditStatus"', control_tower._PAGE)
         self.assertIn('id="privateReady"', control_tower._PAGE)
         self.assertIn('id="publicReady"', control_tower._PAGE)
+        self.assertIn('id="auditReasons"', control_tower._PAGE)
+        self.assertIn('id="auditReasonCount"', control_tower._PAGE)
+        self.assertIn('Array.isArray(audit.reasons)', control_tower._PAGE)
         self.assertIn('result.release_audit', control_tower._PAGE)
         self.assertIn('_run_release_audit', control_tower.__dict__.get("_run_pipeline").__code__.co_names)
 
