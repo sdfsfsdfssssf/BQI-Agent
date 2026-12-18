@@ -30,14 +30,19 @@ def build_dubbing_sheet(source: Path, output_dir: Path) -> dict:
             "cue_id": f"C{index:04d}",
             "start": f"{start:.3f}",
             "end": f"{end:.3f}",
-            "text_zh": str(seg.get("text_zh") or ""),
-            "text_vi": str(seg.get("text_vi") or ""),
-            "speaker_id": "",
-            "speaker_name": "",
+            "text_zh": str(seg.get("text_zh") or seg.get("source_text") or ""),
+            "text_vi": str(seg.get("text_vi") or seg.get("translation_vi") or seg.get("vietnamese_translation") or ""),
+            # Reuse audio diarization labels when present; never infer visual identity.
+            "speaker_id": str(seg.get("speaker_id") or seg.get("speaker") or ""),
+            "speaker_name": str(seg.get("visual_character_name") or ""),
             "voice_id": "",
             "delivery_style": "",
-            "visual_match_note": "",
-            "review_status": "pending_human_speaker_and_visual_review",
+            "visual_match_note": str(seg.get("visual_match_note") or ""),
+            "review_status": (
+                "pending_visual_identity_and_voice_review"
+                if seg.get("speaker_id") or seg.get("speaker")
+                else "pending_human_speaker_and_visual_review"
+            ),
         })
     output_dir.mkdir(parents=True, exist_ok=True)
     stem = source.name.removesuffix(".bilingual.zh-vi.json")
@@ -51,7 +56,10 @@ def build_dubbing_sheet(source: Path, output_dir: Path) -> dict:
         "source_file": payload.get("source_file"),
         "cue_count": len(rows),
         "language": "vi",
-        "speaker_diarization": "not_performed",
+        "speaker_diarization": (
+            "audio_labels_imported_visual_identity_unverified"
+            if any(row["speaker_id"] for row in rows) else "not_performed"
+        ),
         "human_review_required": True,
         "automatic_voice_assignment": False,
         "cues": rows,
