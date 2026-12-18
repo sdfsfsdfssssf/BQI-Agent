@@ -24,6 +24,16 @@ on:
       - "tests/test_voice.py"
       - "scripts/prepare_dubbing_cues.py"
       - "tests/test_douyin_source_intake.py"
+      - "tests/test_youtube_upload.py"
+      - "tests/test_publish_daily.py"
+      - "tests/test_release_audit.py"
+      - "scripts/publish_daily.py"
+      - "scripts/release_audit.py"
+      - "tests/test_youtube_upload.py"
+      - "tests/test_publish_daily.py"
+      - "tests/test_release_audit.py"
+      - "scripts/publish_daily.py"
+      - "scripts/release_audit.py"
       - "requirements-intake.txt"
       - ".github/workflows/source-intake-tests.yml"
   pull_request:
@@ -86,3 +96,4 @@ jobs:
           python -m unittest discover -s tests -p 'test_source_adaptation.py' -v
           python -m unittest discover -s tests -p 'test_youtube_upload.py' -v
           python -m unittest discover -s tests -p 'test_publish_daily.py' -v
+          python -m unittest discover -s tests -p 'test_release_audit.py' -v
