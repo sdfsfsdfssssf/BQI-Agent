@@ -65,9 +65,9 @@ class ControlTowerTests(unittest.TestCase):
             plan_path.write_text("{}", encoding="utf-8")
             json_path = Path(tmp) / "release-readiness.json"
             markdown_path = Path(tmp) / "release-readiness.md"
-            with patch.object(release_audit, "build_release_audit", return_value=expected) as build, \\
-                 patch.object(release_audit, "write_report", return_value=(json_path, markdown_path)) as write:
-                result = control_tower._run_release_audit(plan_path)
+            with patch.object(release_audit, "build_release_audit", return_value=expected) as build:
+                with patch.object(release_audit, "write_report", return_value=(json_path, markdown_path)) as write:
+                    result = control_tower._run_release_audit(plan_path)
 
         self.assertEqual(result["status"], "blocked")
         self.assertFalse(result["publish_private_ready"])
