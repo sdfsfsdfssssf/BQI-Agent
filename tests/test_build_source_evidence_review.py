@@ -65,6 +65,11 @@ class BuildSourceEvidenceReviewTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "public HTTPS Douyin URL"):
                 build_review_package(root)
 
+            intake["assets"][0]["source_url"] = "https://www.douyin.com/video/1111111111"
+            intake_path.write_text(json.dumps(intake), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "source video ID does not match the URL"):
+                build_review_package(root)
+
 
     def test_internal_review_manifest_never_becomes_reuse_authorized(self):
         with tempfile.TemporaryDirectory() as tmp:
