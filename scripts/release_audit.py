@@ -72,13 +72,14 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         qc = _load(qc_path) if qc_path.is_file() else {}
         source_media = manifest.get("source_video_metadata") or {}
         source_url = str(source_media.get("source_url", "")).strip()
-        source_host = (urlsplit(source_url).hostname or "").lower()
+        source_host = ""
         source_path = Path(str(source_media.get("local_path", "")))
         source_video_id = str(source_media.get("video_id", "")).strip()
         expected_source_url = expected_source_urls[fmt]
         source_hash = str(source_media.get("sha256", "")).strip().casefold()
         try:
             parsed_source_url = urlsplit(source_url)
+            source_host = (parsed_source_url.hostname or "").lower()
             source_port = parsed_source_url.port
             source_url_valid = (
                 parsed_source_url.scheme.lower() == "https"
