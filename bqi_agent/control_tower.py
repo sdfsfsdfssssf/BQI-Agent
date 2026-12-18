@@ -17,7 +17,7 @@ _LOCK = threading.RLock()
 _STATE = {
     "status": "idle", "progress": 0, "phase": "Standby",
     "started_at": None, "finished_at": None, "publishing": "not_started",
-    "last_result": None, "error": None, "agents": [],
+    "last_result": None, "error": None, "agents": [], "workers": {},
 }
 _EVENTS: list[dict] = []
 _MAX_EVENTS = 250
@@ -51,13 +51,27 @@ def _event(message: str, level: str = "info") -> None:
 
 def _snapshot() -> dict:
     with _LOCK:
-        return {**_STATE, "agents": [dict(a) for a in _AGENTS], "events": list(_EVENTS)}
+        return {**_STATE, "agents": [dict(a) for a in _AGENTS], "workers": {k: dict(v) for k, v in _STATE.get("workers", {}).items()}, "events": list(_EVENTS)}
 
 def _set_agent(name: str, state: str) -> None:
     with _LOCK:
         for agent in _AGENTS:
             if agent["name"] == name:
                 agent["state"] = state
+
+def _report_worker(record) -> None:
+    """Publish actual worker-pool state to the dashboard and event stream."""
+    task_id = str(getattr(record, "task_id", "unknown"))
+    state = str(getattr(record, "status", "unknown"))
+    payload = {"task_id": task_id, "status": state, "attempts": int(getattr(record, "attempts", 0)), "error": getattr(record, "error", None), "updated_at": time.strftime("%H:%M:%S")}
+    with _LOCK:
+        _STATE.setdefault("workers", {})[task_id] = payload
+        active_formats = any(item.get("status") in {"running", "retrying"} for item in _STATE["workers"].values())
+        for agent in _AGENTS:
+            if agent["name"] == "VIDEO ENGINEER":
+                agent["state"] = "active" if active_formats else "standby"
+    level = "error" if state == "failed" else ("success" if state == "succeeded" else "info")
+    _event(f"Worker {task_id}: {state} (attempt {payload['attempts']})", level)
 
 def _observe(line: str) -> None:
     text = line.strip()
@@ -233,7 +247,7 @@ def _run_pipeline() -> None:
     with _LOCK:
         _STATE.update(status="running", progress=1, phase="Initializing pipeline",
                       started_at=time.strftime("%Y-%m-%d %H:%M:%S"), finished_at=None,
-                      publishing="not_published", last_result=None, error=None)
+                      publishing="not_published", last_result=None, error=None, workers={})
         for agent in _AGENTS:
             agent["state"] = "active" if agent["name"] == "ORCHESTRATOR" else "standby"
     _event("Pipeline started. Progress is derived from observed output, not simulated.")
@@ -298,6 +312,7 @@ button{font:inherit;cursor:pointer}.shell{max-width:1600px;margin:auto;padding:0
 <section class="card span8"><div class="cardhead"><h2>Pipeline monitor</h2><span class="tag" id="status">IDLE</span></div><div class="kpis"><div class="kpi"><label>TIẾN ĐỘ</label><strong id="progress">0%</strong></div><div class="kpi"><label>TRẠNG THÁI</label><strong id="runstate" class="cyan">Standby</strong></div><div class="kpi"><label>PHÁT HÀNH</label><strong id="publishing" class="gold">Chưa đăng</strong></div><div class="kpi"><label>AGENT ĐANG CHẠY</label><strong id="activeCount">0 / 8</strong></div></div><div class="bar"><i id="bar"></i></div><div class="phase" id="phase">Đang chờ lệnh khởi chạy</div><div class="detail"><span>Bắt đầu</span><b id="started">—</b></div><div class="detail"><span>Kết thúc</span><b id="finished">—</b></div></section>
 <section class="card span4"><div class="cardhead"><h2>Factory status</h2><span class="tag">SYSTEM</span></div><div class="metric gold">BQI<span class="cyan">.P11</span></div><div class="detail"><span>Nguồn nội dung</span><b>Douyin only</b></div><div class="detail"><span>Đầu ra mục tiêu</span><b>Long + Short</b></div><div class="detail"><span>QC phát hành</span><b id="qcStatus">Chưa kiểm tra</b></div><div class="detail"><span>YouTube</span><b class="gold">Not published</b></div><div class="detail"><span>Execution mode</span><b>Parallel Long + Short tracks</b></div></section>
 <section class="card span12"><div class="cardhead"><h2>Parallel department lanes</h2><span class="tag">8 FUNCTIONAL UNITS</span></div><div class="lanes" id="lanes"></div></section>
+<section class="card span12"><div class="cardhead"><h2>Parallel worker execution</h2><span class="tag">OBSERVED TASK STATES</span></div><div id="workerGrid" class="agentgrid"><div class="sub">Chưa có worker nào được khởi chạy trong lần chạy này.</div></div></section>
 <section class="card span7"><div class="cardhead"><h2>AI workforce</h2><span class="tag">LIVE BACKEND STATE</span></div><div class="agentgrid" id="agents"></div></section>
 <section class="card span5"><div class="cardhead"><h2>Run diagnostics</h2><span class="tag">LATEST RESULT</span></div><div class="detail"><span>Pipeline execution</span><b id="execResult">—</b></div><div class="detail"><span>Accepted ideas</span><b id="accepted">—</b></div><div class="detail"><span>Source evidence</span><b id="sources">—</b></div><div class="detail"><span>Output package</span><b id="output">—</b></div><div class="detail"><span>Errors</span><b id="error" class="green">None</b></div></section>
 <section class="card span12"><div class="cardhead"><h2>Live event stream</h2><span class="tag">OBSERVED LOGS</span></div><div class="stream" id="logs"><div class="event"><time>--:--:--</time><span class="info">Control Tower initialized. Waiting for backend.</span></div></div></section>
@@ -306,7 +321,7 @@ button{font:inherit;cursor:pointer}.shell{max-width:1600px;margin:auto;padding:0
 const laneNames=[["01","TREND INTELLIGENCE","Tìm chủ đề đang tăng trưởng"],["02","SOURCE AUDIT","Xác minh link và quyền sử dụng"],["03","CONTENT ANALYSIS","ASR, dịch và biên tập"],["04","VOICE STUDIO","Tạo giọng Việt / lồng tiếng"],["05","VIDEO ENGINE","Dựng Long + Short"],["06","QUALITY CONTROL","QC hình, tiếng, phụ đề"],["07","RELEASE GATE","Kiểm tra điều kiện phát hành"],["08","YOUTUBE OPS","Đăng tải theo phê duyệt"]];
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function renderLanes(agents){const byName=new Map(agents.map(a=>[a.name,a]));const map=["TREND SCANNER","SOURCE AUDITOR","CONTENT ANALYST","VIETNAMESE VOICE","VIDEO ENGINEER","QUALITY CONTROL","ORCHESTRATOR","YOUTUBE OPS"];document.getElementById("lanes").innerHTML=laneNames.map((l,i)=>{const a=byName.get(map[i]);const active=a?.state==="active";return '<div class="lane"><div class="num">UNIT '+l[0]+'</div><b>'+l[1]+'</b><small>'+l[2]+'</small><div style="margin-top:10px"><span class="state '+(active?"active":"")+'">'+(active?"ACTIVE":"STANDBY")+'</span></div></div>'}).join("")}
-async function refresh(){try{const s=await(await fetch("/api/status",{cache:"no-store"})).json();document.getElementById("connection").textContent="LOCAL NODE ONLINE";document.getElementById("progress").textContent=s.progress+"%";document.getElementById("bar").style.width=s.progress+"%";document.getElementById("runstate").textContent=s.phase;document.getElementById("status").textContent=s.status.toUpperCase();document.getElementById("publishing").textContent=s.publishing==="not_published"?"Chưa đăng":s.publishing;document.getElementById("started").textContent=s.started_at||"—";document.getElementById("finished").textContent=s.finished_at||"—";document.getElementById("error").textContent=s.error||"None";document.getElementById("error").className=s.error?"red":"green";const agents=s.agents||[];document.getElementById("activeCount").textContent=agents.filter(a=>a.state==="active").length+" / "+agents.length;document.getElementById("agents").innerHTML=agents.map(a=>'<div class="agent"><div class="avatar">'+esc(a.name.split(" ").map(x=>x[0]).join("").slice(0,2))+'</div><div><b>'+esc(a.name)+'</b><small>'+esc(a.role)+'</small></div><span class="state '+(a.state==="active"?"active":"")+'">'+esc(a.state)+'</span></div>').join("");renderLanes(agents);const result=s.last_result||{};document.getElementById("execResult").textContent=result.pipeline_execution||"—";document.getElementById("accepted").textContent=result.accepted_count??"—";document.getElementById("sources").textContent=result.source_evidence_count??"—";document.getElementById("output").textContent=result.json_report||"—";document.getElementById("qcStatus").textContent=result.production?.status==="ready_for_human_release_review"?"Passed — cần duyệt người":"Chưa đạt / chưa có";document.getElementById("run").disabled=["starting","running"].includes(s.status);document.getElementById("logs").innerHTML=(s.events||[]).slice().reverse().map(e=>'<div class="event"><time>'+esc(e.time)+'</time><span class="'+esc(e.level)+'">'+esc(e.message)+'</span></div>').join("")||"No events";}catch(e){document.getElementById("connection").textContent="BACKEND OFFLINE";document.getElementById("connection").className="red"}}
+async function refresh(){try{const s=await(await fetch("/api/status",{cache:"no-store"})).json();document.getElementById("connection").textContent="LOCAL NODE ONLINE";document.getElementById("progress").textContent=s.progress+"%";document.getElementById("bar").style.width=s.progress+"%";document.getElementById("runstate").textContent=s.phase;document.getElementById("status").textContent=s.status.toUpperCase();document.getElementById("publishing").textContent=s.publishing==="not_published"?"Chưa đăng":s.publishing;document.getElementById("started").textContent=s.started_at||"—";document.getElementById("finished").textContent=s.finished_at||"—";document.getElementById("error").textContent=s.error||"None";document.getElementById("error").className=s.error?"red":"green";const agents=s.agents||[];document.getElementById("activeCount").textContent=agents.filter(a=>a.state==="active").length+" / "+agents.length;document.getElementById("agents").innerHTML=agents.map(a=>'<div class="agent"><div class="avatar">'+esc(a.name.split(" ").map(x=>x[0]).join("").slice(0,2))+'</div><div><b>'+esc(a.name)+'</b><small>'+esc(a.role)+'</small></div><span class="state '+(a.state==="active"?"active":"")+'">'+esc(a.state)+'</span></div>').join("");renderLanes(agents);const workers=Object.values(s.workers||{});document.getElementById("workerGrid").innerHTML=workers.length?workers.map(w=>'<div class="agent"><div class="avatar">WK</div><div><b>'+esc(w.task_id.toUpperCase())+'</b><small>Attempts: '+esc(w.attempts)+' • '+esc(w.updated_at||"")+(w.error?' • '+esc(w.error):'')+'</small></div><span class="state '+(w.status==="running"?"active":w.status==="failed"?"red":"")+'">'+esc(w.status)+'</span></div>').join(""):'<div class="sub">Chưa có worker nào được khởi chạy trong lần chạy này.</div>';const result=s.last_result||{};document.getElementById("execResult").textContent=result.pipeline_execution||"—";document.getElementById("accepted").textContent=result.accepted_count??"—";document.getElementById("sources").textContent=result.source_evidence_count??"—";document.getElementById("output").textContent=result.json_report||"—";document.getElementById("qcStatus").textContent=result.production?.status==="ready_for_human_release_review"?"Passed — cần duyệt người":"Chưa đạt / chưa có";document.getElementById("run").disabled=["starting","running"].includes(s.status);document.getElementById("logs").innerHTML=(s.events||[]).slice().reverse().map(e=>'<div class="event"><time>'+esc(e.time)+'</time><span class="'+esc(e.level)+'">'+esc(e.message)+'</span></div>').join("")||"No events";}catch(e){document.getElementById("connection").textContent="BACKEND OFFLINE";document.getElementById("connection").className="red"}}
 async function startRun(){const b=document.getElementById("run");b.disabled=true;try{const r=await fetch("/api/run",{method:"POST"});const j=await r.json();if(!r.ok)alert(j.error||"Không thể khởi chạy");}catch(e){alert("Không kết nối được Control Tower")}finally{refresh()}}
 setInterval(refresh,1500);setInterval(()=>document.getElementById("clock").textContent=new Date().toLocaleString("vi-VN"),1000);refresh();
 </script></body></html>"""
