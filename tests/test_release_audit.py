@@ -60,6 +60,8 @@ class ReleaseAuditTests(unittest.TestCase):
                         "status": "downloaded",
                         "source_url": "https://www.douyin.com/video/1111111111" if fmt == "long" else "https://www.douyin.com/video/2222222222",
                         "local_path": str(source_clip),
+                        "file_size_bytes": source_clip.stat().st_size,
+                        "sha256": __import__("hashlib").sha256(source_clip.read_bytes()).hexdigest(),
                         "authorization_basis": "Creator written permission",
                         "production_use_approved": True,
                         "video_id": "1111111111" if fmt == "long" else "2222222222",
