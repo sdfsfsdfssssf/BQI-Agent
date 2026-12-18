@@ -316,5 +316,40 @@ class ControlTowerTests(unittest.TestCase):
         self.assertEqual(result["status"], "blocked_no_verified_long_short_pair")
         self.assertTrue(any("báo cáo QC" in error for error in result["errors"]))
 
+    def test_release_ready_rejects_voice_or_subtitle_changed_after_manifest(self):
+        for artifact_kind in ("voice", "subtitle"):
+            with self.subTest(artifact_kind=artifact_kind), tempfile.TemporaryDirectory() as tmp:
+                production = Path(tmp) / "production"
+                production.mkdir()
+                for fmt, video_id in (("long", "1234567890"), ("short", "9876543210")):
+                    preview = production / f"{fmt}.mp4"
+                    preview.write_bytes(b"rendered-" + fmt.encode())
+                    _write_matching_qc(preview)
+                    source_file = production / f"{fmt}-source.mp4"
+                    source_file.write_bytes(b"source-" + fmt.encode())
+                    voice = preview.with_suffix(".voice.wav")
+                    subtitle = preview.with_suffix(".srt")
+                    (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
+                        "render_status": "original_source_video_edited_with_vietnamese_voice",
+                        "preview_file": str(preview),
+                        "voice_file": str(voice),
+                        "voice_size_bytes": voice.stat().st_size,
+                        "voice_sha256": hashlib.sha256(voice.read_bytes()).hexdigest(),
+                        "subtitle_sidecar": str(subtitle),
+                        "subtitle_size_bytes": subtitle.stat().st_size,
+                        "subtitle_sha256": hashlib.sha256(subtitle.read_bytes()).hexdigest(),
+                        "source_video_metadata": {
+                            "platform": "Douyin", "video_id": video_id,
+                            "sha256": hashlib.sha256(source_file.read_bytes()).hexdigest(),
+                            "file_size_bytes": source_file.stat().st_size,
+                            "local_path": str(source_file), "production_use_approved": True,
+                        },
+                    }), encoding="utf-8")
+                changed = production / ("long.voice.wav" if artifact_kind == "voice" else "long.srt")
+                changed.write_bytes(b"tampered-artifact")
+                result = control_tower._inspect_release_outputs(tmp, time.time() - 1)
+                self.assertEqual(result["status"], "blocked_no_verified_long_short_pair")
+                self.assertTrue(any(artifact_kind in error for error in result["errors"]))
+
 if __name__ == "__main__":
     unittest.main()
