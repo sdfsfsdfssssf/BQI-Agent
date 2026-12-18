@@ -136,13 +136,13 @@ class PipelineSourceGuardTests(unittest.TestCase):
             pipeline._validate_downloaded_source(metadata, evidence)
             with self.assertRaisesRegex(RuntimeError, "video ID mismatch"):
                 pipeline._validate_downloaded_source({**metadata, "video_id": "9999999999"}, evidence)
+            with self.assertRaisesRegex(RuntimeError, "approval"):
+                pipeline._validate_downloaded_source({**metadata, "production_use_approved": False}, evidence)
+            with self.assertRaisesRegex(RuntimeError, "Douyin-only"):
+                pipeline._validate_downloaded_source({**metadata, "platform": "Bilibili"}, evidence)
             with self.assertRaisesRegex(RuntimeError, "Actual downloaded MP4 SHA-256"):
                 media.write_bytes(b"tampered-source-bytes")
                 pipeline._validate_downloaded_source(metadata, evidence)
-            with self.assertRaisesRegex(RuntimeError, "Douyin-only"):
-                pipeline._validate_downloaded_source({**metadata, "platform": "Bilibili"}, evidence)
-            with self.assertRaisesRegex(RuntimeError, "approval"):
-                pipeline._validate_downloaded_source({**metadata, "production_use_approved": False}, evidence)
 
     def test_downloaded_source_rejects_invalid_hash_missing_file_and_size_mismatch(self):
         evidence = source("https://www.douyin.com/video/1234567890")
