@@ -77,7 +77,7 @@ Không để nguyên ví dụ placeholder. Một voice đơn không phải lồn
 ## 5. Chạy pipeline và dashboard
 
 ```bash
-python scripts/validate_production_inputs.py
+SOURCE_EVIDENCE_VALID=true python scripts/validate_production_inputs.py
 python -m bqi_agent.cli run
 python scripts/run_control_tower.py
 ```
