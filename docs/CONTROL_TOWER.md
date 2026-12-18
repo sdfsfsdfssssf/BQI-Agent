@@ -20,9 +20,12 @@ The server binds to loopback only; it is not an internet-facing service.
 - Starts the existing `bqi_agent.pipeline.run_pipeline` in a background thread.
 - Prevents a second run while the current run is active.
 - Reports a failed run and its exception rather than claiming success.
+- Reports production as blocked unless fresh, separate long and Short MP4 previews exist and both saved technical-QC reports pass.
+- Does not reuse stale preview files from an earlier run as evidence of current-run success.
 - Displays publishing as `not_published` when the pipeline does not enable
   public upload. A successful pipeline execution is not proof that a YouTube
-  video was uploaded.
+  video was uploaded. A pipeline run is also not considered production-ready
+  until both current-run preview formats pass technical QC.
 
 Progress is based on observed pipeline output. It is not a simulated estimate.
 If the pipeline does not emit a recognizable stage message, the progress bar
