@@ -95,6 +95,8 @@ def build_source_led_scripts(evidence: dict[str, Any]) -> dict[str, Any]:
             "visual": segment["visual"],
             "source_text": segment["source_text"],
             "speaker": segment["speaker"],
+            **({"start_seconds": segment["start_seconds"], "end_seconds": segment["end_seconds"]}
+               if "start_seconds" in segment else {}),
         })
 
     translation_meta = evidence.get("translation_metadata") or {
