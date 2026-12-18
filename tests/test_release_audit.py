@@ -215,6 +215,37 @@ class ReleaseAuditTests(unittest.TestCase):
             self.assertFalse(report["publish_private_ready"])
             self.assertFalse(report["formats"]["long"]["real_footage_present"])
 
+    def test_source_file_hash_must_match_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan, config = self._package(Path(tmp), approved=True)
+            source_clip = Path(tmp) / "production/idea-01-long/authorized-source.mp4"
+            source_clip.write_bytes(b"tampered-source")
+            env = {name: "configured" for name in (
+                "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"
+            )}
+            report = build_release_audit(plan, config, env)
+            self.assertFalse(report["publish_private_ready"])
+            self.assertFalse(report["formats"]["long"]["real_footage_present"])
+
+    def test_long_and_short_must_have_distinct_source_content_hashes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan, config = self._package(Path(tmp), approved=True)
+            shared_bytes = b"same-source-content"
+            for fmt in ("long", "short"):
+                source_clip = Path(tmp) / f"production/idea-01-{fmt}/authorized-source.mp4"
+                source_clip.write_bytes(shared_bytes)
+                manifest_path = Path(tmp) / f"production/idea-01-{fmt}-manifest.json"
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                manifest["source_video_metadata"]["file_size_bytes"] = len(shared_bytes)
+                manifest["source_video_metadata"]["sha256"] = __import__("hashlib").sha256(shared_bytes).hexdigest()
+                manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            env = {name: "configured" for name in (
+                "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"
+            )}
+            report = build_release_audit(plan, config, env)
+            self.assertFalse(report["publish_private_ready"])
+            self.assertTrue(any("hai tệp nguồn có SHA-256 khác nhau" in reason for reason in report["reasons"]))
+
     def test_report_files_are_created(self):
         with tempfile.TemporaryDirectory() as tmp:
             plan, config = self._package(Path(tmp))
