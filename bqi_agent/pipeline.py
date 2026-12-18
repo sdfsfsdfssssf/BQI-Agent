@@ -561,19 +561,22 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
         execution = execute_task_graph(tasks, max_workers=4, on_update=control_tower._report_worker)
         print(f"PARALLEL WORKER EXECUTION: {execution.status}; " +
               ", ".join(f"{key}={record.status}" for key, record in execution.tasks.items()))
-        for video_format, record in execution.tasks.items():
-            if record.status != "succeeded":
+        for video_format in ("long", "short"):
+            failed = [
+                (task_id, record) for task_id, record in execution.tasks.items()
+                if task_id.startswith(f"{video_format}_") and record.status != "succeeded"
+            ]
+            if failed:
+                task_id, record = failed[0]
                 reason = record.error or record.status
-                print(f"PRODUCTION BLOCKED ({video_format}): source download/edit failed: {reason}")
-                manifest_path = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}-manifest.json"
+                print(f"PRODUCTION BLOCKED ({video_format}, {task_id}): {reason}")
+                manifest_path = output_dir / "production" / f"idea-{rank:02d}-{video_format}-manifest.json"
                 if manifest_path.is_file():
                     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-                    manifest["source_download_status"] = "blocked"
-                    manifest["source_download_error"] = reason
+                    manifest["production_worker_status"] = "blocked"
+                    manifest["production_worker_error"] = f"{task_id}: {reason}"
                     manifest["render_status"] = "blocked_source_download_or_edit"
                     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(f"PARALLEL WORKER EXECUTION: {execution.status}; " +
-              ", ".join(f"{key}={record.status}" for key, record in execution.tasks.items()))
     return json_path, md_path
 
 
