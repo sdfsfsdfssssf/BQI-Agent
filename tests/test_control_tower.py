@@ -27,7 +27,7 @@ def _write_matching_qc(preview, passed=True):
     voice = preview.with_suffix(".voice.wav")
     subtitle = preview.with_suffix(".srt")
     voice.write_bytes(b"voice-fixture")
-    subtitle.write_text("1\\n00:00:00,000 --> 00:00:01,000\\nVietnamese line\\n", encoding="utf-8")
+    subtitle.write_text("1\n00:00:00,000 --> 00:00:01,000\nVietnamese line\n", encoding="utf-8")
 
 
 class ControlTowerTests(unittest.TestCase):
