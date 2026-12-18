@@ -70,6 +70,24 @@ class BuildSourceEvidenceReviewTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "source video ID does not match the URL"):
                 build_review_package(root)
 
+            intake["assets"][0]["source_url"] = "https://www.douyin.com/video/1234567890"
+            intake["assets"][0]["platform"] = "Bilibili"
+            intake_path.write_text(json.dumps(intake), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "platform must be Douyin"):
+                build_review_package(root)
+
+            intake["assets"][0]["platform"] = "Douyin"
+            intake["assets"][0]["production_use_approved"] = False
+            intake_path.write_text(json.dumps(intake), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "approval conflicts"):
+                build_review_package(root)
+
+            intake["assets"][0]["production_use_approved"] = True
+            intake["rights_confirmation"] = "not_confirmed"
+            intake_path.write_text(json.dumps(intake), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "explicit operator rights attestation"):
+                build_review_package(root)
+
 
     def test_internal_review_manifest_never_becomes_reuse_authorized(self):
         with tempfile.TemporaryDirectory() as tmp:
