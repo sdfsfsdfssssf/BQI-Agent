@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Prepare human-editable Vietnamese dubbing cues from bilingual transcript drafts.
 
-No speaker diarization or voice assignment is inferred. Every cue remains pending
-speaker, translation, timing and visual review until a human annotates it.
+Existing anonymous audio-diarization labels may be carried forward. No visual identity
+or voice assignment is inferred; every cue remains pending human review.
 """
 from __future__ import annotations
 import argparse
@@ -64,8 +64,8 @@ def build_dubbing_sheet(source: Path, output_dir: Path) -> dict:
         "automatic_voice_assignment": False,
         "cues": rows,
         "voice_assignment_guidance": (
-            "Chỉ điền speaker_id/voice_id sau khi đối chiếu nhân vật trên hình. "
-            "Không suy đoán người nói từ văn bản ASR."
+            "speaker_id chỉ là nhãn cụm giọng từ âm thanh. Chỉ điền speaker_name/voice_id "
+            "sau khi đối chiếu nhân vật trên hình; không suy đoán danh tính từ ASR."
         ),
     }
     json_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
