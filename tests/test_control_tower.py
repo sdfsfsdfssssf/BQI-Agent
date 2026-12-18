@@ -522,6 +522,43 @@ class ControlTowerTests(unittest.TestCase):
         self.assertEqual(result["status"], "blocked_no_verified_long_short_pair")
         self.assertTrue(any("kịch bản" in error for error in result["errors"]))
 
+    def test_public_admin_auth_requires_exact_bearer_token(self):
+        from unittest.mock import patch
+
+        with patch.object(control_tower, "ADMIN_TOKEN", "test-secret"):
+            self.assertTrue(control_tower._authorized_admin({"Authorization": "Bearer test-secret"}))
+            self.assertFalse(control_tower._authorized_admin({"Authorization": "Bearer wrong"}))
+            self.assertFalse(control_tower._authorized_admin({}))
+        with patch.object(control_tower, "ADMIN_TOKEN", ""):
+            self.assertFalse(control_tower._authorized_admin({"Authorization": "Bearer test-secret"}))
+
+    def test_public_admin_origin_guard_requires_assigned_https_host(self):
+        from unittest.mock import patch
+
+        with patch.object(control_tower, "PUBLIC_READ_ONLY", True), patch.object(
+            control_tower, "PUBLIC_HOSTNAME", "bqi.example.onrender.com"
+        ):
+            self.assertTrue(control_tower._request_is_local({
+                "Host": "bqi.example.onrender.com",
+                "Origin": "https://bqi.example.onrender.com",
+            }, require_origin=True))
+            self.assertFalse(control_tower._request_is_local({
+                "Host": "bqi.example.onrender.com",
+                "Origin": "https://attacker.example",
+            }, require_origin=True))
+            self.assertFalse(control_tower._request_is_local({
+                "Host": "bqi.example.onrender.com",
+            }, require_origin=True))
+            self.assertFalse(control_tower._request_is_local({
+                "Host": "attacker.example",
+                "Origin": "https://bqi.example.onrender.com",
+            }, require_origin=True))
+
+    def test_public_dashboard_contains_admin_unlock_controls(self):
+        self.assertIn('id="adminKey"', control_tower._PAGE)
+        self.assertIn('function unlockAdmin()', control_tower._PAGE)
+        self.assertIn('Authorization', control_tower._PAGE)
+
     def test_public_snapshot_redacts_paths_errors_and_event_logs(self):
         with control_tower._LOCK:
             control_tower._STATE.update(
