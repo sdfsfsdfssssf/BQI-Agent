@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import tempfile
 import unittest
@@ -36,6 +37,8 @@ class MediaQCTests(unittest.TestCase):
                 report = inspect_video(video, "short")
             self.assertTrue(report["passed_preview_technical_qc"])
             self.assertEqual(report["duration_seconds"], 48.5)
+            self.assertEqual(report["file_size_bytes"], video.stat().st_size)
+            self.assertEqual(report["sha256"], hashlib.sha256(video.read_bytes()).hexdigest())
             self.assertEqual(report["subtitle_duration_seconds"], 48.5)
             self.assertTrue(report["checks"]["audio_duration_matches_video"])
             self.assertTrue(report["checks"]["subtitle_duration_matches_video"])
