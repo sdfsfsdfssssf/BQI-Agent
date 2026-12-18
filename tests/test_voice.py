@@ -213,6 +213,49 @@ class VoiceTests(unittest.TestCase):
                 self.assertEqual(rate, 1000)
                 self.assertEqual(len(audio), 1700)
 
+    def test_places_dubbed_segments_at_source_timestamps(self):
+        import numpy as np
+        class FakeEngine:
+            sample_rate = 1000
+            def list_preset_voices(self):
+                return [("Thái Sơn", "Thái Sơn")]
+            def infer(self, text, voice):
+                return np.ones(500, dtype=np.float32) * 0.1
+        fake_module = SimpleNamespace(Vieneu=FakeEngine)
+        with patch.dict(sys.modules, {"vieneu": fake_module}):
+            with tempfile.TemporaryDirectory() as tmp:
+                output, report = synthesize_natural_script(
+                    {"sections": [
+                        {"speaker": "A", "narration": "Lời một.", "start_seconds": 1.0, "end_seconds": 2.0},
+                        {"speaker": "B", "narration": "Lời hai.", "start_seconds": 2.0, "end_seconds": 3.0},
+                    ]},
+                    Path(tmp) / "timed.wav", default_voice="Thái Sơn", pause_ms=0,
+                )
+                self.assertEqual(report["timing_mode"], "source_transcript_timestamps")
+                self.assertEqual(report["segment_timing"][0]["start"], 1.0)
+                self.assertEqual(report["segment_timing"][1]["start"], 2.0)
+                self.assertEqual(report["duration_seconds"], 2.5)
+
+    def test_blocks_when_translated_dialogue_overlaps_next_source_cue(self):
+        import numpy as np
+        class FakeEngine:
+            sample_rate = 1000
+            def list_preset_voices(self):
+                return [("Thái Sơn", "Thái Sơn")]
+            def infer(self, text, voice):
+                return np.ones(1500, dtype=np.float32) * 0.1
+        fake_module = SimpleNamespace(Vieneu=FakeEngine)
+        with patch.dict(sys.modules, {"vieneu": fake_module}):
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaisesRegex(ValueError, "chồng lên cue kế tiếp"):
+                    synthesize_natural_script(
+                        {"sections": [
+                            {"speaker": "A", "narration": "Lời một.", "start_seconds": 0.0, "end_seconds": 1.0},
+                            {"speaker": "B", "narration": "Lời hai.", "start_seconds": 1.0, "end_seconds": 2.0},
+                        ]},
+                        Path(tmp) / "overlap.wav", default_voice="Thái Sơn", pause_ms=0,
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()
