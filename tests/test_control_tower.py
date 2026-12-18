@@ -49,6 +49,16 @@ class ControlTowerTests(unittest.TestCase):
             "Origin": "http://127.0.0.1:8765",
         }))
         self.assertTrue(control_tower._request_is_local({"Host": "localhost:8765"}))
+        # Read-only requests may omit Origin for local non-browser clients.
+        self.assertTrue(control_tower._request_is_local({"Host": "127.0.0.1:8765"}))
+        # State-changing requests must prove same-origin explicitly.
+        self.assertFalse(control_tower._request_is_local(
+            {"Host": "127.0.0.1:8765"}, require_origin=True
+        ))
+        self.assertTrue(control_tower._request_is_local(
+            {"Host": "127.0.0.1:8765", "Origin": "http://127.0.0.1:8765"},
+            require_origin=True,
+        ))
 
     def test_local_request_guard_rejects_cross_origin_and_unexpected_host(self):
         self.assertFalse(control_tower._request_is_local({
