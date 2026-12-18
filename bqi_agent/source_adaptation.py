@@ -32,12 +32,27 @@ def build_source_led_scripts(evidence: dict[str, Any]) -> dict[str, Any]:
             raise SourceAdaptationError(
                 f"Segment {index} requires source_text, vietnamese_translation, and visual_description."
             )
-        normalized.append({
+        cue = {
             "source_text": source_text,
             "translation": vietnamese,
             "visual": visual,
             "speaker": str(item.get("speaker", "")).strip() or "Người dẫn",
-        })
+        }
+        has_start = item.get("start_seconds") is not None or item.get("start") is not None
+        has_end = item.get("end_seconds") is not None or item.get("end") is not None
+        if has_start != has_end:
+            raise SourceAdaptationError(f"Segment {index} must provide both start and end timestamps.")
+        if has_start:
+            try:
+                cue_start = float(item.get("start_seconds", item.get("start")))
+                cue_end = float(item.get("end_seconds", item.get("end")))
+            except (TypeError, ValueError) as exc:
+                raise SourceAdaptationError(f"Segment {index} has invalid source timestamps.") from exc
+            if cue_start < 0 or cue_end <= cue_start:
+                raise SourceAdaptationError(f"Segment {index} has invalid source timestamp range.")
+            cue["start_seconds"] = cue_start
+            cue["end_seconds"] = cue_end
+        normalized.append(cue)
 
     title = str(evidence.get("working_title_vi", "")).strip()
     if not 10 <= len(title) <= 90:
@@ -65,6 +80,8 @@ def build_source_led_scripts(evidence: dict[str, Any]) -> dict[str, Any]:
             "visual": segment["visual"],
             "source_text": segment["source_text"],
             "speaker": segment["speaker"],
+            **({"start_seconds": segment["start_seconds"], "end_seconds": segment["end_seconds"]}
+               if "start_seconds" in segment else {}),
         })
 
     short_segments = normalized[:min(5, len(normalized))]
