@@ -36,8 +36,9 @@ class SourceRenderTests(unittest.TestCase):
             ) as run:
                 result = render_source_video(source, voice, subtitles, output, "short")
             command = run.call_args.args[0]
-            self.assertIn("pad=1080:1920", " ".join(command))
-            self.assertNotIn("crop=1080:1920", " ".join(command))
+            self.assertIn("crop=1080:1920", " ".join(command))
+            self.assertIn("force_original_aspect_ratio=increase", " ".join(command))
+            self.assertNotIn("pad=1080:1920", " ".join(command))
             self.assertNotIn("-stream_loop", command)
             self.assertEqual(result.read_bytes(), b"rendered")
             synced = output.with_suffix(".synced.srt").read_text(encoding="utf-8")
