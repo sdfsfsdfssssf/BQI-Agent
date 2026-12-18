@@ -6,6 +6,7 @@ The dashboard reports observed pipeline output. It never fabricates source,
 render, QC, or upload success and binds only to localhost by default.
 """
 import json
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -122,10 +123,22 @@ def _inspect_release_outputs(output_dir, run_started_epoch: float) -> dict:
                 qc = json.loads(qc_path.read_text(encoding="utf-8"))
                 if qc.get("passed_preview_technical_qc") is not True:
                     raise ValueError(f"{label}: technical QC chưa đạt")
+                source_meta = manifest.get("source_video_metadata")
+                if not isinstance(source_meta, dict):
+                    raise ValueError(f"{label}: thiếu metadata định danh video nguồn Douyin.")
+                source_id = str(source_meta.get("video_id") or "").strip()
+                source_hash = str(source_meta.get("sha256") or "").strip().casefold()
+                if (str(source_meta.get("platform") or "").strip().casefold() != "douyin"
+                        or not re.fullmatch(r"\\d{8,30}", source_id)
+                        or not re.fullmatch(r"[a-f0-9]{64}", source_hash)
+                        or source_meta.get("production_use_approved") is not True):
+                    raise ValueError(f"{label}: nguồn không có ID/hash Douyin hợp lệ hoặc chưa được duyệt sử dụng.")
                 candidate[label] = {
                     "preview_file": str(preview),
                     "technical_qc": "passed",
                     "manifest": str(manifest_path),
+                    "source_video_id": source_id,
+                    "source_sha256": source_hash,
                 }
             except (OSError, ValueError, json.JSONDecodeError) as exc:
                 errors.append(f"{label}: {type(exc).__name__}: {exc}")
@@ -136,6 +149,10 @@ def _inspect_release_outputs(output_dir, run_started_epoch: float) -> dict:
             short_preview = candidate["short"]["preview_file"]
             if long_preview == short_preview:
                 errors.append("long/short: hai manifest trỏ cùng một tệp MP4; cặp đầu ra không độc lập.")
+                continue
+            if (candidate["long"]["source_video_id"] == candidate["short"]["source_video_id"]
+                    or candidate["long"]["source_sha256"] == candidate["short"]["source_sha256"]):
+                errors.append("long/short: hai đầu ra không dùng hai video Douyin nguồn độc lập.")
                 continue
             return {"status": "ready_for_human_release_review", "formats": candidate, "errors": []}
     return {
