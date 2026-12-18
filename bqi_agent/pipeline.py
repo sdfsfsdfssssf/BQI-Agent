@@ -96,11 +96,25 @@ def _validate_downloaded_source(source_meta: dict[str, Any], source_evidence: di
         raise RuntimeError("Downloaded MP4 SHA-256 does not match the reviewed source evidence.")
     try:
         expected_size = int(source_evidence.get("source_size_bytes") or 0)
-        actual_size = int(source_meta.get("file_size_bytes") or 0)
+        recorded_size = int(source_meta.get("file_size_bytes") or 0)
     except (TypeError, ValueError) as exc:
         raise RuntimeError("Downloaded media size metadata is invalid.") from exc
+    source_path = Path(str(source_meta.get("local_path") or ""))
+    if not source_path.is_file() or source_path.stat().st_size <= 0:
+        raise RuntimeError("Downloaded Douyin source file is missing or empty.")
+    actual_size = source_path.stat().st_size
+    if recorded_size != actual_size:
+        raise RuntimeError("Downloaded media size metadata does not match the actual file.")
     if expected_size > 0 and actual_size != expected_size:
         raise RuntimeError("Downloaded MP4 size does not match the reviewed source evidence.")
+    actual_digest = hashlib.sha256()
+    with source_path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            actual_digest.update(chunk)
+    if actual_digest.hexdigest() != expected_hash:
+        raise RuntimeError("Actual downloaded MP4 SHA-256 does not match the reviewed source evidence.")
+    if source_meta.get("production_use_approved") is not True:
+        raise RuntimeError("Downloaded source lacks explicit production-use approval.")
 
 
 def _load_external_source_evidence() -> list[dict[str, Any]] | None:
