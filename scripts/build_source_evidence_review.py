@@ -29,6 +29,9 @@ def _validate_intake_assets(manifest: dict[str, Any], root: Path) -> dict[str, d
         raise ValueError("Intake status must be downloaded_two_distinct_sources.")
     if not isinstance(assets, list) or len(assets) != 2:
         raise ValueError("Intake manifest must contain exactly two assets.")
+
+    # Validate the pair structure before inspecting files so duplicate or missing
+    # formats are diagnosed independently of any later media-file problem.
     by_format: dict[str, dict[str, Any]] = {}
     for asset in assets:
         if not isinstance(asset, dict):
@@ -36,6 +39,11 @@ def _validate_intake_assets(manifest: dict[str, Any], root: Path) -> dict[str, d
         fmt = str(asset.get("format") or "")
         if fmt not in {"long", "short"} or fmt in by_format:
             raise ValueError("Intake must contain exactly one long and one short asset.")
+        by_format[fmt] = asset
+    if set(by_format) != {"long", "short"}:
+        raise ValueError("Intake must contain exactly one long and one short asset.")
+
+    for fmt, asset in by_format.items():
         expected_name = f"{fmt}.mp4"
         if str(asset.get("filename") or "") != expected_name:
             raise ValueError(f"{fmt}: unexpected or unsafe media filename.")
@@ -53,9 +61,7 @@ def _validate_intake_assets(manifest: dict[str, Any], root: Path) -> dict[str, d
             raise ValueError(f"{fmt}: MP4 SHA-256 does not match intake manifest.")
         if not str(asset.get("source_video_id") or "").strip():
             raise ValueError(f"{fmt}: missing Douyin source video ID.")
-        by_format[fmt] = asset
-    if set(by_format) != {"long", "short"}:
-        raise ValueError("Intake must contain separate long and short assets.")
+
     long_asset, short_asset = by_format["long"], by_format["short"]
     if str(long_asset["source_video_id"]) == str(short_asset["source_video_id"]):
         raise ValueError("Long and Short must have distinct Douyin video IDs.")
@@ -64,7 +70,6 @@ def _validate_intake_assets(manifest: dict[str, Any], root: Path) -> dict[str, d
     if str(long_asset["sha256"]).casefold() == str(short_asset["sha256"]).casefold():
         raise ValueError("Long and Short MP4 files must contain distinct content.")
     return by_format
-
 
 def _build_source(asset: dict[str, Any], root: Path, title: str, manifest: dict[str, Any]) -> dict[str, Any]:
     filename = str(asset.get("filename") or "").strip()
