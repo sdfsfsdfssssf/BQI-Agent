@@ -7,6 +7,7 @@ render, QC, or upload success and binds only to localhost by default.
 """
 import hashlib
 import json
+import os
 import re
 import threading
 import time
@@ -52,6 +53,38 @@ def _event(message: str, level: str = "info") -> None:
 def _snapshot() -> dict:
     with _LOCK:
         return {**_STATE, "agents": [dict(a) for a in _AGENTS], "workers": {k: dict(v) for k, v in _STATE.get("workers", {}).items()}, "events": list(_EVENTS)}
+
+
+def _public_snapshot() -> dict:
+    """Expose only operational summaries; never leak paths, source URLs, logs or audit details."""
+    state = _snapshot()
+    result = state.get("last_result") or {}
+    production = result.get("production") or {}
+    audit = result.get("release_audit") or {}
+    return {
+        "status": state.get("status", "idle"),
+        "progress": int(state.get("progress", 0)),
+        "phase": state.get("phase", "Standby"),
+        "started_at": state.get("started_at"),
+        "finished_at": state.get("finished_at"),
+        "publishing": "not_published",
+        "error": "Có lỗi trong lần chạy gần nhất." if state.get("error") else None,
+        "agents": [{"name": a.get("name"), "role": a.get("role"), "state": a.get("state")} for a in state.get("agents", [])],
+        "workers": {k: {"task_id": v.get("task_id"), "status": v.get("status"), "attempts": v.get("attempts"), "updated_at": v.get("updated_at")} for k, v in state.get("workers", {}).items()},
+        "events": [],
+        "last_result": {
+            "pipeline_execution": result.get("pipeline_execution"),
+            "accepted_count": result.get("accepted_count"),
+            "source_evidence_count": result.get("source_evidence_count"),
+            "production": {"status": production.get("status")},
+            "release_audit": {
+                "status": audit.get("status"),
+                "publish_private_ready": bool(audit.get("publish_private_ready")),
+                "publish_public_ready": bool(audit.get("publish_public_ready")),
+                "reasons": [],
+            },
+        } if result else None,
+    }
 
 def _set_agent(name: str, state: str) -> None:
     with _LOCK:
@@ -412,17 +445,21 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
     def do_GET(self) -> None:
-        if not _request_is_local(self.headers):
-            self._send(421, b'{"error":"local host required"}', "application/json")
+            if not _request_is_local(self.headers):
+            self._send(421, b'{"error":"host not allowed"}', "application/json")
             return
         path = urlparse(self.path).path
         if path == "/":
             self._send(200, _PAGE.encode(), "text/html; charset=utf-8")
         elif path == "/api/status":
-            self._send(200, json.dumps(_snapshot(), ensure_ascii=False).encode(), "application/json; charset=utf-8")
+            snapshot = _public_snapshot() if PUBLIC_READ_ONLY else _snapshot()
+            self._send(200, json.dumps(snapshot, ensure_ascii=False).encode(), "application/json; charset=utf-8")
         else:
             self._send(404, b'{"error":"not found"}', "application/json")
     def do_POST(self) -> None:
+        if PUBLIC_READ_ONLY:
+            self._send(403, b'{"error":"public dashboard is read-only"}', "application/json")
+            return
         if not _request_is_local(self.headers, require_origin=True):
             self._send(421, b'{"error":"same-origin localhost Origin required"}', "application/json")
             return
@@ -445,11 +482,40 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args) -> None:
         return
 
+PUBLIC_READ_ONLY = os.getenv("BQI_PUBLIC_READ_ONLY", "").strip().lower() in {"1", "true", "yes"}
+PUBLIC_HOSTNAME = os.getenv("RENDER_EXTERNAL_HOSTNAME", "").strip().lower()
+
+
+def _request_is_local(headers, *, require_origin: bool = False) -> bool:
+    if PUBLIC_READ_ONLY:
+        host = str(headers.get("Host", "")).strip().lower()
+        if not PUBLIC_HOSTNAME or host != PUBLIC_HOSTNAME:
+            return False
+        origin = headers.get("Origin")
+        if require_origin and origin is None:
+            return False
+        if origin is not None:
+            from urllib.parse import urlparse as _urlparse
+            parsed = _urlparse(str(origin))
+            if parsed.scheme != "https" or parsed.netloc.lower() != PUBLIC_HOSTNAME:
+                return False
+        return True
+    host = str(headers.get("Host", "")).strip().lower()
+    if host not in _ALLOWED_LOCAL_HOSTS:
+        return False
+    origin = headers.get("Origin")
+    if require_origin and origin is None:
+        return False
+    if origin is not None and str(origin).rstrip("/").lower() not in _ALLOWED_LOCAL_ORIGINS:
+        return False
+    return True
+
+
 def main() -> None:
-    host = "127.0.0.1"
-    port = 8765
-    print(f"BQI.P11 Control Tower: http://{host}:{port}")
-    print("Localhost only. Keep this process running while using the dashboard.")
+    host = "0.0.0.0" if PUBLIC_READ_ONLY else "127.0.0.1"
+    port = int(os.getenv("PORT", "8765"))
+    mode = "PUBLIC READ-ONLY" if PUBLIC_READ_ONLY else "LOCAL CONTROL"
+    print(f"BQI.P11 Control Tower ({mode}) listening on {host}:{port}")
     ThreadingHTTPServer((host, port), Handler).serve_forever()
 
 if __name__ == "__main__":
