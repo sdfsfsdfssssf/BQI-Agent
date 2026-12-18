@@ -59,6 +59,18 @@ def render_source_video(
             "không lặp footage để kéo dài video. Cần nguồn dài hơn hoặc biên tập lại kịch bản."
         )
 
+    output = output.resolve()
+    source = source.resolve()
+    voice = voice.resolve()
+    subtitles = subtitles.resolve()
+    synced_subtitles = output.with_suffix(".synced.srt")
+    protected_inputs = {source, voice, subtitles}
+    if output in protected_inputs:
+        raise ValueError("Output MP4 không được ghi đè footage nguồn, voice WAV hoặc phụ đề đầu vào.")
+    if synced_subtitles in protected_inputs:
+        raise ValueError("Tệp phụ đề đồng bộ sẽ ghi đè một đầu vào; hãy đổi tên output MP4.")
+    if synced_subtitles == output:
+        raise ValueError("Đường dẫn MP4 và phụ đề đồng bộ bị xung đột.")
     output.parent.mkdir(parents=True, exist_ok=True)
     width, height = (1920, 1080) if video_format == "long" else (1080, 1920)
     stamps = re.findall(r"(\d{2}):(\d{2}):(\d{2}),(\d{3})", subtitles.read_text(encoding="utf-8"))
@@ -71,7 +83,6 @@ def render_source_video(
     if end_ms <= 0:
         raise ValueError("Thời lượng phụ đề không hợp lệ.")
 
-    synced_subtitles = output.with_suffix(".synced.srt")
     _scaled_srt(subtitles, synced_subtitles, voice_duration / (end_ms / 1000.0))
     if video_format == "short":
         # Fill the vertical frame by center-cropping landscape footage instead of
