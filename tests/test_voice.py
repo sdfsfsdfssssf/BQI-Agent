@@ -5,7 +5,7 @@ from unittest.mock import patch
 from types import SimpleNamespace
 import sys
 
-from bqi_agent.voice import script_text, synthesize_text, synthesize_natural_text, synthesize_natural_script, synthesize_plan_item, _speaker_voice_map
+from bqi_agent.voice import script_text, synthesize_text, synthesize_natural_text, synthesize_natural_script, synthesize_plan_item, _speaker_voice_map, write_voice_synced_srt
 
 
 class VoiceTests(unittest.TestCase):
@@ -177,6 +177,41 @@ class VoiceTests(unittest.TestCase):
             self.assertTrue(output.is_file())
             self.assertGreater(output.stat().st_size, 0)
             self.assertEqual(run.call_count, 1)
+
+    def test_voice_report_records_actual_segment_offsets_and_writes_synced_srt(self):
+        import numpy as np
+        import soundfile as sf
+        class FakeEngine:
+            sample_rate = 1000
+            def list_preset_voices(self):
+                return [("Thái Sơn", "Thái Sơn")]
+            def infer(self, text, voice):
+                return np.ones(500 if text == "Câu một." else 1000, dtype=np.float32) * 0.1
+        fake_module = SimpleNamespace(Vieneu=FakeEngine)
+        with patch.dict(sys.modules, {"vieneu": fake_module}):
+            with tempfile.TemporaryDirectory() as tmp:
+                output, report = synthesize_natural_script(
+                    {"sections": [
+                        {"speaker": "A", "narration": "Câu một."},
+                        {"speaker": "B", "narration": "Câu hai."},
+                    ]},
+                    Path(tmp) / "voice.wav",
+                    default_voice="Thái Sơn",
+                    pause_ms=200,
+                )
+                self.assertEqual(report["segment_timing"][0]["start"], 0.0)
+                self.assertEqual(report["segment_timing"][0]["end"], 0.5)
+                self.assertEqual(report["segment_timing"][1]["start"], 0.7)
+                self.assertEqual(report["segment_timing"][1]["end"], 1.7)
+                srt = write_voice_synced_srt(report, Path(tmp) / "voice.srt")
+                content = srt.read_text(encoding="utf-8")
+                self.assertIn("00:00:00,000 --> 00:00:00,500", content)
+                self.assertIn("00:00:00,700 --> 00:00:01,700", content)
+                self.assertIn("Câu một.", content)
+                self.assertIn("Câu hai.", content)
+                audio, rate = sf.read(output)
+                self.assertEqual(rate, 1000)
+                self.assertEqual(len(audio), 1700)
 
 
 if __name__ == "__main__":
