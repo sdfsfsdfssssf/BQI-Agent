@@ -87,5 +87,43 @@ class ControlTowerTests(unittest.TestCase):
         self.assertEqual(result["status"], "blocked_no_verified_long_short_pair")
 
 
+    def test_release_ready_rejects_stale_mp4_even_when_manifest_and_qc_are_new(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            production = Path(tmp) / "production"
+            production.mkdir()
+            for fmt in ("long", "short"):
+                preview = production / f"{fmt}.mp4"
+                preview.write_bytes(b"stale-media")
+                old = time.time() - 100
+                import os
+                os.utime(preview, (old, old))
+                preview.with_suffix(".qc.json").write_text(
+                    json.dumps({"passed_preview_technical_qc": True}), encoding="utf-8"
+                )
+                (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
+                    "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "preview_file": str(preview),
+                }), encoding="utf-8")
+            result = control_tower._inspect_release_outputs(tmp, time.time() - 1)
+        self.assertEqual(result["status"], "blocked_no_verified_long_short_pair")
+
+    def test_release_ready_rejects_both_formats_pointing_to_same_mp4(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            production = Path(tmp) / "production"
+            production.mkdir()
+            preview = production / "shared.mp4"
+            preview.write_bytes(b"shared-media")
+            preview.with_suffix(".qc.json").write_text(
+                json.dumps({"passed_preview_technical_qc": True}), encoding="utf-8"
+            )
+            for fmt in ("long", "short"):
+                (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
+                    "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "preview_file": str(preview),
+                }), encoding="utf-8")
+            result = control_tower._inspect_release_outputs(tmp, time.time() - 1)
+        self.assertEqual(result["status"], "blocked_no_verified_long_short_pair")
+
+
 if __name__ == "__main__":
     unittest.main()
