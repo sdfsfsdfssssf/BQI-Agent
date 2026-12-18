@@ -20,7 +20,15 @@ class YouTubeUploadGateTests(unittest.TestCase):
             "working_title": "Test video",
             "beats": [{"time": "00:00-00:05"}],
         }
-        scripts = {"short_video": script}
+        scripts = {
+            "short_video": script,
+            "source_evidence": {
+                "short_video_source": {
+                    "source_url": source_url,
+                    "source_video_id": "123456789",
+                }
+            },
+        }
         digest = scripts_sha256(scripts)
         script["approval"] = {
             "approval_method": "hash_bound_human_editorial_review",
@@ -41,6 +49,7 @@ class YouTubeUploadGateTests(unittest.TestCase):
         source_metadata = ({
             "status": "downloaded",
             "source_url": source_url,
+            "video_id": "123456789",
             "local_path": str(source),
             "authorization_basis": "Creator written permission",
         } if include_footage else {})
@@ -91,6 +100,23 @@ class YouTubeUploadGateTests(unittest.TestCase):
                 plan, video, _ = self._approved_package(Path(tmp), source_url=source_url)
                 with self.assertRaisesRegex(RuntimeError, "video nguồn thực tế"):
                     upload_approved_plan_item(plan, 1, "short", video, environ={})
+
+    def test_blocks_manifest_source_url_or_id_mismatch_with_approved_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan, video, manifest = self._approved_package(Path(tmp))
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            data["source_video_metadata"]["source_url"] = "https://www.douyin.com/video/987654321"
+            manifest.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "URL/ID đã duyệt"):
+                upload_approved_plan_item(plan, 1, "short", video, environ={})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            plan, video, manifest = self._approved_package(Path(tmp))
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            data["source_video_metadata"]["video_id"] = "987654321"
+            manifest.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "URL/ID đã duyệt"):
+                upload_approved_plan_item(plan, 1, "short", video, environ={})
 
     def test_blocks_missing_source_authorization_basis(self):
         with tempfile.TemporaryDirectory() as tmp:
