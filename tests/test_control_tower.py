@@ -43,6 +43,24 @@ class ControlTowerTests(unittest.TestCase):
             control_tower._EVENTS[:] = self.original_events
             control_tower._AGENTS[:] = self.original_agents
 
+    def test_http_responses_include_browser_security_headers(self):
+        from io import BytesIO
+        from unittest.mock import Mock
+
+        handler = control_tower.Handler.__new__(control_tower.Handler)
+        handler.send_response = Mock()
+        handler.send_header = Mock()
+        handler.end_headers = Mock()
+        handler.wfile = BytesIO()
+        handler._send(200, b"ok", "text/plain")
+        headers = {call.args[0]: call.args[1] for call in handler.send_header.call_args_list}
+        self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(headers["X-Frame-Options"], "DENY")
+        self.assertEqual(headers["Referrer-Policy"], "no-referrer")
+        self.assertEqual(headers["Cross-Origin-Resource-Policy"], "same-origin")
+        self.assertIn("frame-ancestors 'none'", headers["Content-Security-Policy"])
+        self.assertEqual(headers["Permissions-Policy"], "camera=(), microphone=(), geolocation=()")
+
     def test_local_request_guard_accepts_local_hosts_and_same_origin(self):
         self.assertTrue(control_tower._request_is_local({
             "Host": "127.0.0.1:8765",
