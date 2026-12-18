@@ -20,7 +20,7 @@ The server binds to loopback only; it is not an internet-facing service.
 - Starts the existing `bqi_agent.pipeline.run_pipeline` in a background thread.
 - Prevents a second run while the current run is active.
 - Reports a failed run and its exception rather than claiming success.
-- Reports production as blocked unless fresh, separate long and Short MP4 previews exist and both saved technical-QC reports pass.
+- Reports production as blocked unless fresh, separate long and Short MP4 previews exist, both saved technical-QC reports pass, and each manifest identifies a distinct authorized Douyin video ID and SHA-256.
 - Does not reuse stale preview files from an earlier run as evidence of current-run success.
 - Displays publishing as `not_published` when the pipeline does not enable
   public upload. A successful pipeline execution is not proof that a YouTube
@@ -49,6 +49,7 @@ observed pipeline message maps to that stage.
 ## Required safeguards
 
 - The supported footage source remains Douyin only.
+- Release audit independently checks Douyin platform labels, numeric source video IDs, SHA-256 identities, `production_use_approved`, and distinct long/Short source IDs and hashes. A duplicated source cannot pass by merely rendering two different MP4 files.
 - A public Douyin URL or successful download is not a reuse license.
 - Never mark authorization true without a truthful basis to download, edit,
   and republish the source.
