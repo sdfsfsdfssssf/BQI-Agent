@@ -124,6 +124,45 @@ class VoiceTests(unittest.TestCase):
             data = json.loads(manifest.read_text(encoding="utf-8"))
             self.assertNotIn("voice_provider", data)
 
+    @patch("bqi_agent.voice.synthesize_text")
+    def test_piper_provider_writes_voice_report_to_manifest(self, synthesize):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            plan_path = root / "plan.json"
+            plan_path.write_text(json.dumps({
+                "ideas": [{
+                    "rank": 1,
+                    "scripts": {
+                        "long_video": {
+                            "sections": [
+                                {"speaker": "Người dẫn", "narration": "Xin chào."},
+                                {"speaker": "Nhân vật A", "narration": "Tôi đây."},
+                            ]
+                        }
+                    }
+                }]
+            }), encoding="utf-8")
+            manifest = root / "production" / "idea-01-long-manifest.json"
+            manifest.parent.mkdir(parents=True, exist_ok=True)
+            manifest.write_text("{}", encoding="utf-8")
+            wav = root / "production" / "idea-01-long-voice.wav"
+            wav.write_bytes(b"RIFF-test")
+            synthesize.return_value = wav
+            model = root / "vi.onnx"
+            model.write_bytes(b"model")
+            with patch.dict("os.environ", {
+                "BQI_TTS_PROVIDER": "piper",
+                "PIPER_MODEL_PATH": str(model),
+            }, clear=False):
+                result = synthesize_plan_item(plan_path, 1, "long")
+            self.assertEqual(result, wav)
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            self.assertEqual(data["voice_status"], "generated")
+            self.assertEqual(data["voice_provider"], "Piper TTS fallback")
+            self.assertEqual(data["voice_render"]["mode"], "single_voice_piper")
+            self.assertEqual(data["voice_render"]["segments_rendered"], 2)
+
     @patch("bqi_agent.voice.subprocess.run")
     def test_writes_and_verifies_wav(self, run):
         def fake_run(args, **kwargs):
