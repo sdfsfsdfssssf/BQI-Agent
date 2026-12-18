@@ -164,6 +164,9 @@ def _inspect_release_outputs(output_dir, run_started_epoch: float) -> dict:
                     if (manifest.get(size_key) != artifact.stat().st_size
                             or str(manifest.get(hash_key) or "").casefold() != artifact_digest.hexdigest()):
                         raise ValueError(f"{label}: {artifact_name} không khớp dung lượng/SHA-256 trong manifest.")
+                script_digest = str(manifest.get("script_sha256") or "").strip().casefold()
+                if not re.fullmatch(r"[a-f0-9]{64}", script_digest):
+                    raise ValueError(f"{label}: thiếu SHA-256 hợp lệ của bộ kịch bản đã duyệt.")
                 source_meta = manifest.get("source_video_metadata")
                 if not isinstance(source_meta, dict):
                     raise ValueError(f"{label}: thiếu metadata định danh video nguồn Douyin.")
@@ -197,6 +200,7 @@ def _inspect_release_outputs(output_dir, run_started_epoch: float) -> dict:
                     "manifest": str(manifest_path),
                     "source_video_id": source_id,
                     "source_sha256": source_hash,
+                    "script_sha256": script_digest,
                 }
             except (OSError, ValueError, json.JSONDecodeError) as exc:
                 errors.append(f"{label}: {type(exc).__name__}: {exc}")
@@ -207,6 +211,9 @@ def _inspect_release_outputs(output_dir, run_started_epoch: float) -> dict:
             short_preview = candidate["short"]["preview_file"]
             if long_preview == short_preview:
                 errors.append("long/short: hai manifest trỏ cùng một tệp MP4; cặp đầu ra không độc lập.")
+                continue
+            if candidate["long"]["script_sha256"] != candidate["short"]["script_sha256"]:
+                errors.append("long/short: hai manifest không cùng bộ kịch bản đã duyệt.")
                 continue
             if (candidate["long"]["source_video_id"] == candidate["short"]["source_video_id"]
                     or candidate["long"]["source_sha256"] == candidate["short"]["source_sha256"]):
