@@ -65,7 +65,7 @@ def _validate_intake_assets(manifest: dict[str, Any], root: Path) -> dict[str, d
                 or port is not None or parsed_url.fragment):
             raise ValueError(f"{fmt}: source URL must be a public HTTPS Douyin URL without credentials, custom port, or fragment.")
         source_id = str(asset.get("source_video_id") or "").strip()
-        if not re.fullmatch(r"\\d{8,30}", source_id):
+        if not re.fullmatch(r"\d{8,30}", source_id):
             raise ValueError(f"{fmt}: Douyin source video ID must contain 8–30 digits.")
         path_match = re.search(r"/video/(\\d{8,30})(?:/|$)", parsed_url.path)
         if path_match and path_match.group(1) != source_id:
