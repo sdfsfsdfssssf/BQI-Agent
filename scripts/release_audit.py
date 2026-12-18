@@ -51,6 +51,10 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
         "long": str((source_pair.get("long_video_source") or {}).get("source_url", "")).strip().rstrip("/"),
         "short": str((source_pair.get("short_video_source") or {}).get("source_url", "")).strip().rstrip("/"),
     }
+    expected_source_ids = {
+        "long": str((source_pair.get("long_video_source") or {}).get("source_video_id", "")).strip(),
+        "short": str((source_pair.get("short_video_source") or {}).get("source_video_id", "")).strip(),
+    }
 
     requested_format = str(env.get("BQI_PUBLISH_FORMAT", "both")).strip().lower()
     if requested_format not in {"long", "short", "both", "none"}:
@@ -74,8 +78,10 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
             source_media.get("status") == "downloaded"
             and urlsplit(source_url).scheme == "https"
             and source_host in {"douyin.com", "www.douyin.com", "v.douyin.com"}
+            and expected_source_url
             and source_url.rstrip("/").casefold() == expected_source_url.casefold()
-            and bool(source_video_id)
+            and bool(expected_source_ids[fmt])
+            and source_video_id == expected_source_ids[fmt]
             and len(str(source_media.get("authorization_basis", "")).strip()) >= 8
             and source_path.is_file()
             and source_path.stat().st_size > 0
