@@ -84,3 +84,5 @@ jobs:
           python -m unittest discover -s tests -p 'test_source_evidence_validator.py' -v
           python -m unittest discover -s tests -p 'test_translation.py' -v
           python -m unittest discover -s tests -p 'test_source_adaptation.py' -v
+          python -m unittest discover -s tests -p 'test_youtube_upload.py' -v
+          python -m unittest discover -s tests -p 'test_publish_daily.py' -v
