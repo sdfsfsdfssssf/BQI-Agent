@@ -124,6 +124,15 @@ def _inspect_release_outputs(output_dir, run_started_epoch: float) -> dict:
                 qc = json.loads(qc_path.read_text(encoding="utf-8"))
                 if qc.get("passed_preview_technical_qc") is not True:
                     raise ValueError(f"{label}: technical QC chưa đạt")
+                preview_resolved = preview.resolve()
+                preview_digest = hashlib.sha256()
+                with preview_resolved.open("rb") as preview_stream:
+                    for chunk in iter(lambda: preview_stream.read(1024 * 1024), b""):
+                        preview_digest.update(chunk)
+                if (str(qc.get("file") or "") != str(preview_resolved)
+                        or qc.get("file_size_bytes") != preview_resolved.stat().st_size
+                        or str(qc.get("sha256") or "").casefold() != preview_digest.hexdigest()):
+                    raise ValueError(f"{label}: QC report không khớp đúng MP4 hiện tại (path/size/SHA-256).")
                 source_meta = manifest.get("source_video_metadata")
                 if not isinstance(source_meta, dict):
                     raise ValueError(f"{label}: thiếu metadata định danh video nguồn Douyin.")
