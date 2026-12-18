@@ -82,6 +82,7 @@ def build_release_audit(plan_path: str | Path, config_path: str | Path = "config
             and source_url.rstrip("/").casefold() == expected_source_url.casefold()
             and bool(expected_source_ids[fmt])
             and source_video_id == expected_source_ids[fmt]
+            and source_media.get("production_use_approved") is True
             and len(str(source_media.get("authorization_basis", "")).strip()) >= 8
             and source_path.is_file()
             and source_path.stat().st_size > 0
