@@ -8,6 +8,12 @@ from pathlib import Path
 from bqi_agent import control_tower
 
 
+def _write_matching_qc(preview, passed=True):
+    payload = preview.read_bytes()
+    report = {"file": str(preview.resolve()), "file_size_bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest(), "passed_preview_technical_qc": passed}
+    preview.with_suffix(".qc.json").write_text(json.dumps(report), encoding="utf-8")
+
+
 class ControlTowerTests(unittest.TestCase):
     def setUp(self):
         self.original_state = dict(control_tower._STATE)
@@ -62,8 +68,7 @@ class ControlTowerTests(unittest.TestCase):
                 source_file = production / f"{fmt}-source.mp4"
                 source_file.write_bytes(b"real-source-fixture-" + fmt.encode())
                 source_hash = hashlib.sha256(source_file.read_bytes()).hexdigest()
-                qc = preview.with_suffix(".qc.json")
-                qc.write_text(json.dumps({"passed_preview_technical_qc": True}), encoding="utf-8")
+                _write_matching_qc(preview)
                 manifest = production / f"idea-01-{fmt}-manifest.json"
                 manifest.write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
@@ -89,9 +94,7 @@ class ControlTowerTests(unittest.TestCase):
             for fmt, video_id in (("long", "1234567890"), ("short", "9876543210")):
                 preview = production / f"{fmt}.mp4"
                 preview.write_bytes(b"rendered-" + fmt.encode())
-                preview.with_suffix(".qc.json").write_text(
-                    json.dumps({"passed_preview_technical_qc": True}), encoding="utf-8"
-                )
+                _write_matching_qc(preview)
                 source_file = production / f"{fmt}-source.mp4"
                 source_file.write_bytes(b"actual-source-" + fmt.encode())
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
@@ -117,9 +120,7 @@ class ControlTowerTests(unittest.TestCase):
             for fmt in ("long", "short"):
                 preview = production / f"{fmt}.mp4"
                 preview.write_bytes(b"valid-test-media")
-                preview.with_suffix(".qc.json").write_text(
-                    json.dumps({"passed_preview_technical_qc": fmt == "long"}), encoding="utf-8"
-                )
+                _write_matching_qc(preview, passed=(fmt == "long"))
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
                     "preview_file": str(preview),
@@ -166,9 +167,7 @@ class ControlTowerTests(unittest.TestCase):
             production.mkdir()
             preview = production / "shared.mp4"
             preview.write_bytes(b"shared-media")
-            preview.with_suffix(".qc.json").write_text(
-                json.dumps({"passed_preview_technical_qc": True}), encoding="utf-8"
-            )
+            _write_matching_qc(preview)
             for fmt in ("long", "short"):
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
