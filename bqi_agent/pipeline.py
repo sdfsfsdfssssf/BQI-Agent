@@ -83,6 +83,10 @@ def _validate_downloaded_source(source_meta: dict[str, Any], source_evidence: di
     """Fail closed if the downloaded asset does not match the reviewed Douyin source identity."""
     if str(source_meta.get("platform") or "").strip().casefold() != "douyin":
         raise RuntimeError("Downloaded media provider does not match Douyin-only source policy.")
+    expected_url = str(source_evidence.get("source_url") or "").strip().rstrip("/").casefold()
+    actual_url = str(source_meta.get("source_url") or "").strip().rstrip("/").casefold()
+    if not expected_url or actual_url != expected_url:
+        raise RuntimeError("Downloaded Douyin source URL does not match the reviewed source evidence.")
     expected_id = str(source_evidence.get("source_video_id") or "").strip()
     actual_id = str(source_meta.get("video_id") or "").strip()
     if not expected_id or actual_id != expected_id:
