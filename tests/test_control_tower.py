@@ -64,6 +64,12 @@ class ControlTowerTests(unittest.TestCase):
                 manifest.write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
                     "preview_file": str(preview),
+                    "source_video_metadata": {
+                        "platform": "Douyin",
+                        "video_id": "1234567890" if fmt == "long" else "9876543210",
+                        "sha256": ("a" if fmt == "long" else "b") * 64,
+                        "production_use_approved": True,
+                    },
                 }), encoding="utf-8")
             result = control_tower._inspect_release_outputs(tmp, time.time() - 1)
         self.assertEqual(result["status"], "ready_for_human_release_review")
@@ -82,6 +88,12 @@ class ControlTowerTests(unittest.TestCase):
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
                     "preview_file": str(preview),
+                    "source_video_metadata": {
+                        "platform": "Douyin",
+                        "video_id": "1234567890" if fmt == "long" else "9876543210",
+                        "sha256": ("a" if fmt == "long" else "b") * 64,
+                        "production_use_approved": True,
+                    },
                 }), encoding="utf-8")
             result = control_tower._inspect_release_outputs(tmp, time.time() - 1)
         self.assertEqual(result["status"], "blocked_no_verified_long_short_pair")
@@ -103,6 +115,12 @@ class ControlTowerTests(unittest.TestCase):
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
                     "preview_file": str(preview),
+                    "source_video_metadata": {
+                        "platform": "Douyin",
+                        "video_id": "1234567890" if fmt == "long" else "9876543210",
+                        "sha256": ("a" if fmt == "long" else "b") * 64,
+                        "production_use_approved": True,
+                    },
                 }), encoding="utf-8")
             result = control_tower._inspect_release_outputs(tmp, time.time() - 1)
         self.assertEqual(result["status"], "blocked_no_verified_long_short_pair")
@@ -120,6 +138,35 @@ class ControlTowerTests(unittest.TestCase):
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
                     "preview_file": str(preview),
+                    "source_video_metadata": {
+                        "platform": "Douyin",
+                        "video_id": "1234567890" if fmt == "long" else "9876543210",
+                        "sha256": ("a" if fmt == "long" else "b") * 64,
+                        "production_use_approved": True,
+                    },
+                }), encoding="utf-8")
+            result = control_tower._inspect_release_outputs(tmp, time.time() - 1)
+        self.assertEqual(result["status"], "blocked_no_verified_long_short_pair")
+
+    def test_release_ready_rejects_same_douyin_source_for_both_formats(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            production = Path(tmp) / "production"
+            production.mkdir()
+            for fmt in ("long", "short"):
+                preview = production / f"{fmt}.mp4"
+                preview.write_bytes(b"valid-test-media")
+                preview.with_suffix(".qc.json").write_text(
+                    json.dumps({"passed_preview_technical_qc": True}), encoding="utf-8"
+                )
+                (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
+                    "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "preview_file": str(preview),
+                    "source_video_metadata": {
+                        "platform": "Douyin",
+                        "video_id": "1234567890",
+                        "sha256": "a" * 64,
+                        "production_use_approved": True,
+                    },
                 }), encoding="utf-8")
             result = control_tower._inspect_release_outputs(tmp, time.time() - 1)
         self.assertEqual(result["status"], "blocked_no_verified_long_short_pair")
