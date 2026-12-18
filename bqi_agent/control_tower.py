@@ -138,8 +138,13 @@ def _inspect_release_outputs(output_dir, run_started_epoch: float) -> dict:
                 if not source_file.is_file() or source_file.stat().st_size <= 0:
                     raise ValueError(f"{label}: không tìm thấy tệp Douyin nguồn thực tế.")
                 source_size = source_meta.get("file_size_bytes")
-                if source_size is not None and int(source_size) != source_file.stat().st_size:
-                    raise ValueError(f"{label}: dung lượng tệp nguồn không khớp metadata.")
+                if source_size is not None:
+                    try:
+                        recorded_size = int(source_size)
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError(f"{label}: metadata dung lượng tệp nguồn không hợp lệ.") from exc
+                    if recorded_size != source_file.stat().st_size:
+                        raise ValueError(f"{label}: dung lượng tệp nguồn không khớp metadata.")
                 digest = hashlib.sha256()
                 with source_file.open("rb") as source_stream:
                     for chunk in iter(lambda: source_stream.read(1024 * 1024), b""):
