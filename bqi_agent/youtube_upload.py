@@ -118,11 +118,10 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
     source_url = str(source_media.get("source_url", "")).strip()
     source_host = (urlsplit(source_url).hostname or "").lower()
     source_path = Path(str(source_media.get("local_path", "")))
-    supported_hosts = {
-        "bilibili.com", "www.bilibili.com", "m.bilibili.com",
-        "youtube.com", "www.youtube.com", "youtu.be",
-        "douyin.com", "www.douyin.com", "v.douyin.com",
-    }
+    # Production footage is Douyin-only. Keep this gate aligned with
+    # source intake and release_audit so a stale/legacy manifest cannot
+    # introduce media from another platform at upload time.
+    supported_hosts = {"douyin.com", "www.douyin.com", "v.douyin.com"}
     if not (
         source_media.get("status") == "downloaded"
         and urlsplit(source_url).scheme == "https"
