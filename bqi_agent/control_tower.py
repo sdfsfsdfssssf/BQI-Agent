@@ -94,6 +94,52 @@ class _LogWriter:
     def flush(self) -> None:
         pass
 
+def _inspect_release_outputs(output_dir, run_started_epoch: float) -> dict:
+    """Accept production readiness only when fresh long + short MP4s pass saved technical QC."""
+    from pathlib import Path
+    root = Path(output_dir) / "production"
+    formats = {}
+    errors = []
+    long_manifests = sorted(root.glob("idea-*-long-manifest.json")) if root.is_dir() else []
+    for long_path in reversed(long_manifests):
+        if long_path.stat().st_mtime < run_started_epoch:
+            continue
+        short_path = long_path.with_name(long_path.name.replace("-long-manifest.json", "-short-manifest.json"))
+        if not short_path.is_file() or short_path.stat().st_mtime < run_started_epoch:
+            continue
+        candidate = {}
+        valid_pair = True
+        for label, manifest_path in (("long", long_path), ("short", short_path)):
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                preview = Path(str(manifest.get("preview_file") or ""))
+                qc_path = preview.with_suffix(".qc.json")
+                if (manifest.get("render_status") != "original_source_video_edited_with_vietnamese_voice"
+                        or not preview.is_file() or preview.stat().st_size == 0
+                        or not qc_path.is_file()):
+                    raise ValueError(f"{label}: thiếu MP4 mới hoặc trạng thái render/QC")
+                qc = json.loads(qc_path.read_text(encoding="utf-8"))
+                if qc.get("passed_preview_technical_qc") is not True:
+                    raise ValueError(f"{label}: technical QC chưa đạt")
+                candidate[label] = {
+                    "preview_file": str(preview),
+                    "technical_qc": "passed",
+                    "manifest": str(manifest_path),
+                }
+            except (OSError, ValueError, json.JSONDecodeError) as exc:
+                errors.append(f"{label}: {type(exc).__name__}: {exc}")
+                valid_pair = False
+                break
+        if valid_pair:
+            return {"status": "ready_for_human_release_review", "formats": candidate, "errors": []}
+    return {
+        "status": "blocked_no_verified_long_short_pair",
+        "formats": formats,
+        "errors": errors,
+        "notice": "Pipeline execution alone is not proof that two fresh MP4s passed technical QC.",
+    }
+
+
 def _run_pipeline() -> None:
     with _LOCK:
         _STATE.update(status="running", progress=1, phase="Initializing pipeline",
@@ -112,16 +158,26 @@ def _run_pipeline() -> None:
         # This pipeline builds a plan and may prepare local media. It does not
         # call the YouTube upload API, so configuration alone must never imply
         # that a public upload is enabled or completed.
+        release = _inspect_release_outputs(json_path.parent, run_started_epoch)
+        production_ready = release["status"] == "ready_for_human_release_review"
         with _LOCK:
             _STATE.update(
-                status="completed", progress=100, phase="Planning pipeline completed",
+                status="completed" if production_ready else "blocked",
+                progress=100,
+                phase="Long + Short previews passed technical QC" if production_ready else "Production blocked / awaiting valid source or QC",
                 finished_at=time.strftime("%Y-%m-%d %H:%M:%S"),
                 publishing="not_published",
-                last_result={"collected_count": plan.get("collected_count"),
+                last_result={"pipeline_execution": "completed",
+                             "production": release,
+                             "collected_count": plan.get("collected_count"),
                              "accepted_count": plan.get("accepted_count"),
+                             "source_evidence_count": plan.get("source_evidence_count", 0),
                              "json_report": str(json_path), "markdown_report": str(md_path)},
             )
-        _event("Pipeline execution completed. This does not imply a public YouTube upload.", "success")
+        if production_ready:
+            _event("A fresh long + Short MP4 pair passed saved technical QC. Human release review is still required.", "success")
+        else:
+            _event("Pipeline code finished, but no fresh long + Short MP4 pair passed technical QC. Production remains blocked.", "warning")
         _event("This pipeline run does not perform a YouTube upload. No public upload is claimed.", "warning")
     except Exception as exc:
         with _LOCK:
