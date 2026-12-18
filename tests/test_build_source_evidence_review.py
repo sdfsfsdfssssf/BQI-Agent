@@ -19,7 +19,7 @@ class BuildSourceEvidenceReviewTests(unittest.TestCase):
                 media = root / filename
                 media.write_bytes(f"test media {fmt}".encode())
                 assets.append({
-                    "format": fmt, "filename": filename,
+                    "format": fmt, "platform": "Douyin", "filename": filename,
                     "size_bytes": media.stat().st_size,
                     "sha256": hashlib.sha256(media.read_bytes()).hexdigest(),
                     "source_url": f"https://www.douyin.com/video/{vid}",
@@ -58,6 +58,13 @@ class BuildSourceEvidenceReviewTests(unittest.TestCase):
             self.assertEqual(cue["end_seconds"], 3.0)
             self.assertEqual(cue["speaker"], "SPEAKER_00")
 
+            intake_path = root / "douyin-intake-manifest.json"
+            intake = json.loads(intake_path.read_text(encoding="utf-8"))
+            intake["assets"][0]["source_url"] = "https://not-douyin.example/video/1234567890"
+            intake_path.write_text(json.dumps(intake), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "public HTTPS Douyin URL"):
+                build_review_package(root)
+
 
     def test_internal_review_manifest_never_becomes_reuse_authorized(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -69,7 +76,7 @@ class BuildSourceEvidenceReviewTests(unittest.TestCase):
                 media = root / filename
                 media.write_bytes(f"internal review {fmt}".encode())
                 assets.append({
-                    "format": fmt, "filename": filename,
+                    "format": fmt, "platform": "Douyin", "filename": filename,
                     "size_bytes": media.stat().st_size,
                     "sha256": hashlib.sha256(media.read_bytes()).hexdigest(),
                     "source_url": f"https://www.douyin.com/video/{vid}",
@@ -105,7 +112,7 @@ class BuildSourceEvidenceReviewTests(unittest.TestCase):
                 media = root / f"{fmt}.mp4"
                 media.write_bytes(f"valid {fmt}".encode())
                 assets.append({
-                    "format": fmt, "filename": media.name,
+                    "format": fmt, "platform": "Douyin", "filename": media.name,
                     "source_url": f"https://www.douyin.com/video/{vid}",
                     "source_video_id": vid,
                     "size_bytes": media.stat().st_size,
