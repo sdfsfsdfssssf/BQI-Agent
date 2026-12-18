@@ -119,6 +119,31 @@ class PipelineSourceGuardTests(unittest.TestCase):
         self.assertEqual(plan["ideas"][0]["script_sha256"], pipeline.scripts_sha256(scripts))
 
 
+    def test_downloaded_source_must_match_reviewed_douyin_id_and_hash(self):
+        evidence = source("https://www.douyin.com/video/1234567890")
+        metadata = {
+            "platform": "Douyin", "video_id": evidence["source_video_id"],
+            "sha256": evidence["source_sha256"], "file_size_bytes": 123,
+        }
+        pipeline._validate_downloaded_source(metadata, evidence)
+        with self.assertRaisesRegex(RuntimeError, "video ID mismatch"):
+            pipeline._validate_downloaded_source({**metadata, "video_id": "9999999999"}, evidence)
+        with self.assertRaisesRegex(RuntimeError, "SHA-256"):
+            pipeline._validate_downloaded_source({**metadata, "sha256": "0" * 64}, evidence)
+        with self.assertRaisesRegex(RuntimeError, "Douyin-only"):
+            pipeline._validate_downloaded_source({**metadata, "platform": "Bilibili"}, evidence)
+
+    def test_downloaded_source_rejects_invalid_or_missing_expected_hash(self):
+        evidence = source("https://www.douyin.com/video/1234567890")
+        metadata = {
+            "platform": "Douyin", "video_id": evidence["source_video_id"],
+            "sha256": evidence["source_sha256"], "file_size_bytes": 123,
+        }
+        with self.assertRaisesRegex(RuntimeError, "SHA-256"):
+            pipeline._validate_downloaded_source(metadata, {**evidence, "source_sha256": "invalid"})
+        with self.assertRaisesRegex(RuntimeError, "size"):
+            pipeline._validate_downloaded_source(metadata, {**evidence, "source_size_bytes": 999})
+
     def test_source_evidence_can_be_loaded_from_environment_secret(self):
         payload = pair("Trend", "https://www.douyin.com/video/1", "https://www.douyin.com/video/2")
         with patch.dict(os.environ, {"BQI_SOURCE_EVIDENCE_JSON": json.dumps(payload)}):
