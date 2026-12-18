@@ -24,6 +24,10 @@ def _write_matching_qc(preview, passed=True):
               "video_codec": "h264", "audio_codec": "aac",
               "subtitle_codec": "mov_text", "checks": checks}
     preview.with_suffix(".qc.json").write_text(json.dumps(report), encoding="utf-8")
+    voice = preview.with_suffix(".voice.wav")
+    subtitle = preview.with_suffix(".srt")
+    voice.write_bytes(b"voice-fixture")
+    subtitle.write_text("1\\n00:00:00,000 --> 00:00:01,000\\nVietnamese line\\n", encoding="utf-8")
 
 
 class ControlTowerTests(unittest.TestCase):
@@ -84,6 +88,12 @@ class ControlTowerTests(unittest.TestCase):
                 manifest = production / f"idea-01-{fmt}-manifest.json"
                 manifest.write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "voice_file": str(preview.with_suffix(".voice.wav")),
+                    "voice_size_bytes": len(b"voice-fixture"),
+                    "voice_sha256": hashlib.sha256(b"voice-fixture").hexdigest(),
+                    "subtitle_sidecar": str(preview.with_suffix(".srt")),
+                    "subtitle_size_bytes": preview.with_suffix(".srt").stat().st_size,
+                    "subtitle_sha256": hashlib.sha256(preview.with_suffix(".srt").read_bytes()).hexdigest(),
                     "preview_file": str(preview),
                     "source_video_metadata": {
                         "platform": "Douyin",
@@ -111,6 +121,12 @@ class ControlTowerTests(unittest.TestCase):
                 source_file.write_bytes(b"actual-source-" + fmt.encode())
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "voice_file": str(preview.with_suffix(".voice.wav")),
+                    "voice_size_bytes": len(b"voice-fixture"),
+                    "voice_sha256": hashlib.sha256(b"voice-fixture").hexdigest(),
+                    "subtitle_sidecar": str(preview.with_suffix(".srt")),
+                    "subtitle_size_bytes": preview.with_suffix(".srt").stat().st_size,
+                    "subtitle_sha256": hashlib.sha256(preview.with_suffix(".srt").read_bytes()).hexdigest(),
                     "preview_file": str(preview),
                     "source_video_metadata": {
                         "platform": "Douyin",
@@ -135,6 +151,12 @@ class ControlTowerTests(unittest.TestCase):
                 _write_matching_qc(preview, passed=(fmt == "long"))
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "voice_file": str(preview.with_suffix(".voice.wav")),
+                    "voice_size_bytes": len(b"voice-fixture"),
+                    "voice_sha256": hashlib.sha256(b"voice-fixture").hexdigest(),
+                    "subtitle_sidecar": str(preview.with_suffix(".srt")),
+                    "subtitle_size_bytes": preview.with_suffix(".srt").stat().st_size,
+                    "subtitle_sha256": hashlib.sha256(preview.with_suffix(".srt").read_bytes()).hexdigest(),
                     "preview_file": str(preview),
                     "source_video_metadata": {
                         "platform": "Douyin",
@@ -160,6 +182,12 @@ class ControlTowerTests(unittest.TestCase):
                 _write_matching_qc(preview)
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "voice_file": str(preview.with_suffix(".voice.wav")),
+                    "voice_size_bytes": len(b"voice-fixture"),
+                    "voice_sha256": hashlib.sha256(b"voice-fixture").hexdigest(),
+                    "subtitle_sidecar": str(preview.with_suffix(".srt")),
+                    "subtitle_size_bytes": preview.with_suffix(".srt").stat().st_size,
+                    "subtitle_sha256": hashlib.sha256(preview.with_suffix(".srt").read_bytes()).hexdigest(),
                     "preview_file": str(preview),
                     "source_video_metadata": {
                         "platform": "Douyin",
@@ -181,6 +209,12 @@ class ControlTowerTests(unittest.TestCase):
             for fmt in ("long", "short"):
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "voice_file": str(preview.with_suffix(".voice.wav")),
+                    "voice_size_bytes": len(b"voice-fixture"),
+                    "voice_sha256": hashlib.sha256(b"voice-fixture").hexdigest(),
+                    "subtitle_sidecar": str(preview.with_suffix(".srt")),
+                    "subtitle_size_bytes": preview.with_suffix(".srt").stat().st_size,
+                    "subtitle_sha256": hashlib.sha256(preview.with_suffix(".srt").read_bytes()).hexdigest(),
                     "preview_file": str(preview),
                     "source_video_metadata": {
                         "platform": "Douyin",
@@ -202,6 +236,12 @@ class ControlTowerTests(unittest.TestCase):
                 _write_matching_qc(preview)
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "voice_file": str(preview.with_suffix(".voice.wav")),
+                    "voice_size_bytes": len(b"voice-fixture"),
+                    "voice_sha256": hashlib.sha256(b"voice-fixture").hexdigest(),
+                    "subtitle_sidecar": str(preview.with_suffix(".srt")),
+                    "subtitle_size_bytes": preview.with_suffix(".srt").stat().st_size,
+                    "subtitle_sha256": hashlib.sha256(preview.with_suffix(".srt").read_bytes()).hexdigest(),
                     "preview_file": str(preview),
                     "source_video_metadata": {
                         "platform": "Douyin",
@@ -227,6 +267,12 @@ class ControlTowerTests(unittest.TestCase):
                 source_hash = hashlib.sha256(source_file.read_bytes()).hexdigest()
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "voice_file": str(preview.with_suffix(".voice.wav")),
+                    "voice_size_bytes": len(b"voice-fixture"),
+                    "voice_sha256": hashlib.sha256(b"voice-fixture").hexdigest(),
+                    "subtitle_sidecar": str(preview.with_suffix(".srt")),
+                    "subtitle_size_bytes": preview.with_suffix(".srt").stat().st_size,
+                    "subtitle_sha256": hashlib.sha256(preview.with_suffix(".srt").read_bytes()).hexdigest(),
                     "preview_file": str(preview),
                     "source_video_metadata": {"platform": "Douyin", "video_id": video_id,
                         "sha256": source_hash, "file_size_bytes": source_file.stat().st_size,
@@ -255,6 +301,12 @@ class ControlTowerTests(unittest.TestCase):
                 source_hash = hashlib.sha256(source_file.read_bytes()).hexdigest()
                 (production / f"idea-01-{fmt}-manifest.json").write_text(json.dumps({
                     "render_status": "original_source_video_edited_with_vietnamese_voice",
+                    "voice_file": str(preview.with_suffix(".voice.wav")),
+                    "voice_size_bytes": len(b"voice-fixture"),
+                    "voice_sha256": hashlib.sha256(b"voice-fixture").hexdigest(),
+                    "subtitle_sidecar": str(preview.with_suffix(".srt")),
+                    "subtitle_size_bytes": preview.with_suffix(".srt").stat().st_size,
+                    "subtitle_sha256": hashlib.sha256(preview.with_suffix(".srt").read_bytes()).hexdigest(),
                     "preview_file": str(preview),
                     "source_video_metadata": {"platform": "Douyin", "video_id": video_id,
                         "sha256": source_hash, "file_size_bytes": source_file.stat().st_size,
