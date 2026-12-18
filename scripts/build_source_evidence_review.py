@@ -13,7 +13,7 @@ def _load_json(path: Path) -> dict[str, Any]:
     return value
 
 
-def _build_source(asset: dict[str, Any], root: Path, title: str) -> dict[str, Any]:
+def _build_source(asset: dict[str, Any], root: Path, title: str, manifest: dict[str, Any]) -> dict[str, Any]:
     filename = str(asset.get("filename") or "").strip()
     if filename not in {"long.mp4", "short.mp4"}:
         raise ValueError(f"Unexpected intake filename: {filename!r}")
@@ -52,6 +52,7 @@ def _build_source(asset: dict[str, Any], root: Path, title: str) -> dict[str, An
     if len(segments) < 6:
         raise ValueError(f"{filename}: cần ít nhất 6 câu ASR để tạo phiếu duyệt; hiện có {len(segments)}.")
 
+    manifest_authorized = manifest.get("production_use_approved") is True
     return {
         "source_url": str(asset.get("source_url") or ""),
         "platform": "Douyin",
@@ -69,8 +70,21 @@ def _build_source(asset: dict[str, Any], root: Path, title: str) -> dict[str, An
         "segments": segments,
         "content_verified": False,
         "verification_method": "",
-        "download_authorized": True,
+        # Download success is not evidence of copyright or reuse permission.
+        # Carry forward only the explicit manual attestation recorded by intake.
+        "download_authorized": (
+            manifest_authorized
+            and asset.get("production_use_approved") is True
+            and str(manifest.get("rights_confirmation") or "") == "operator_attested_for_this_manual_run"
+        ),
         "download_authorization_basis": str(asset.get("download_authorization_basis") or ""),
+        "rights_attestation_status": (
+            "operator_attested_not_independently_verified"
+            if manifest_authorized
+            and asset.get("production_use_approved") is True
+            and str(manifest.get("rights_confirmation") or "") == "operator_attested_for_this_manual_run"
+            else "not_authorized_or_internal_review_only"
+        ),
     }
 
 
@@ -82,8 +96,8 @@ def build_review_package(root: Path) -> dict[str, Any]:
     by_format = {str(item.get("format")): item for item in assets if isinstance(item, dict)}
     if set(by_format) != {"long", "short"}:
         raise ValueError("Manifest must contain separate long and short assets.")
-    long_source = _build_source(by_format["long"], root, "TIÊU ĐỀ VIDEO DÀI – CẦN BIÊN TẬP")
-    short_source = _build_source(by_format["short"], root, "TIÊU ĐỀ SHORT – CẦN BIÊN TẬP")
+    long_source = _build_source(by_format["long"], root, "TIÊU ĐỀ VIDEO DÀI – CẦN BIÊN TẬP", manifest)
+    short_source = _build_source(by_format["short"], root, "TIÊU ĐỀ SHORT – CẦN BIÊN TẬP", manifest)
     return {
         "schema_version": 2,
         "matched_trend_title": "",
@@ -94,6 +108,8 @@ def build_review_package(root: Path) -> dict[str, Any]:
         "review_notice": (
             "Phiếu được tạo tự động từ intake Douyin. Tải thành công và xác nhận quyền do người vận hành khai báo "
             "không thay thế việc kiểm tra nội dung, quyền sử dụng, bản dịch, người nói hoặc đồng bộ hình-lời. "
+            "download_authorized chỉ được chuyển tiếp khi manifest intake ghi nhận xác nhận thủ công; "
+            "đây là khai báo của người vận hành, không phải xác minh pháp lý độc lập. "
             "Không đưa vào production trước khi hoàn tất các trường còn trống và xác minh độc lập."
         ),
     }
