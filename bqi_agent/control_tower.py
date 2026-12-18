@@ -408,7 +408,7 @@ setInterval(refresh,1500);setInterval(()=>document.getElementById("clock").textC
 _ALLOWED_LOCAL_HOSTS = {"127.0.0.1:8765", "localhost:8765"}
 _ALLOWED_LOCAL_ORIGINS = {"http://127.0.0.1:8765", "http://localhost:8765"}
 
-def _request_is_local(headers, *, require_origin: bool = False) -> bool:
+def _request_is_localhost(headers, *, require_origin: bool = False) -> bool:
     """Reject unexpected Host headers and cross-origin browser requests.
 
     Read-only GETs may omit Origin (for direct local clients). State-changing
@@ -501,15 +501,7 @@ def _request_is_local(headers, *, require_origin: bool = False) -> bool:
             if parsed.scheme != "https" or parsed.netloc.lower() != PUBLIC_HOSTNAME:
                 return False
         return True
-    host = str(headers.get("Host", "")).strip().lower()
-    if host not in _ALLOWED_LOCAL_HOSTS:
-        return False
-    origin = headers.get("Origin")
-    if require_origin and origin is None:
-        return False
-    if origin is not None and str(origin).rstrip("/").lower() not in _ALLOWED_LOCAL_ORIGINS:
-        return False
-    return True
+    return _request_is_localhost(headers, require_origin=require_origin)
 
 
 def main() -> None:
