@@ -228,12 +228,12 @@ def write_voice_synced_srt(voice_report: dict[str, Any], output_path: str | Path
             cue_start = start + duration * chunk_index / len(chunks)
             cue_end = start + duration * (chunk_index + 1) / len(chunks)
             cues.append(
-                f"{len(cues) + 1}\\n{_timestamp_srt(cue_start)} --> "
-                f"{_timestamp_srt(cue_end)}\\n{chunk}\\n"
+                f"{len(cues) + 1}\n{_timestamp_srt(cue_start)} --> "
+                f"{_timestamp_srt(cue_end)}\n{chunk}\n"
             )
     output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text("\\n".join(cues), encoding="utf-8")
+    output.write_text("\n".join(cues), encoding="utf-8")
     return output
 
 
