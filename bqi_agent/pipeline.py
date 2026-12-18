@@ -513,7 +513,11 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
                     "preview_file": str(rendered),
                     "audio_included": True,
                     "subtitle_sidecar": str(subtitle),
+                    "subtitle_size_bytes": subtitle.stat().st_size,
+                    "subtitle_sha256": hashlib.sha256(subtitle.read_bytes()).hexdigest(),
                     "voice_file": str(voice),
+                    "voice_size_bytes": Path(voice).stat().st_size,
+                    "voice_sha256": hashlib.sha256(Path(voice).read_bytes()).hexdigest(),
                     "publishing_status": "pending_release_audit",
                     "render_style": "original_source_video + Vietnamese voice-over + embedded subtitles",
                     "source_subtitle_cleanup": (
