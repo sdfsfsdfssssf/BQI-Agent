@@ -56,7 +56,7 @@ def _source_evidence_ready(item: dict[str, Any]) -> bool:
             and source.get("download_authorized") is True
             and len(str(source.get("download_authorization_basis", "")).strip()) >= 8
             and 10 <= len(str(source.get("working_title_vi", "")).strip()) <= 90
-            and bool(re.fullmatch(r"\\d{8,30}", str(source.get("source_video_id", "")).strip()))
+            and bool(re.fullmatch(r"\d{8,30}", str(source.get("source_video_id", "")).strip()))
             and bool(re.fullmatch(r"[a-fA-F0-9]{64}", str(source.get("source_sha256", "")).strip()))
             and source.get("human_visual_reviewed") is True
             and isinstance(segments, list) and len(segments) >= 6
