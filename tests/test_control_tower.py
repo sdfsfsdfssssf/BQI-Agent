@@ -48,7 +48,7 @@ class ControlTowerTests(unittest.TestCase):
         self.assertIn('id="privateReady"', control_tower._PAGE)
         self.assertIn('id="publicReady"', control_tower._PAGE)
         self.assertIn('result.release_audit', control_tower._PAGE)
-        self.assertIn('_run_release_audit(json_path)', control_tower.__dict__.get("_run_pipeline").__code__.co_names)
+        self.assertIn('_run_release_audit', control_tower.__dict__.get("_run_pipeline").__code__.co_names)
 
     def test_release_audit_helper_persists_and_returns_both_report_paths(self):
         from unittest.mock import patch
