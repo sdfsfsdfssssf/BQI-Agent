@@ -45,7 +45,8 @@ class ControlTowerTests(unittest.TestCase):
 
     def test_dashboard_discloses_that_it_does_not_upload(self):
         self.assertIn("VIP Operations Center", control_tower._PAGE)
-        self.assertIn("chưa kích hoạt thực thi đồng thời độc lập", control_tower._PAGE)
+        self.assertIn("hai nhánh sản xuất Long và Short hiện chạy song song", control_tower._PAGE)
+        self.assertIn("Các agent khác chưa được tách thành tiến trình độc lập", control_tower._PAGE)
         self.assertIn("Không tự đăng YouTube", control_tower._PAGE)
         self.assertIn("publishing", control_tower._PAGE)
         self.assertIn("Parallel department lanes", control_tower._PAGE)
