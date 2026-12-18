@@ -154,10 +154,16 @@ def synthesize_natural_script(
     total_frames = 0
     pause_frames = max(0, int(sample_rate * pause_ms / 1000))
     rendered_segments = 0
-    for entry in entries:
+    speech_entries = [entry for entry in entries if " ".join(str(entry.get(field) or "").split())]
+    timestamp_flags = [
+        entry.get("start_seconds") is not None or entry.get("start") is not None
+        for entry in speech_entries
+    ]
+    if any(timestamp_flags) and not all(timestamp_flags):
+        raise ValueError("Kịch bản có timestamp nguồn không đồng nhất; cần căn thời gian cho tất cả phân đoạn.")
+    timed_to_source = bool(timestamp_flags) and all(timestamp_flags)
+    for entry in speech_entries:
         spoken = " ".join(str(entry.get(field) or "").split())
-        if not spoken:
-            continue
         speaker = str(entry.get("speaker") or "Người dẫn").strip()
         voice = mapping.get(speaker, default_voice)
         if speaker not in mapping and speaker not in unmapped_speakers:
@@ -165,7 +171,22 @@ def synthesize_natural_script(
         audio = np.asarray(engine.infer(spoken, voice=voice), dtype=np.float32).reshape(-1)
         if audio.size == 0:
             raise RuntimeError(f"VieNeu tạo đoạn âm thanh rỗng cho nhân vật '{speaker}'.")
-        if clips and pause_frames:
+        if timed_to_source:
+            cue_start = float(entry.get("start_seconds", entry.get("start")))
+            cue_end = float(entry.get("end_seconds", entry.get("end")))
+            if cue_start < 0 or cue_end <= cue_start:
+                raise ValueError("Timestamp nguồn không hợp lệ trong kịch bản lồng tiếng.")
+            target_start_frame = round(cue_start * sample_rate)
+            if target_start_frame < total_frames:
+                raise ValueError(
+                    f"BLOCKED: lời thoại tiếng Việt của phân đoạn '{speaker}' chồng lên cue kế tiếp. "
+                    "Cần biên tập lại câu dịch hoặc căn chỉnh thời gian thủ công; không tự chồng giọng."
+                )
+            silence_frames = target_start_frame - total_frames
+            if silence_frames:
+                clips.append(np.zeros(silence_frames, dtype=np.float32))
+                total_frames += silence_frames
+        elif clips and pause_frames:
             clips.append(np.zeros(pause_frames, dtype=np.float32))
             total_frames += pause_frames
         start_frame = total_frames
@@ -196,6 +217,7 @@ def synthesize_natural_script(
         "pause_between_segments_ms": pause_ms,
         "segments_rendered": rendered_segments,
         "duration_seconds": round(total_frames / sample_rate, 3),
+        "timing_mode": "source_transcript_timestamps" if timed_to_source else "sequential_measured_tts",
         "segment_timing": segment_timing,
     }
     return output, report
