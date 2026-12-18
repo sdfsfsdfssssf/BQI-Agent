@@ -125,7 +125,7 @@ class BuildSourceEvidenceReviewTests(unittest.TestCase):
             (root / "douyin-intake-manifest.json").write_text(json.dumps({
                 "source_policy": "douyin_only",
                 "status": "downloaded_two_distinct_sources",
-                "assets": [{"format": "long"}, {"format": "long"}],
+                "assets": [{"format": "long", "filename": "long.mp4"}, {"format": "long", "filename": "long.mp4"}],
             }), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "exactly one long and one short"):
                 build_review_package(root)
