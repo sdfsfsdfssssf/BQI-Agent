@@ -9,7 +9,6 @@ import json
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from urllib.parse import urlparse
 
 _LOCK = threading.RLock()
@@ -99,7 +98,7 @@ def _run_pipeline() -> None:
     with _LOCK:
         _STATE.update(status="running", progress=1, phase="Initializing pipeline",
                       started_at=time.strftime("%Y-%m-%d %H:%M:%S"), finished_at=None,
-                      publishing="pending", last_result=None, error=None)
+                      publishing="not_published", last_result=None, error=None)
         for agent in _AGENTS:
             agent["state"] = "active" if agent["name"] == "ORCHESTRATOR" else "standby"
     _event("Pipeline started. Progress is derived from observed output, not simulated.")
@@ -110,19 +109,20 @@ def _run_pipeline() -> None:
         writer = _LogWriter()
         with redirect_stdout(writer), redirect_stderr(writer):
             plan, json_path, md_path = run_pipeline(load_config())
-        enabled = bool(plan.get("publishing_enabled", False))
+        # This pipeline builds a plan and may prepare local media. It does not
+        # call the YouTube upload API, so configuration alone must never imply
+        # that a public upload is enabled or completed.
         with _LOCK:
             _STATE.update(
-                status="completed", progress=100, phase="Pipeline execution completed",
+                status="completed", progress=100, phase="Planning pipeline completed",
                 finished_at=time.strftime("%Y-%m-%d %H:%M:%S"),
-                publishing="enabled_by_pipeline" if enabled else "not_published",
+                publishing="not_published",
                 last_result={"collected_count": plan.get("collected_count"),
                              "accepted_count": plan.get("accepted_count"),
                              "json_report": str(json_path), "markdown_report": str(md_path)},
             )
         _event("Pipeline execution completed. This does not imply a public YouTube upload.", "success")
-        if not enabled:
-            _event("Publishing is disabled or gated; no public upload is claimed.", "warning")
+        _event("This pipeline run does not perform a YouTube upload. No public upload is claimed.", "warning")
     except Exception as exc:
         with _LOCK:
             _STATE.update(status="failed", phase="Pipeline error",
@@ -140,7 +140,7 @@ _PAGE = r"""<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta nam
 header{padding:22px 5vw;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:16px;align-items:center}h1{font-size:20px;letter-spacing:3px;color:var(--green);margin:0}small,.muted{color:var(--muted)}.wrap{max-width:1400px;margin:auto;padding:24px 5vw}.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}.panel{background:linear-gradient(145deg,#0b191d,#071014);border:1px solid var(--line);border-radius:10px;padding:18px;box-shadow:0 0 24px #00f5a008}.wide{grid-column:span 8}.side{grid-column:span 4}.third{grid-column:span 4}.full{grid-column:span 12}.metric{font-size:30px;color:var(--green);margin:8px 0}.bar{height:10px;background:#10272b;border-radius:8px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--green),var(--cyan));transition:width .4s}.agents{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.agent{border:1px solid #14343a;border-radius:7px;padding:10px}.agent b{display:block;color:var(--cyan);font-size:12px}.agent span{color:var(--muted);font-size:11px}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#456;margin-right:7px}.active .dot{background:var(--green);box-shadow:0 0 10px var(--green)}button{background:#06352b;border:1px solid var(--green);color:var(--green);padding:12px 18px;border-radius:6px;font:inherit;cursor:pointer}button:disabled{opacity:.4;cursor:not-allowed}.logs{height:330px;overflow:auto;background:#03090b;border:1px solid #102a2e;padding:12px;border-radius:6px}.log{padding:5px 0;border-bottom:1px solid #0c1b1e;overflow-wrap:anywhere}.time{color:#547879}.error{color:var(--red)}.success{color:var(--green)}.warning{color:#ffc66d}.status{color:var(--cyan)}footer{padding:22px;color:var(--muted);font-size:11px;text-align:center}@media(max-width:800px){.wide,.side,.third{grid-column:span 12}.agents{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}}
 </style></head><body><header><div><h1>BQI.P11 // AUTONOMOUS VIDEO FACTORY</h1><small>NEURAL OPERATIONS CENTER • LOCAL CONTROL NODE</small></div><div id="clock" class="muted">SYSTEM ONLINE</div></header><main class="wrap"><div class="grid">
 <section class="panel wide"><small>PIPELINE EXECUTION</small><div class="metric" id="progress">0%</div><div class="bar"><i id="bar"></i></div><p id="phase" class="status">Standby</p><small id="runstate">STATUS: IDLE</small><p style="margin-top:18px"><button id="run" onclick="startRun()">▶ START PRODUCTION PIPELINE</button></p></section>
-<section class="panel side"><small>MISSION CONTROL</small><p>Project: <b>BQI.P11</b></p><p>Source: <b>Douyin only</b></p><p>Publishing: <b id="publishing">NOT STARTED</b></p><p class="muted">Public upload remains gated by source authorization, QC, credentials and workflow policy.</p></section>
+<section class="panel side"><small>MISSION CONTROL</small><p>Project: <b>BQI.P11</b></p><p>Source: <b>Douyin only</b></p><p>Publishing: <b id="publishing">NOT STARTED</b></p><p class="muted">This pipeline currently prepares plans/media only. It does not upload to YouTube.</p></section>
 <section class="panel full"><small>AGENT DEPARTMENT // LIVE STATUS</small><div id="agents" class="agents" style="margin-top:14px"></div></section>
 <section class="panel full"><small>LIVE SYSTEM EVENT STREAM</small><div id="logs" class="logs" style="margin-top:12px"></div></section>
 <section class="panel third"><small>LAST RUN STARTED</small><p id="started" class="status">—</p></section><section class="panel third"><small>LAST RUN FINISHED</small><p id="finished" class="status">—</p></section><section class="panel third"><small>ERROR / DIAGNOSTICS</small><p id="error" class="muted">No active errors</p></section>
@@ -169,9 +169,18 @@ class Handler(BaseHTTPRequestHandler):
         if urlparse(self.path).path != "/api/run":
             self._send(404, b'{"error":"not found"}', "application/json"); return
         with _LOCK:
-            if _STATE["status"] == "running":
+            if _STATE["status"] in {"starting", "running"}:
                 self._send(409, b'{"error":"pipeline already running"}', "application/json"); return
-        threading.Thread(target=_run_pipeline, daemon=True).start()
+            _STATE.update(status="starting", progress=0, phase="Queued",
+                          error=None, publishing="not_published")
+        try:
+            threading.Thread(target=_run_pipeline, daemon=True).start()
+        except Exception as exc:
+            with _LOCK:
+                _STATE.update(status="failed", phase="Could not start worker",
+                              error=f"{type(exc).__name__}: {exc}")
+            self._send(500, json.dumps({"error": str(exc)}).encode(), "application/json")
+            return
         self._send(202, b'{"accepted":true}', "application/json")
     def log_message(self, fmt: str, *args) -> None:
         return
