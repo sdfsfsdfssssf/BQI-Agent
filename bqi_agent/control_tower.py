@@ -129,7 +129,7 @@ def _inspect_release_outputs(output_dir, run_started_epoch: float) -> dict:
                 source_id = str(source_meta.get("video_id") or "").strip()
                 source_hash = str(source_meta.get("sha256") or "").strip().casefold()
                 if (str(source_meta.get("platform") or "").strip().casefold() != "douyin"
-                        or not re.fullmatch(r"\\d{8,30}", source_id)
+                        or not re.fullmatch(r"\d{8,30}", source_id)
                         or not re.fullmatch(r"[a-f0-9]{64}", source_hash)
                         or source_meta.get("production_use_approved") is not True):
                     raise ValueError(f"{label}: nguồn không có ID/hash Douyin hợp lệ hoặc chưa được duyệt sử dụng.")
