@@ -483,62 +483,77 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
     else:
         top_idea = production_plan["ideas"][0]
         evidence = top_idea.get("scripts", {}).get("source_evidence") or {}
-        try:
-            long_evidence = evidence.get("long_video_source") if isinstance(evidence, dict) else None
-            short_evidence = evidence.get("short_video_source") if isinstance(evidence, dict) else None
-            if not isinstance(long_evidence, dict) or not isinstance(short_evidence, dict):
-                raise RuntimeError("Thiếu hai gói nguồn độc lập đã được xác minh.")
-            long_url = str(long_evidence.get("source_url", "")).strip().rstrip("/")
-            short_url = str(short_evidence.get("source_url", "")).strip().rstrip("/")
-            if not long_url or not short_url or long_url.casefold() == short_url.casefold():
-                raise RuntimeError("Video dài và Short bắt buộc dùng hai URL nguồn khác nhau.")
-            for video_format, source_evidence in (("long", long_evidence), ("short", short_evidence)):
-                source_meta = download_source_video(
-                    source_evidence, output_dir / "production" / f"idea-{int(top_idea['rank']):02d}" / video_format / "source"
-                )
-                _validate_downloaded_source(source_meta, source_evidence)
-                print(f"{source_meta['platform']} source identity and SHA-256 verified for {video_format}: {source_meta['local_path']} ({source_meta['file_size_bytes']} bytes)")
-                voice = synthesize_plan_item(json_path, int(top_idea["rank"]), video_format)
-                subtitle = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}.srt"
-                target = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}" / f"preview-{video_format}.mp4"
-                rendered = render_source_video(source_meta["local_path"], voice, subtitle, target, video_format)
-                report = save_video_qc(rendered, video_format)
-                manifest_path = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}-manifest.json"
-                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-                manifest.update({
-                    "source_video_metadata": source_meta,
-                    "source_url": source_evidence.get("source_url"),
-                    "source_platform": source_meta["platform"],
-                    "render_status": "original_source_video_edited_with_vietnamese_voice",
-                    "preview_file": str(rendered),
-                    "audio_included": True,
-                    "subtitle_sidecar": str(subtitle),
-                    "subtitle_size_bytes": subtitle.stat().st_size,
-                    "subtitle_sha256": hashlib.sha256(subtitle.read_bytes()).hexdigest(),
-                    "voice_file": str(voice),
-                    "voice_size_bytes": Path(voice).stat().st_size,
-                    "voice_sha256": hashlib.sha256(Path(voice).read_bytes()).hexdigest(),
-                    "publishing_status": "pending_release_audit",
-                    "render_style": "original_source_video + Vietnamese voice-over + embedded subtitles",
-                    "source_subtitle_cleanup": (
-                        {
-                            "mode": "manual_delogo_mask",
-                            "normalized_region": os.environ.get("BQI_SOURCE_SUBTITLE_REGION", "").strip(),
-                            "note": "Vùng phụ đề được làm mờ nội suy theo tọa độ do người vận hành cung cấp; cần kiểm tra hình ảnh thủ công."
-                        }
-                        if os.environ.get("BQI_SOURCE_SUBTITLE_REGION", "").strip()
-                        else {
-                            "mode": "not_configured",
-                            "note": "Phụ đề cháy sẵn trong hình có thể vẫn còn; technical QC không tự phát hiện OCR."
-                        }
-                    ),
-                })
-                manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-                print(f"Source video technical QC {video_format}: {report['passed_preview_technical_qc']}")
-        except Exception as exc:
-                reason = f"{type(exc).__name__}: {exc}"
-                print(f"PRODUCTION BLOCKED: source download/edit failed: {reason}")
-                for video_format in ("long", "short"):
+        long_evidence = evidence.get("long_video_source") if isinstance(evidence, dict) else None
+        short_evidence = evidence.get("short_video_source") if isinstance(evidence, dict) else None
+        if not isinstance(long_evidence, dict) or not isinstance(short_evidence, dict):
+            raise RuntimeError("Thiếu hai gói nguồn độc lập đã được xác minh.")
+        long_url = str(long_evidence.get("source_url", "")).strip().rstrip("/")
+        short_url = str(short_evidence.get("source_url", "")).strip().rstrip("/")
+        if not long_url or not short_url or long_url.casefold() == short_url.casefold():
+            raise RuntimeError("Video dài và Short bắt buộc dùng hai URL nguồn khác nhau.")
+
+        def produce_format(video_format: str, source_evidence: dict[str, Any]) -> dict[str, Any]:
+            """Produce one isolated format track; Long and Short use separate workspaces."""
+            rank = int(top_idea["rank"])
+            workspace = output_dir / "production" / f"idea-{rank:02d}" / video_format
+            source_meta = download_source_video(source_evidence, workspace / "source")
+            _validate_downloaded_source(source_meta, source_evidence)
+            print(f"{source_meta['platform']} source identity and SHA-256 verified for {video_format}: {source_meta['local_path']} ({source_meta['file_size_bytes']} bytes)")
+            voice = synthesize_plan_item(json_path, rank, video_format)
+            subtitle = output_dir / "production" / f"idea-{rank:02d}-{video_format}.srt"
+            target = workspace / f"preview-{video_format}.mp4"
+            rendered = render_source_video(source_meta["local_path"], voice, subtitle, target, video_format)
+            report = save_video_qc(rendered, video_format)
+            manifest_path = output_dir / "production" / f"idea-{rank:02d}-{video_format}-manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest.update({
+                "source_video_metadata": source_meta,
+                "source_url": source_evidence.get("source_url"),
+                "source_platform": source_meta["platform"],
+                "render_status": "original_source_video_edited_with_vietnamese_voice",
+                "preview_file": str(rendered),
+                "audio_included": True,
+                "subtitle_sidecar": str(subtitle),
+                "subtitle_size_bytes": subtitle.stat().st_size,
+                "subtitle_sha256": hashlib.sha256(subtitle.read_bytes()).hexdigest(),
+                "voice_file": str(voice),
+                "voice_size_bytes": Path(voice).stat().st_size,
+                "voice_sha256": hashlib.sha256(Path(voice).read_bytes()).hexdigest(),
+                "publishing_status": "pending_release_audit",
+                "render_style": "original_source_video + Vietnamese voice-over + embedded subtitles",
+                "source_subtitle_cleanup": (
+                    {
+                        "mode": "manual_delogo_mask",
+                        "normalized_region": os.environ.get("BQI_SOURCE_SUBTITLE_REGION", "").strip(),
+                        "note": "Vùng phụ đề được làm mờ nội suy theo tọa độ do người vận hành cung cấp; cần kiểm tra hình ảnh thủ công."
+                    }
+                    if os.environ.get("BQI_SOURCE_SUBTITLE_REGION", "").strip()
+                    else {
+                        "mode": "not_configured",
+                        "note": "Phụ đề cháy sẵn trong hình có thể vẫn còn; technical QC không tự phát hiện OCR."
+                    }
+                ),
+            })
+            manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+            print(f"Source video technical QC {video_format}: {report['passed_preview_technical_qc']}")
+            return {"format": video_format, "status": "completed", "preview_file": str(rendered)}
+
+        # These two tracks have independent source IDs, workspaces, manifests,
+        # voice files and render targets, so they can safely run concurrently.
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+        tracks = {"long": long_evidence, "short": short_evidence}
+        with ThreadPoolExecutor(max_workers=2, thread_name_prefix="bqi-format") as executor:
+            futures = {
+                executor.submit(produce_format, video_format, source_evidence): video_format
+                for video_format, source_evidence in tracks.items()
+            }
+            for future in as_completed(futures):
+                video_format = futures[future]
+                try:
+                    future.result()
+                except Exception as exc:
+                    reason = f"{type(exc).__name__}: {exc}"
+                    print(f"PRODUCTION BLOCKED ({video_format}): source download/edit failed: {reason}")
                     manifest_path = output_dir / "production" / f"idea-{int(top_idea['rank']):02d}-{video_format}-manifest.json"
                     if manifest_path.is_file():
                         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
