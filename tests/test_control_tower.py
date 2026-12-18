@@ -43,6 +43,40 @@ class ControlTowerTests(unittest.TestCase):
             control_tower._EVENTS[:] = self.original_events
             control_tower._AGENTS[:] = self.original_agents
 
+    def test_dashboard_exposes_release_audit_readiness_separately(self):
+        self.assertIn('id="auditStatus"', control_tower._PAGE)
+        self.assertIn('id="privateReady"', control_tower._PAGE)
+        self.assertIn('id="publicReady"', control_tower._PAGE)
+        self.assertIn('result.release_audit', control_tower._PAGE)
+        self.assertIn('_run_release_audit(json_path)', control_tower.__dict__.get("_run_pipeline").__code__.co_names)
+
+    def test_release_audit_helper_persists_and_returns_both_report_paths(self):
+        from unittest.mock import patch
+        from scripts import release_audit
+
+        expected = {
+            "status": "blocked",
+            "publish_private_ready": False,
+            "publish_public_ready": False,
+            "reasons": ["missing source approval"],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            plan_path = Path(tmp) / "plan-test.json"
+            plan_path.write_text("{}", encoding="utf-8")
+            json_path = Path(tmp) / "release-readiness.json"
+            markdown_path = Path(tmp) / "release-readiness.md"
+            with patch.object(release_audit, "build_release_audit", return_value=expected) as build, \\
+                 patch.object(release_audit, "write_report", return_value=(json_path, markdown_path)) as write:
+                result = control_tower._run_release_audit(plan_path)
+
+        self.assertEqual(result["status"], "blocked")
+        self.assertFalse(result["publish_private_ready"])
+        self.assertFalse(result["publish_public_ready"])
+        self.assertEqual(result["json_report"], str(json_path))
+        self.assertEqual(result["markdown_report"], str(markdown_path))
+        build.assert_called_once()
+        write.assert_called_once_with(expected, output_dir=Path(tmp))
+
     def test_dashboard_discloses_that_it_does_not_upload(self):
         self.assertIn("VIP Operations Center", control_tower._PAGE)
         self.assertIn("hai nhánh sản xuất Long và Short hiện chạy song song", control_tower._PAGE)
