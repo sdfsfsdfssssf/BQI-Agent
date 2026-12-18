@@ -12,7 +12,7 @@ def source(url, title="Câu chuyện có tình tiết bất ngờ", speaker="Nh�
     return {
         "source_url": url,
         "platform": "Douyin",
-        "source_video_id": re.search(r"/video/(\\d+)", url).group(1),
+        "source_video_id": re.search(r"/video/(\d+)", url).group(1),
         "source_sha256": hashlib.sha256(url.encode()).hexdigest(),
         "source_language": "zh-CN",
         "working_title_vi": title,
