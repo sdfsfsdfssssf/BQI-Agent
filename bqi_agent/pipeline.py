@@ -502,6 +502,18 @@ def save_plan(plan: dict[str, Any], produce: bool = True) -> tuple[Path, Path]:
                     "voice_file": str(voice),
                     "publishing_status": "pending_release_audit",
                     "render_style": "original_source_video + Vietnamese voice-over + embedded subtitles",
+                    "source_subtitle_cleanup": (
+                        {
+                            "mode": "manual_delogo_mask",
+                            "normalized_region": os.environ.get("BQI_SOURCE_SUBTITLE_REGION", "").strip(),
+                            "note": "Vùng phụ đề được làm mờ nội suy theo tọa độ do người vận hành cung cấp; cần kiểm tra hình ảnh thủ công."
+                        }
+                        if os.environ.get("BQI_SOURCE_SUBTITLE_REGION", "").strip()
+                        else {
+                            "mode": "not_configured",
+                            "note": "Phụ đề cháy sẵn trong hình có thể vẫn còn; technical QC không tự phát hiện OCR."
+                        }
+                    ),
                 })
                 manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
                 print(f"Source video technical QC {video_format}: {report['passed_preview_technical_qc']}")
