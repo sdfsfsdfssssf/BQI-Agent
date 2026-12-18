@@ -446,7 +446,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
     def do_GET(self) -> None:
-            if not _request_is_local(self.headers):
+        if not _request_is_local(self.headers):
             self._send(421, b'{"error":"host not allowed"}', "application/json")
             return
         path = urlparse(self.path).path
