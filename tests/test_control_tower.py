@@ -50,6 +50,8 @@ class ControlTowerTests(unittest.TestCase):
         self.assertIn("Không tự đăng YouTube", control_tower._PAGE)
         self.assertIn("publishing", control_tower._PAGE)
         self.assertIn("Parallel department lanes", control_tower._PAGE)
+        self.assertIn("Parallel worker execution", control_tower._PAGE)
+        self.assertIn("workerGrid", control_tower._PAGE)
 
     def test_observed_stage_updates_progress_only_during_run(self):
         with control_tower._LOCK:
@@ -71,6 +73,21 @@ class ControlTowerTests(unittest.TestCase):
 
     def test_snapshot_has_eight_department_lanes(self):
         self.assertEqual(len(control_tower._snapshot()["agents"]), 8)
+
+    def test_worker_report_is_exposed_to_dashboard_snapshot(self):
+        from types import SimpleNamespace
+        with control_tower._LOCK:
+            control_tower._STATE["workers"] = {}
+        control_tower._report_worker(SimpleNamespace(
+            task_id="long", status="running", attempts=1, error=None
+        ))
+        snapshot = control_tower._snapshot()
+        self.assertEqual(snapshot["workers"]["long"]["status"], "running")
+        self.assertEqual(snapshot["workers"]["long"]["attempts"], 1)
+        engineer = next(a for a in snapshot["agents"] if a["name"] == "VIDEO ENGINEER")
+        self.assertEqual(engineer["state"], "active")
+        with control_tower._LOCK:
+            control_tower._STATE["workers"] = {}
 
 
     def test_pipeline_without_fresh_rendered_pair_is_reported_blocked(self):
