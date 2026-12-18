@@ -116,8 +116,9 @@ def _inspect_release_outputs(output_dir, run_started_epoch: float) -> dict:
                 qc_path = preview.with_suffix(".qc.json")
                 if (manifest.get("render_status") != "original_source_video_edited_with_vietnamese_voice"
                         or not preview.is_file() or preview.stat().st_size == 0
-                        or not qc_path.is_file()):
-                    raise ValueError(f"{label}: thiếu MP4 mới hoặc trạng thái render/QC")
+                        or preview.stat().st_mtime < run_started_epoch
+                        or not qc_path.is_file() or qc_path.stat().st_mtime < run_started_epoch):
+                    raise ValueError(f"{label}: thiếu MP4/QC mới của lần chạy hiện tại hoặc trạng thái render không hợp lệ")
                 qc = json.loads(qc_path.read_text(encoding="utf-8"))
                 if qc.get("passed_preview_technical_qc") is not True:
                     raise ValueError(f"{label}: technical QC chưa đạt")
@@ -131,6 +132,11 @@ def _inspect_release_outputs(output_dir, run_started_epoch: float) -> dict:
                 valid_pair = False
                 break
         if valid_pair:
+            long_preview = candidate["long"]["preview_file"]
+            short_preview = candidate["short"]["preview_file"]
+            if long_preview == short_preview:
+                errors.append("long/short: hai manifest trỏ cùng một tệp MP4; cặp đầu ra không độc lập.")
+                continue
             return {"status": "ready_for_human_release_review", "formats": candidate, "errors": []}
     return {
         "status": "blocked_no_verified_long_short_pair",
@@ -141,6 +147,7 @@ def _inspect_release_outputs(output_dir, run_started_epoch: float) -> dict:
 
 
 def _run_pipeline() -> None:
+    run_started_epoch = time.time()
     with _LOCK:
         _STATE.update(status="running", progress=1, phase="Initializing pipeline",
                       started_at=time.strftime("%Y-%m-%d %H:%M:%S"), finished_at=None,
