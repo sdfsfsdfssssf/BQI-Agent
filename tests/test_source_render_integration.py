@@ -26,8 +26,8 @@ class SourceRenderFFmpegIntegrationTests(unittest.TestCase):
             voice = root / "vietnamese-voice.wav"
             subtitles = root / "vietnamese.srt"
             subtitles.write_text(
-                "1\\n00:00:00,000 --> 00:00:02,000\\nXin chào\\n\\n"
-                "2\\n00:00:02,000 --> 00:00:04,000\\nViệt Nam\\n",
+                "1\n00:00:00,000 --> 00:00:02,000\nXin chào\n\n"
+                "2\n00:00:02,000 --> 00:00:04,000\nViệt Nam\n",
                 encoding="utf-8",
             )
             # Synthetic fixture media tests the real FFmpeg graph; it is not a production source.
