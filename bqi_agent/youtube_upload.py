@@ -139,7 +139,7 @@ def upload_approved_plan_item(plan_path: str | Path, rank: int, video_format: st
         and source_path.is_file()
         and source_path.stat().st_size > 0
     ):
-        raise RuntimeError("Chặn upload: video nguồn Douyin không khớp URL/ID đã duyệt hoặc thiếu căn cứ quyền tải/sử dụng hợp lệ.")
+        raise RuntimeError("Chặn upload: thiếu video nguồn thực tế Douyin khớp URL/ID đã duyệt hoặc căn cứ quyền tải/sử dụng hợp lệ.")
     video = Path(video_path)
     qc_path = video.with_suffix(".qc.json")
     if not qc_path.is_file():
