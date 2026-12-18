@@ -15,6 +15,9 @@ on:
       - "tests/test_source_adaptation.py"
       - "tests/test_source_downloader.py"
       - "tests/test_source_render.py"
+      - "tests/test_source_subtitles.py"
+      - "tests/test_render_assembly.py"
+      - "tests/test_media_qc.py"
       - "tests/test_transcribe_source_intake.py"
       - "tests/test_prepare_dubbing_cues.py"
       - "tests/test_voice.py"
@@ -63,6 +66,9 @@ jobs:
           python -m unittest discover -s tests -p 'test_douyin_source_intake.py' -v
           python -m unittest discover -s tests -p 'test_source_downloader.py' -v
           python -m unittest discover -s tests -p 'test_source_render.py' -v
+          python -m unittest discover -s tests -p 'test_media_qc.py' -v
+          python -m unittest discover -s tests -p 'test_render_assembly.py' -v
+          python -m unittest discover -s tests -p 'test_source_subtitles.py' -v
           python -m unittest discover -s tests -p 'test_transcribe_source_intake.py' -v
           python -m unittest discover -s tests -p 'test_prepare_dubbing_cues.py' -v
           python -m unittest discover -s tests -p 'test_build_source_evidence_review.py' -v
