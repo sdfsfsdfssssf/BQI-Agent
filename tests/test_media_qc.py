@@ -40,6 +40,7 @@ class MediaQCTests(unittest.TestCase):
             self.assertEqual(report["file_size_bytes"], video.stat().st_size)
             self.assertEqual(report["sha256"], hashlib.sha256(video.read_bytes()).hexdigest())
             self.assertEqual(report["subtitle_duration_seconds"], 48.5)
+            self.assertTrue(report["checks"]["resolution_matches_render_target"])
             self.assertTrue(report["checks"]["audio_duration_matches_video"])
             self.assertTrue(report["checks"]["subtitle_duration_matches_video"])
 
@@ -62,6 +63,20 @@ class MediaQCTests(unittest.TestCase):
             self.assertFalse(report["checks"]["has_embedded_subtitles"])
             self.assertFalse(report["checks"]["subtitle_duration_matches_video"])
 
+
+    def test_short_below_render_target_resolution_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = Path(tmp) / "short.mp4"
+            video.write_bytes(b"mp4")
+            payload = {"streams": [{"codec_type": "video", "codec_name": "h264", "width": 720, "height": 1280}], "format": {"duration": "10"}}
+            class Result:
+                returncode = 0
+                stderr = ""
+                stdout = json.dumps(payload)
+            with patch("bqi_agent.media_qc.subprocess.run", return_value=Result()):
+                report = inspect_video(video, "short")
+            self.assertFalse(report["checks"]["resolution_matches_render_target"])
+            self.assertFalse(report["passed_preview_technical_qc"])
 
 if __name__ == "__main__":
     unittest.main()
