@@ -371,12 +371,29 @@ async function startRun(){const b=document.getElementById("run");b.disabled=true
 setInterval(refresh,1500);setInterval(()=>document.getElementById("clock").textContent=new Date().toLocaleString("vi-VN"),1000);refresh();
 </script></body></html>"""
 
+_ALLOWED_LOCAL_HOSTS = {"127.0.0.1:8765", "localhost:8765"}
+_ALLOWED_LOCAL_ORIGINS = {"http://127.0.0.1:8765", "http://localhost:8765"}
+
+def _request_is_local(headers) -> bool:
+    """Reject unexpected Host headers and cross-origin browser requests."""
+    host = str(headers.get("Host", "")).strip().lower()
+    if host not in _ALLOWED_LOCAL_HOSTS:
+        return False
+    origin = headers.get("Origin")
+    if origin is not None and str(origin).rstrip("/").lower() not in _ALLOWED_LOCAL_ORIGINS:
+        return False
+    return True
+
+
 class Handler(BaseHTTPRequestHandler):
     def _send(self, code: int, body: bytes, content_type: str) -> None:
         self.send_response(code); self.send_header("Content-Type", content_type)
         self.send_header("Cache-Control", "no-store"); self.send_header("Content-Length", str(len(body)))
         self.end_headers(); self.wfile.write(body)
     def do_GET(self) -> None:
+        if not _request_is_local(self.headers):
+            self._send(421, b'{"error":"local host required"}', "application/json")
+            return
         path = urlparse(self.path).path
         if path == "/":
             self._send(200, _PAGE.encode(), "text/html; charset=utf-8")
@@ -385,6 +402,9 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._send(404, b'{"error":"not found"}', "application/json")
     def do_POST(self) -> None:
+        if not _request_is_local(self.headers):
+            self._send(421, b'{"error":"same-origin localhost request required"}', "application/json")
+            return
         if urlparse(self.path).path != "/api/run":
             self._send(404, b'{"error":"not found"}', "application/json"); return
         with _LOCK:
