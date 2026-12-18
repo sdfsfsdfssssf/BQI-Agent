@@ -559,6 +559,16 @@ class ControlTowerTests(unittest.TestCase):
         self.assertIn('function unlockAdmin()', control_tower._PAGE)
         self.assertIn('Authorization', control_tower._PAGE)
 
+    def test_admin_authorization_requires_configured_constant_time_bearer_token(self):
+        from unittest.mock import patch
+
+        with patch.object(control_tower, "ADMIN_TOKEN", "test-admin-secret"):
+            self.assertTrue(control_tower._authorized_admin({"Authorization": "Bearer test-admin-secret"}))
+            self.assertFalse(control_tower._authorized_admin({"Authorization": "Bearer wrong"}))
+            self.assertFalse(control_tower._authorized_admin({}))
+        with patch.object(control_tower, "ADMIN_TOKEN", ""):
+            self.assertFalse(control_tower._authorized_admin({"Authorization": "Bearer anything"}))
+
     def test_public_snapshot_redacts_paths_errors_and_event_logs(self):
         with control_tower._LOCK:
             control_tower._STATE.update(
