@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
@@ -55,6 +56,8 @@ def _source_evidence_ready(item: dict[str, Any]) -> bool:
             and source.get("download_authorized") is True
             and len(str(source.get("download_authorization_basis", "")).strip()) >= 8
             and 10 <= len(str(source.get("working_title_vi", "")).strip()) <= 90
+            and bool(re.fullmatch(r"\\d{8,30}", str(source.get("source_video_id", "")).strip()))
+            and bool(re.fullmatch(r"[a-fA-F0-9]{64}", str(source.get("source_sha256", "")).strip()))
             and source.get("human_visual_reviewed") is True
             and isinstance(segments, list) and len(segments) >= 6
             and all(isinstance(segment, dict) and all(bool(str(segment.get(field, "")).strip())
@@ -68,8 +71,11 @@ def _source_evidence_ready(item: dict[str, Any]) -> bool:
     long_media = str(long_source.get("media_download_url", "")).strip().rstrip("/")
     short_media = str(short_source.get("media_download_url", "")).strip().rstrip("/")
     distinct_media = not (long_media and short_media and long_media.casefold() == short_media.casefold())
+    distinct_ids = str(long_source.get("source_video_id", "")).strip() != str(short_source.get("source_video_id", "")).strip()
+    distinct_hashes = str(long_source.get("source_sha256", "")).casefold() != str(short_source.get("source_sha256", "")).casefold()
     return bool(long_url and short_url and long_url.casefold() != short_url.casefold()
-                and distinct_media and valid(long_source) and valid(short_source))
+                and distinct_ids and distinct_hashes and distinct_media
+                and valid(long_source) and valid(short_source))
 
 
 def _load_external_source_evidence() -> list[dict[str, Any]] | None:
