@@ -522,5 +522,35 @@ class ControlTowerTests(unittest.TestCase):
         self.assertEqual(result["status"], "blocked_no_verified_long_short_pair")
         self.assertTrue(any("kịch bản" in error for error in result["errors"]))
 
+    def test_public_snapshot_redacts_paths_errors_and_event_logs(self):
+        with control_tower._LOCK:
+            control_tower._STATE.update(
+                status="failed",
+                error="Traceback at /srv/private/token.json",
+                last_result={
+                    "pipeline_execution": "completed",
+                    "accepted_count": 2,
+                    "source_evidence_count": 2,
+                    "json_report": "/srv/private/report.json",
+                    "production": {"status": "blocked", "formats": {"long": {"preview_file": "/srv/private/video.mp4"}}},
+                    "release_audit": {
+                        "status": "blocked",
+                        "publish_private_ready": False,
+                        "publish_public_ready": False,
+                        "reasons": ["/srv/private/secret.json"],
+                    },
+                },
+            )
+            control_tower._EVENTS[:] = [{"time": "12:00:00", "level": "error", "message": "secret /srv/private/token"}]
+        public = control_tower._public_snapshot()
+        serialized = json.dumps(public)
+        self.assertTrue(public["read_only"])
+        self.assertEqual(public["error"], "Có lỗi trong lần chạy gần nhất.")
+        self.assertEqual(public["last_result"]["production"]["status"], "blocked")
+        self.assertEqual(public["last_result"]["release_audit"]["reasons"], [])
+        self.assertEqual(public["events"], [])
+        self.assertNotIn("/srv/private", serialized)
+        self.assertNotIn("token.json", serialized)
+
 if __name__ == "__main__":
     unittest.main()
