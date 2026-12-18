@@ -1,0 +1,46 @@
+name: BQI Release Gate Tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "bqi_agent/youtube_upload.py"
+      - "bqi_agent/release_selection.py"
+      - "bqi_agent/upload_ledger.py"
+      - "scripts/publish_daily.py"
+      - "scripts/release_audit.py"
+      - "tests/test_youtube_upload.py"
+      - "tests/test_publish_daily.py"
+      - "tests/test_release_audit.py"
+      - ".github/workflows/release-gate-tests.yml"
+  pull_request:
+    paths:
+      - "bqi_agent/youtube_upload.py"
+      - "bqi_agent/release_selection.py"
+      - "bqi_agent/upload_ledger.py"
+      - "scripts/publish_daily.py"
+      - "scripts/release_audit.py"
+      - "tests/test_youtube_upload.py"
+      - "tests/test_publish_daily.py"
+      - "tests/test_release_audit.py"
+      - ".github/workflows/release-gate-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  release-gate-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install runtime dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Test Douyin source and upload gates
+        run: |
+          python -m unittest discover -s tests -p 'test_youtube_upload.py' -v
+          python -m unittest discover -s tests -p 'test_publish_daily.py' -v
+          python -m unittest discover -s tests -p 'test_release_audit.py' -v
