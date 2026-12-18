@@ -5,6 +5,8 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+
+import numpy as np
 from pathlib import Path
 from unittest.mock import patch
 
@@ -67,6 +69,18 @@ class SourceRenderFFmpegIntegrationTests(unittest.TestCase):
                     streams = json.loads(probe.stdout)["streams"]
                     self.assertEqual(sum(s.get("codec_type") == "audio" for s in streams), 1)
                     self.assertTrue(any(s.get("codec_type") == "subtitle" for s in streams))
+                    decoded = subprocess.run(
+                        ["ffmpeg", "-v", "error", "-i", str(rendered), "-vn", "-ac", "1",
+                         "-ar", "44100", "-f", "f32le", "pipe:1"],
+                        capture_output=True, timeout=30, check=True,
+                    ).stdout
+                    samples = np.frombuffer(decoded, dtype=np.float32)
+                    self.assertGreater(len(samples), 44100)
+                    window = samples[44100:88200]
+                    spectrum = np.abs(np.fft.rfft(window))
+                    frequencies = np.fft.rfftfreq(len(window), d=1 / 44100)
+                    dominant_frequency = frequencies[int(np.argmax(spectrum))]
+                    self.assertAlmostEqual(dominant_frequency, 880.0, delta=15.0)
 
 
 if __name__ == "__main__":
