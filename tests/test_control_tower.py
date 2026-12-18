@@ -74,18 +74,40 @@ class ControlTowerTests(unittest.TestCase):
     def test_snapshot_has_eight_department_lanes(self):
         self.assertEqual(len(control_tower._snapshot()["agents"]), 8)
 
-    def test_worker_report_is_exposed_to_dashboard_snapshot(self):
+    def test_worker_report_maps_concurrent_stages_to_their_departments(self):
         from types import SimpleNamespace
         with control_tower._LOCK:
             control_tower._STATE["workers"] = {}
-        control_tower._report_worker(SimpleNamespace(
-            task_id="long", status="running", attempts=1, error=None
-        ))
+
+        def report(task_id, status):
+            control_tower._report_worker(SimpleNamespace(
+                task_id=task_id, status=status, attempts=1, error=None
+            ))
+            return control_tower._snapshot()
+
+        snapshot = report("long_download", "running")
+        self.assertEqual(snapshot["workers"]["long_download"]["status"], "running")
+        self.assertEqual(next(a for a in snapshot["agents"] if a["name"] == "SOURCE AUDITOR")["state"], "active")
+        self.assertEqual(next(a for a in snapshot["agents"] if a["name"] == "VIDEO ENGINEER")["state"], "standby")
+
+        snapshot = report("short_voice", "running")
+        self.assertEqual(next(a for a in snapshot["agents"] if a["name"] == "SOURCE AUDITOR")["state"], "active")
+        self.assertEqual(next(a for a in snapshot["agents"] if a["name"] == "VIETNAMESE VOICE")["state"], "active")
+
+        snapshot = report("long_download", "succeeded")
+        self.assertEqual(next(a for a in snapshot["agents"] if a["name"] == "SOURCE AUDITOR")["state"], "standby")
+        self.assertEqual(next(a for a in snapshot["agents"] if a["name"] == "VIETNAMESE VOICE")["state"], "active")
+
+        snapshot = report("short_render", "running")
+        self.assertEqual(next(a for a in snapshot["agents"] if a["name"] == "VIDEO ENGINEER")["state"], "active")
+        snapshot = report("long_qc_manifest", "running")
+        self.assertEqual(next(a for a in snapshot["agents"] if a["name"] == "QUALITY CONTROL")["state"], "active")
+
+        for task_id in ("short_voice", "short_render", "long_qc_manifest"):
+            report(task_id, "succeeded")
         snapshot = control_tower._snapshot()
-        self.assertEqual(snapshot["workers"]["long"]["status"], "running")
-        self.assertEqual(snapshot["workers"]["long"]["attempts"], 1)
-        engineer = next(a for a in snapshot["agents"] if a["name"] == "VIDEO ENGINEER")
-        self.assertEqual(engineer["state"], "active")
+        for agent_name in ("SOURCE AUDITOR", "VIETNAMESE VOICE", "VIDEO ENGINEER", "QUALITY CONTROL"):
+            self.assertEqual(next(a for a in snapshot["agents"] if a["name"] == agent_name)["state"], "standby")
         with control_tower._LOCK:
             control_tower._STATE["workers"] = {}
 
