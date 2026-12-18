@@ -4,11 +4,11 @@ from __future__ import annotations
 
 Tasks with no unmet dependencies run concurrently. Failed tasks are retried up
 to their configured limit; descendants are skipped, while independent branches
-continue. This module deliberately does not claim that the existing monolithic
-media pipeline has been decomposed into these tasks yet.
+continue. The production pipeline uses this executor for independent Long and
+Short download, voice, render, and quality-control stages.
 """
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from threading import Lock
 from time import monotonic
 from typing import Any, Callable, Iterable
