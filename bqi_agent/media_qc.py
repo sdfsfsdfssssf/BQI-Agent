@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 from pathlib import Path
@@ -67,8 +68,14 @@ def inspect_video(path: str | Path, video_format: str, ffprobe: str = "ffprobe")
         "subtitle_duration_matches_video": subtitle is not None and subtitle_duration > 0 and abs(subtitle_duration - duration) <= 1.5,
         "h264_video": video.get("codec_name") == "h264",
     }
+    digest = hashlib.sha256()
+    with file_path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
     return {
-        "file": str(file_path),
+        "file": str(file_path.resolve()),
+        "file_size_bytes": file_path.stat().st_size,
+        "sha256": digest.hexdigest(),
         "format": video_format,
         "width": width,
         "height": height,
