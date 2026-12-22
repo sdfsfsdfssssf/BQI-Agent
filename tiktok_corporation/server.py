@@ -39,6 +39,7 @@ footer{padding:22px;color:var(--muted);border-top:1px solid var(--line);font-siz
 <section class="metrics" id="metrics"></section>
 <div class="section-title">01 / Executive Board</div><div class="exec ceo" id="ceo"></div><div class="board" id="board"></div>
 <div class="section-title">02 / Departments & Teams</div><div class="depts" id="departments"></div>
+<div class="section-title">03 / Task Command</div><section class="exec" style="min-height:0"><p class="muted">Tác vụ nội bộ: System audit hoặc Department report. Cần BQI_ADMIN_TOKEN được cấu hình trong Render.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><select id="task-kind"><option value="system_audit">System audit</option><option value="department_report">Department report</option></select><input id="admin-token" type="password" placeholder="BQI_ADMIN_TOKEN"><button onclick="queueTask()">QUEUE TASK</button></div><p id="task-message" class="muted"></p><div id="task-list"></div></section><div class="section-title">04 / Agent Registry</div><section class="exec" id="agent-list" style="min-height:0"></section>
 <div class="notice"><b>Operational truth:</b> Đây là bảng điều hành và sơ đồ tổ chức đã khởi tạo. Các AI Agent chưa được kết nối với mô hình AI, chưa chạy tác vụ nền, chưa kết nối tài khoản TikTok và chưa phát sinh doanh thu. Không hiển thị số liệu giả.</div>
 </main><footer>BQI.P11 • Private business system • No automatic public publishing • No unapproved spending</footer>
 <script>
@@ -48,7 +49,10 @@ document.getElementById('metrics').innerHTML=items.map(x=>'<div class="metric"><
 const ceo=c.executive_board.find(x=>x.id==='ceo');document.getElementById('ceo').innerHTML='<div class="brand">CHIEF EXECUTIVE OFFICER</div><div class="title">'+ceo.title+'</div><small>'+ceo.mandate+'</small>';
 document.getElementById('board').innerHTML=c.executive_board.filter(x=>x.id!=='ceo'&&x.id!=='owner').map(x=>'<div class="exec"><div class="brand">'+x.id.toUpperCase()+'</div><div class="title">'+x.title+'</div><small>'+x.mandate+'</small></div>').join('');
 document.getElementById('departments').innerHTML=c.departments.map(d=>'<article class="dept"><h3>'+d.name+'</h3><div class="head">DEPARTMENT HEAD: '+d.head.toUpperCase()+'</div><ul>'+d.teams.map(t=>'<li>'+t+'</li>').join('')+'</ul><div class="kpi">KPI: '+d.kpis.join(' · ')+'</div></article>').join('');
-}boot().catch(e=>{document.body.insertAdjacentHTML('beforeend','<p>Dashboard data unavailable.</p>')});
+}
+async function refreshOps(){try{const [jobs,agents]=await Promise.all([fetch('/api/jobs').then(r=>r.json()),fetch('/api/agents').then(r=>r.json())]);document.getElementById('task-list').innerHTML=jobs.length?jobs.map(j=>'<div style="padding:8px 0;border-top:1px solid #203247"><b>'+j.kind+'</b> · '+j.status+' · '+j.id+(j.result?'<pre>'+JSON.stringify(j.result,null,2)+'</pre>':'')+'</div>').join(''):'<p class="muted">Chưa có tác vụ.</p>';document.getElementById('agent-list').innerHTML=agents.map(a=>'<div style="padding:7px 0;border-bottom:1px solid #203247"><b>'+a.title+'</b> · '+a.department+' · '+a.state+'</div>').join('')}catch(e){}}
+async function queueTask(){const token=document.getElementById('admin-token').value;try{const r=await fetch('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({kind:document.getElementById('task-kind').value,payload:{}})});const j=await r.json();document.getElementById('task-message').textContent=r.ok?'Đã nhận tác vụ '+j.id:(j.error||'Request failed');document.getElementById('admin-token').value='';refreshOps()}catch(e){document.getElementById('task-message').textContent=e.message}}
+refreshOps();setInterval(refreshOps,5000);boot().catch(e=>{document.body.insertAdjacentHTML('beforeend','<p>Dashboard data unavailable.</p>')});
 </script></body></html>"""
 
 class Handler(BaseHTTPRequestHandler):
