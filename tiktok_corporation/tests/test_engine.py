@@ -6,7 +6,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from engine import JobStore, audit_company, execute, export_content_markdown, media_runtime_capabilities
 from ai_provider import complete, status
-from research import discover_trends
+from research import discover_trends, _clean, match_keywords
 from tts_provider import synthesize_vipocket
 
 
@@ -83,6 +83,13 @@ class TaskEngineTests(unittest.TestCase):
         self.assertEqual(result["status"], "source_unavailable")
         self.assertEqual(result["candidate_count"], 0)
         self.assertEqual(len(result["source_errors"]), 1)
+
+    def test_cro_normalizes_feed_whitespace_and_vietnamese_diacritics(self):
+        self.assertEqual(_clean("  phim\\n  Trung\\tQuốc  "), "phim Trung Quốc")
+        self.assertIn("trung quốc", match_keywords("PHIM TRUNG QUỐC đang gây chú ý"))
+        self.assertIn("ngôn tình", match_keywords("Phim NGON TINH mới"))
+        self.assertEqual(match_keywords("kết quả bóng đá hôm nay"), [])
+
 
     def test_unknown_task_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
