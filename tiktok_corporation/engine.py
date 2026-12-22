@@ -56,6 +56,23 @@ class JobStore:
                        (job_id, kind, json.dumps(payload, ensure_ascii=False), stamp, stamp))
         return self.get(job_id)
 
+    def enqueue_scheduled(self, schedule_key, kind, payload):
+        """Atomically record a schedule occurrence and enqueue it at most once."""
+        if kind not in {"system_audit", "department_report"}:
+            raise ValueError("unsupported_scheduled_task_type")
+        job_id = uuid.uuid4().hex[:12]
+        stamp = now()
+        body = json.dumps(payload, ensure_ascii=False)
+        with LOCK, self.connect() as db:
+            db.execute("CREATE TABLE IF NOT EXISTS scheduled_runs (schedule_key TEXT PRIMARY KEY, job_id TEXT NOT NULL, created_at TEXT NOT NULL)")
+            inserted = db.execute("INSERT OR IGNORE INTO scheduled_runs(schedule_key,job_id,created_at) VALUES(?,?,?)",
+                                  (schedule_key, job_id, stamp)).rowcount
+            if not inserted:
+                return None
+            db.execute("INSERT INTO jobs(id,kind,payload,status,created_at,updated_at) VALUES(?,?,?,'queued',?,?)",
+                       (job_id, kind, body, stamp, stamp))
+        return self.get(job_id)
+
     def get(self, job_id):
         with self.connect() as db:
             row = db.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
@@ -159,3 +176,27 @@ class Worker(threading.Thread):
                 # Log only sanitized exception text; never log prompts, API keys, or provider bodies.
                 logger.error("task_failed id=%s kind=%s attempt=%s reason=%s", job["id"], job["kind"], job["attempts"], str(exc)[:160])
                 self.store.fail(job)
+
+
+class DailyScheduler(threading.Thread):
+    """Queues low-cost deterministic governance tasks once per Vietnam calendar day."""
+    def __init__(self, store, hour=9):
+        super().__init__(name="bqi-daily-scheduler", daemon=True)
+        from zoneinfo import ZoneInfo
+        self.store = store
+        self.timezone = ZoneInfo("Asia/Ho_Chi_Minh")
+        self.hour = hour
+        self.stop_event = threading.Event()
+
+    def run(self):
+        while not self.stop_event.is_set():
+            local_now = datetime.now(self.timezone)
+            if local_now.hour >= self.hour:
+                day = local_now.date().isoformat()
+                self.store.enqueue_scheduled(
+                    f"daily:{day}:system_audit", "system_audit",
+                    {"schedule": "daily", "scheduled_date": day, "agent_id": "cto"})
+                self.store.enqueue_scheduled(
+                    f"daily:{day}:department_report", "department_report",
+                    {"schedule": "daily", "scheduled_date": day})
+            self.stop_event.wait(60)
