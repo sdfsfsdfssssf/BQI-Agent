@@ -6,6 +6,7 @@ A separate TikTok-focused corporate control tower, isolated from the legacy YouT
 - Executive board and department charter in `company.json`.
 - Cyberpunk dashboard served by Python standard library.
 - SQLite task queue and background worker with retry policy.
+- Startup recovery requeues interrupted running jobs when retry attempts remain, and marks exhausted jobs failed.
 - Daily Vietnam-time scheduler (default after 09:00) queues a system audit and department report once per calendar day; duplicate enqueue is prevented within the active database.
 - `GET /api/scheduler-status` reports scheduler configuration; scheduled governance tasks do not call the AI provider.
 - Deterministic task handlers: `system_audit`, `department_report`.
