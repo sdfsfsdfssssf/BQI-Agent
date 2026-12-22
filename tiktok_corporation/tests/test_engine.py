@@ -2,8 +2,11 @@ import tempfile
 import unittest
 import sys
 from pathlib import Path
+from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from engine import JobStore, audit_company, execute
+from ai_provider import complete, status
+
 
 class TaskEngineTests(unittest.TestCase):
     def test_system_audit_checks_real_company_charter(self):
@@ -26,6 +29,18 @@ class TaskEngineTests(unittest.TestCase):
             store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
             with self.assertRaises(ValueError):
                 store.enqueue("publish_to_tiktok", {})
+
+    def test_ai_provider_missing_key_fails_closed(self):
+        with patch.dict("os.environ", {}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "ai_provider_not_configured"):
+                complete("hello")
+
+    def test_ai_provider_status_never_exposes_secret(self):
+        with patch.dict("os.environ", {"AI_API_KEY":"secret-value","AI_MODEL":"test-model"}, clear=True):
+            result = status()
+            self.assertTrue(result["configured"])
+            self.assertNotIn("secret-value", str(result))
+
 
 if __name__ == "__main__":
     unittest.main()
