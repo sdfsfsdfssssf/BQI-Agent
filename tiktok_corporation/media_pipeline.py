@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -23,6 +24,69 @@ def asset_path(asset_id: str, kind: str) -> Path:
     return path
 
 
+
+def probe_media(path: Path, ffprobe: str) -> dict:
+    run = subprocess.run(
+        [ffprobe, "-v", "error", "-show_streams", "-show_format", "-of", "json", str(path)],
+        capture_output=True, text=True, timeout=30, check=False
+    )
+    if run.returncode != 0:
+        raise ValueError("media_probe_failed")
+    try:
+        return json.loads(run.stdout)
+    except (TypeError, json.JSONDecodeError):
+        raise ValueError("media_probe_invalid_json")
+
+
+def validate_rendered_media(info: dict) -> dict:
+    streams = info.get("streams") or []
+    video = next((item for item in streams if item.get("codec_type") == "video"), None)
+    audio = next((item for item in streams if item.get("codec_type") == "audio"), None)
+    subtitles = [item for item in streams if item.get("codec_type") == "subtitle"]
+    if not video:
+        raise ValueError("rendered_video_stream_missing")
+    if not audio:
+        raise ValueError("rendered_audio_stream_missing")
+    if subtitles:
+        raise ValueError("rendered_subtitle_stream_present")
+    if (video.get("width"), video.get("height")) != (1080, 1920):
+        raise ValueError("rendered_resolution_invalid")
+    if video.get("codec_name") != "h264":
+        raise ValueError("rendered_video_codec_invalid")
+    if video.get("pix_fmt") != "yuv420p":
+        raise ValueError("rendered_pixel_format_invalid")
+    if audio.get("codec_name") != "aac":
+        raise ValueError("rendered_audio_codec_invalid")
+    try:
+        duration = float((info.get("format") or {}).get("duration", 0))
+        audio_duration = float(audio.get("duration", duration))
+    except (TypeError, ValueError):
+        raise ValueError("rendered_duration_invalid")
+    if duration <= 0.5 or audio_duration <= 0:
+        raise ValueError("rendered_duration_invalid")
+    return {
+        "passed": True, "resolution": "1080x1920", "video_codec": "h264",
+        "pixel_format": "yuv420p", "audio_codec": "aac",
+        "audio_stream_present": True, "subtitle_streams": 0,
+        "duration_seconds": round(duration, 3)
+    }
+
+
+def inspect_rendered_video(job_id: str) -> dict:
+    if not re.fullmatch(r"[a-f0-9]{12}", str(job_id or "")):
+        raise ValueError("invalid_render_job_id")
+    path = (OUTPUT_ROOT / (job_id + ".mp4")).resolve()
+    if path.parent != OUTPUT_ROOT or not path.is_file() or path.stat().st_size <= 0:
+        raise ValueError("rendered_video_not_found")
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        raise RuntimeError("ffprobe_toolchain_unavailable")
+    report = validate_rendered_media(probe_media(path, ffprobe))
+    report["file_size_bytes"] = path.stat().st_size
+    report["video_path"] = str(path)
+    return report
+
+
 def render_vertical_video(payload: dict, job_id: str) -> dict:
     """Combine an uploaded, rights-cleared video and narration audio into a clean 9:16 MP4."""
     evidence = payload.get("rights_evidence") or {}
@@ -40,13 +104,14 @@ def render_vertical_video(payload: dict, job_id: str) -> dict:
     if not ffmpeg or not ffprobe:
         raise RuntimeError("ffmpeg_toolchain_unavailable")
 
-    probe = subprocess.run(
-        [ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_type",
-         "-of", "default=noprint_wrappers=1:nokey=1", str(video)],
-        capture_output=True, text=True, timeout=20, check=False
-    )
-    if probe.returncode != 0 or "video" not in probe.stdout:
+    input_video_info = probe_media(video, ffprobe)
+    if not any(item.get("codec_type") == "video" for item in input_video_info.get("streams", [])):
         raise ValueError("uploaded_asset_is_not_valid_video")
+    input_audio_info = probe_media(audio, ffprobe)
+    if not any(item.get("codec_type") == "audio" for item in input_audio_info.get("streams", [])):
+        raise ValueError("uploaded_narration_is_not_valid_audio")
+    if not re.fullmatch(r"[a-f0-9]{12}", str(job_id or "")):
+        raise ValueError("invalid_render_job_id")
 
     OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
     output = (OUTPUT_ROOT / (job_id + ".mp4")).resolve()
@@ -65,6 +130,11 @@ def render_vertical_video(payload: dict, job_id: str) -> dict:
     if run.returncode != 0 or not output.is_file() or output.stat().st_size == 0:
         output.unlink(missing_ok=True)
         raise RuntimeError("ffmpeg_render_failed")
+    try:
+        technical_qa = validate_rendered_media(probe_media(output, ffprobe))
+    except Exception:
+        output.unlink(missing_ok=True)
+        raise
     return {
         "status": "rendered_not_published",
         "video_path": str(output),
@@ -77,4 +147,5 @@ def render_vertical_video(payload: dict, job_id: str) -> dict:
         "publishable": False,
         "publication_status": "not_scheduled",
         "file_size_bytes": output.stat().st_size,
+        "technical_qa": technical_qa,
     }
