@@ -102,7 +102,7 @@ class JobStore:
         return db
 
     def enqueue(self, kind, payload):
-        if kind not in {"system_audit", "department_report", "ai_task", "trend_research", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report", "content_pipeline", "video_render", "tts_render"}:
+        if kind not in {"system_audit", "department_report", "ai_task", "trend_research", "trend_to_editorial", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report", "content_pipeline", "video_render", "tts_render"}:
             raise ValueError("unsupported_task_type")
         job_id = uuid.uuid4().hex[:12]
         stamp = now()
@@ -131,7 +131,7 @@ class JobStore:
 
     def enqueue_scheduled(self, schedule_key, kind, payload):
         """Atomically record a schedule occurrence and enqueue it at most once."""
-        if kind not in {"system_audit", "department_report", "trend_research"}:
+        if kind not in {"system_audit", "department_report", "trend_research", "trend_to_editorial"}:
             raise ValueError("unsupported_scheduled_task_type")
         job_id = uuid.uuid4().hex[:12]
         stamp = now()
@@ -305,6 +305,36 @@ def execute(job):
         return department_report(job["payload"])
     if job["kind"] == "trend_research":
         return discover_trends(job["payload"].get("limit", 30))
+    if job["kind"] == "trend_to_editorial":
+        research = discover_trends(job["payload"].get("limit", 30))
+        drafts = []
+        for candidate in research.get("candidates", [])[:max(1, min(int(job["payload"].get("max_drafts", 5)), 10))]:
+            brief = execute({"kind": "content_brief", "payload": {
+                "topic": candidate.get("title", ""),
+                "verified_facts": [],
+                "audience": "Khán giả Việt Nam yêu thích giải trí Trung Quốc",
+                "format": "TikTok video"
+            }})
+            brief["trend_evidence"] = {
+                "source": candidate.get("source"),
+                "url": candidate.get("url"),
+                "published_at": candidate.get("published_at"),
+                "matched_terms": candidate.get("matched_terms", []),
+                "relevance_score": candidate.get("relevance_score"),
+                "rights_status": candidate.get("rights_status", "research_only_no_media_rights_granted")
+            }
+            brief["workflow_status"] = "cco_draft_created_needs_fact_check_and_rights_review"
+            drafts.append(brief)
+        return {
+            "status": "drafts_created" if drafts else ("no_eligible_trends" if research.get("status") == "completed" else "research_source_unavailable"),
+            "agent_id": "cro_to_cco",
+            "research_summary": {key: research.get(key) for key in ("status", "sources_checked", "sources_available", "candidate_count", "source_errors", "retrieved_at", "market")},
+            "draft_count": len(drafts),
+            "editorial_drafts": drafts,
+            "publishable": False,
+            "publication_status": "draft_only_not_scheduled",
+            "note": "Chủ đề xu hướng chỉ là tín hiệu nghiên cứu; bản thảo không có dữ kiện cốt truyện đã xác minh và không có quyền sử dụng tư liệu."
+        }
     if job["kind"] == "content_brief":
         payload = job["payload"]
         topic = str(payload.get("topic", "")).strip()
@@ -428,6 +458,6 @@ class DailyScheduler(threading.Thread):
                     f"daily:{day}:department_report", "department_report",
                     {"schedule": "daily", "scheduled_date": day})
                 self.store.enqueue_scheduled(
-                    f"daily:{day}:trend_research", "trend_research",
-                    {"schedule": "daily", "scheduled_date": day, "agent_id": "cro", "limit": 30})
+                    f"daily:{day}:trend_to_editorial", "trend_to_editorial",
+                    {"schedule": "daily", "scheduled_date": day, "agent_id": "cro", "limit": 30, "max_drafts": 5})
             self.stop_event.wait(60)
