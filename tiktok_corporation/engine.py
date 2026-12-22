@@ -11,7 +11,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from ai_provider import complete as ai_complete
-from research import discover_trends
+from research import discover_trends\nfrom media_pipeline import render_vertical_video
 
 ROOT = Path(__file__).resolve().parent
 logger = logging.getLogger("bqi.worker")
@@ -68,7 +68,7 @@ class JobStore:
         return db
 
     def enqueue(self, kind, payload):
-        if kind not in {"system_audit", "department_report", "ai_task", "trend_research", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report", "content_pipeline"}:
+        if kind not in {"system_audit", "department_report", "ai_task", "trend_research", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report", "content_pipeline", "video_render"}:
             raise ValueError("unsupported_task_type")
         job_id = uuid.uuid4().hex[:12]
         stamp = now()
@@ -255,7 +255,7 @@ def export_content_markdown(job):
 
 
 def execute(job):
-    if job["kind"] == "ai_task":
+    if job["kind"] == "video_render":\n        return render_vertical_video(job["payload"], job["id"])\n    if job["kind"] == "ai_task":
         payload = job["payload"]
         return {"agent_id": payload.get("agent_id", "ceo"), "text": ai_complete(
             payload.get("prompt", ""),
