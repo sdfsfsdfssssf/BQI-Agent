@@ -62,7 +62,9 @@ class TaskEngineTests(unittest.TestCase):
             with patch("engine.discover_trends", return_value={"status": "completed", "candidate_count": 0, "candidates": []}):
                 result = execute(job)
             self.assertEqual(result["status"], "completed")
-            self.assertIn("candidates", result)\n\n    def test_unknown_task_is_rejected(self):
+            self.assertIn("candidates", result)
+
+    def test_unknown_task_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
             with self.assertRaises(ValueError):
