@@ -197,6 +197,43 @@ def build_narration_drafts(topic, source_facts=None):
     }
 
 
+def export_content_markdown(job):
+    """Render completed editorial drafts as a portable UTF-8 Markdown file."""
+    result = job.get("result") or {}
+    brief = result.get("editorial_brief", result)
+    if not isinstance(brief, dict) or brief.get("status") != "draft_ready":
+        raise ValueError("editorial_draft_not_available")
+    formats = brief.get("separate_formats", {})
+    lines = [
+        "# BQI.P11 — Bản thảo nội dung",
+        "",
+        f"**Chủ đề:** {brief.get('topic', job.get('payload', {}).get('topic', 'Chưa đặt tên'))}",
+        f"**Trạng thái:** {brief.get('publication_status', 'draft_only_not_scheduled')}",
+        "",
+        "> Bản thảo nội dung gốc. Phải kiểm chứng dữ kiện và xác minh quyền sử dụng tư liệu trước khi sản xuất/đăng.",
+        ""
+    ]
+    for key, label in (("short", "Video ngắn (35–55 giây)"), ("long", "Video dài (3–5 phút)")):
+        item = formats.get(key)
+        if not item:
+            continue
+        lines.extend([f"## {label}", ""])
+        lines.extend(f"- {line}" for line in item.get("narration", []))
+        lines.extend(["", "**Kế hoạch cảnh:**"])
+        lines.extend(f"- {scene}" for scene in item.get("scene_plan", []))
+        lines.append("")
+    lines.extend([
+        "## Hướng dẫn sản xuất",
+        "",
+        f"- Giọng đọc: {brief.get('voiceover_direction', 'Chưa xác định')}",
+        f"- Nguyên tắc nội dung: {brief.get('originality_rule', 'Viết nguyên bản')}",
+        f"- Quyền tư liệu: {brief.get('media_rule', 'Chỉ dùng tư liệu có quyền hợp lệ')}",
+        "- Kiểm chứng: BẮT BUỘC trước khi xuất bản.",
+        "- Xuất bản: Chưa lên lịch; không tự động đăng."
+    ])
+    return "\\n".join(lines) + "\\n"
+
+
 def execute(job):
     if job["kind"] == "ai_task":
         payload = job["payload"]
