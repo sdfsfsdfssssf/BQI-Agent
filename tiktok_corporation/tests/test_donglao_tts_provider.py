@@ -33,6 +33,27 @@ class DongLaoProviderTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "donglao_tts_disabled"):
                 provider.synthesize_donglao("Xin chào", "a" * 12)
 
+
+    def test_generates_valid_mono_24khz_wav_from_cpp_tuple(self):
+        class FakeEngine:
+            sample_rate = 24000
+            def synthesize(self, text, voice, seed=0):
+                self.last = (text, voice, seed)
+                return ([0.1] * 2400, {"duration": 0.1})
+        fake = FakeEngine()
+        with tempfile.TemporaryDirectory() as tmp, patch.object(
+            provider, "_load_engine", return_value=(fake, "voice-object")
+        ):
+            result = provider.synthesize_donglao("Xin chào BQI", "b" * 12, "bich-tinh", tmp)
+            self.assertEqual(result["status"], "audio_generated_local")
+            self.assertEqual(result["sample_rate"], 24000)
+            self.assertTrue(Path(result["audio_path"]).is_file())
+            with wave.open(result["audio_path"], "rb") as wav:
+                self.assertEqual(wav.getnchannels(), 1)
+                self.assertEqual(wav.getframerate(), 24000)
+                self.assertEqual(wav.getnframes(), 2400)
+            self.assertEqual(fake.last, ("Xin chào BQI", "voice-object", 0))
+
     def test_fails_closed_when_cpp_runtime_is_missing(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(
             os.environ,
