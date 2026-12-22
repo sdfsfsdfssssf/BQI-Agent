@@ -122,6 +122,8 @@ class TaskEngineTests(unittest.TestCase):
         self.assertIn("Video dài (3–5 phút)", exported)
         self.assertIn("Nhân vật trở về nhà.", exported)
         self.assertIn("Chưa lên lịch", exported)
+        self.assertGreater(exported.count("\n"), 10)
+        self.assertNotIn("\\n", exported)
 
     def test_pipeline_exports_embedded_editorial_brief(self):
         result = execute({"kind": "content_pipeline", "payload": {"topic": "Tình huống phim"}})
