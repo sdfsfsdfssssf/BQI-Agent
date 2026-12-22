@@ -13,6 +13,13 @@ KEYWORDS = (
     "hoạt hình", "donghua", "anime", "c-drama", "cdrama", "chinese drama",
     "phim ngắn", "tiểu phẩm", "douyin", "truyện tranh", "manhua",
 )
+EXCLUDED_KEYWORDS = (
+    "bóng đá", "bong da", "thể thao", "the thao", "world cup", "football", "soccer", "basketball",
+    "chính trị", "chinh tri", "bầu cử", "bau cu", "election", "politics", "quốc hội", "quoc hoi",
+    "tôn giáo", "ton giao", "phật giáo", "phat giao", "christianity", "religion",
+    "công nghệ", "cong nghe", "điện thoại", "dien thoai", "smartphone", "laptop",
+    "phần mềm", "phan mem", "software", "cybersecurity", "blockchain", "cryptocurrency",
+)
 
 def _clean(value: str) -> str:
     """Normalize whitespace from feed fields."""
@@ -27,6 +34,10 @@ def match_keywords(title: str) -> list[str]:
     folded_title = _fold(title)
     return [word for word in KEYWORDS if _fold(word) in folded_title]
 
+def is_excluded(title: str) -> list[str]:
+    folded_title = _fold(title)
+    return [word for word in EXCLUDED_KEYWORDS if _fold(word) in folded_title]
+
 def _read_feed(url: str, source: str, limit: int) -> list[dict]:
     request = urllib.request.Request(url, headers={"User-Agent": "BQI-P11-ResearchBot/1.0"})
     with urllib.request.urlopen(request, timeout=12) as response:
@@ -40,6 +51,9 @@ def _read_feed(url: str, source: str, limit: int) -> list[dict]:
         traffic = _clean(node.findtext("{https://trends.google.com/trending/rss}approx_traffic"))
         if not title or not link:
             continue
+        excluded = is_excluded(title)
+        if excluded:
+            continue
         matched = match_keywords(title)
         if not matched:
             continue
@@ -48,6 +62,7 @@ def _read_feed(url: str, source: str, limit: int) -> list[dict]:
             "published_at": published or None,
             "approx_traffic_label": traffic or None,
             "matched_terms": matched,
+            "excluded_terms": [],
             "relevance_score": min(100, 25 * len(matched)),
             "rights_status": "research_only_no_media_rights_granted",
         })
@@ -83,10 +98,12 @@ def discover_trends(limit: int = 30) -> dict:
         "retrieved_at": datetime.now(timezone.utc).isoformat(),
         "market": "VN",
         "scope": "Chinese entertainment keyword-filtered public trend discovery",
+        "excluded_categories": ["sports", "politics", "religion", "technology"],
         "candidate_count": len(candidates), "candidates": candidates,
         "limitations": [
             "Google Trends RSS is a discovery signal, not proof of audience demand or trend velocity.",
             "A keyword filter can miss relevant Chinese titles, slang, and platform-native trends.",
+            "Sports, politics, religion, and technology keywords are excluded from candidate selection.",
             "A trend phrase is not a verified media title or evidence that footage is licensed.",
             "No media is downloaded, copied, or cleared for publication.",
             "No trend is claimed when the public feed has no matching item.",
