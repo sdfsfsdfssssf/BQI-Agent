@@ -81,6 +81,16 @@ class TaskEngineTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "topic_required"):
                 execute({"kind": "content_brief", "payload": {}})
 
+    def test_content_pipeline_creates_draft_but_blocks_publication(self):
+        result = execute({"kind": "content_pipeline", "payload": {"topic": "Tình huống phim ngắn"}})
+        self.assertEqual(result["status"], "draft_ready_rights_blocked")
+        self.assertFalse(result["publishable"])
+        self.assertEqual(result["publication_status"], "blocked_not_scheduled")
+        self.assertEqual(result["editorial_brief"]["status"], "draft_ready")
+        self.assertFalse(result["rights_gate"]["publishable"])
+        with self.assertRaisesRegex(ValueError, "topic_required"):
+            execute({"kind": "content_pipeline", "payload": {}})
+
     def test_rights_review_never_auto_clears_unverified_media(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
