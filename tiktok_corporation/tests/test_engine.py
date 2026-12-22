@@ -221,11 +221,27 @@ class TaskEngineTests(unittest.TestCase):
             result = execute(job)
             self.assertFalse(result["publishable"])
             self.assertEqual(result["status"], "blocked")
-            passed = execute({"kind": "quality_review", "payload": {
-                "script": "Lời dẫn", "audio_checked": True,
-                "media_rights_cleared": True, "export_checked": True
-            }})
+            with patch("engine.inspect_rendered_video", return_value={
+                "passed": True, "resolution": "1080x1920", "audio_stream_present": True,
+                "subtitle_streams": 0, "video_codec": "h264", "audio_codec": "aac"
+            }):
+                passed = execute({"kind": "quality_review", "payload": {
+                    "script": "Lời dẫn", "audio_checked": True,
+                    "media_rights_cleared": True, "export_checked": True,
+                    "render_job_id": "a" * 12
+                }})
             self.assertTrue(passed["publishable"])
+            self.assertTrue(passed["render_technical_report"]["passed"])
+
+    def test_quality_review_blocks_when_real_render_is_missing(self):
+        with patch("engine.inspect_rendered_video", side_effect=ValueError("rendered_video_not_found")):
+            result = execute({"kind": "quality_review", "payload": {
+                "script": "Lời dẫn", "audio_checked": True,
+                "media_rights_cleared": True, "export_checked": True,
+                "render_job_id": "b" * 12
+            }})
+        self.assertFalse(result["publishable"])
+        self.assertIn("actual_render_file_technical_qa", result["failed_checks"])
 
     def test_growth_and_revenue_reports_never_invent_metrics(self):
         growth = execute({"kind": "growth_report", "payload": {}})
