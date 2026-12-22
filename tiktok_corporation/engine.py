@@ -20,11 +20,11 @@ AGENTS = [
     {"id":"coo","title":"AI COO","department":"Operations","capabilities":["department_report"],"state":"orchestrator_stub"},
     {"id":"cto","title":"AI CTO","department":"Technology","capabilities":["system_audit"],"state":"orchestrator_stub"},
     {"id":"cro","title":"AI CRO","department":"Research","capabilities":["trend_research"],"state":"active_rule_based"},
-    {"id":"cco","title":"AI CCO","department":"Editorial","capabilities":["content_brief"],"state":"offline"},
-    {"id":"clo","title":"AI CLO","department":"Rights & Compliance","capabilities":["rights_review"],"state":"offline"},
-    {"id":"cqo","title":"AI CQO","department":"Quality","capabilities":["quality_review"],"state":"offline"},
-    {"id":"cmo","title":"AI CMO","department":"Growth","capabilities":["growth_report"],"state":"offline"},
-    {"id":"cfo","title":"AI CFO","department":"Finance","capabilities":["revenue_report"],"state":"offline"},
+    {"id":"cco","title":"AI CCO","department":"Editorial","capabilities":["content_brief"],"state":"active_rule_based"},
+    {"id":"clo","title":"AI CLO","department":"Rights & Compliance","capabilities":["rights_review"],"state":"active_rule_based"},
+    {"id":"cqo","title":"AI CQO","department":"Quality","capabilities":["quality_review"],"state":"active_rule_based"},
+    {"id":"cmo","title":"AI CMO","department":"Growth","capabilities":["growth_report"],"state":"active_rule_based"},
+    {"id":"cfo","title":"AI CFO","department":"Finance","capabilities":["revenue_report"],"state":"active_rule_based"},
 ]
 
 def now():
@@ -48,7 +48,7 @@ class JobStore:
         return db
 
     def enqueue(self, kind, payload):
-        if kind not in {"system_audit", "department_report", "ai_task", "trend_research"}:
+        if kind not in {"system_audit", "department_report", "ai_task", "trend_research", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report"}:
             raise ValueError("unsupported_task_type")
         job_id = uuid.uuid4().hex[:12]
         stamp = now()
@@ -177,6 +177,63 @@ def execute(job):
         return department_report(job["payload"])
     if job["kind"] == "trend_research":
         return discover_trends(job["payload"].get("limit", 30))
+    if job["kind"] == "content_brief":
+        payload = job["payload"]
+        topic = str(payload.get("topic", "")).strip()
+        if not topic:
+            raise ValueError("topic_required")
+        return {
+            "status": "draft_ready",
+            "agent_id": "cco",
+            "topic": topic,
+            "audience": payload.get("audience", "Khán giả Việt Nam yêu thích giải trí"),
+            "format": payload.get("format", "TikTok video"),
+            "hook": f"Bạn sẽ bất ngờ khi biết điều gì xảy ra với {topic}...",
+            "story_beats": ["Mở đầu bằng tình huống gây tò mò", "Đẩy mâu thuẫn hoặc tình huống lên cao", "Kết thúc bằng điểm bất ngờ và lời mời thảo luận"],
+            "voiceover_direction": "Tiếng Việt tự nhiên, nhịp kể linh hoạt, phân biệt giọng nhân vật; không đọc như máy.",
+            "originality_rule": "Viết lời dẫn và cấu trúc bình luận nguyên bản; không sao chép kịch bản hoặc lời thoại của nguồn.",
+            "media_rule": "Chỉ sử dụng hình ảnh/video do BQI tự tạo hoặc có giấy phép phù hợp; xu hướng không đồng nghĩa với quyền sử dụng.",
+            "publication_status": "draft_only_not_scheduled",
+        }
+    if job["kind"] == "rights_review":
+        payload = job["payload"]
+        fields = {
+            "rights_owner": "Chủ sở hữu quyền",
+            "license_scope": "Phạm vi giấy phép",
+            "commercial_use": "Quyền sử dụng thương mại",
+            "derivative_use": "Quyền biên tập/lồng tiếng/phái sinh",
+            "territory": "Lãnh thổ được phép",
+            "proof_reference": "Bằng chứng giấy phép/hợp đồng",
+        }
+        missing = [label for key, label in fields.items() if not str(payload.get(key, "")).strip()]
+        return {
+            "status": "manual_verification_required",
+            "agent_id": "clo",
+            "publishable": False,
+            "missing_evidence": missing,
+            "provided_fields": [label for key, label in fields.items() if str(payload.get(key, "")).strip()],
+            "decision": "Không tự động cấp quyền. Người có thẩm quyền phải kiểm tra tính xác thực và điều khoản của bằng chứng.",
+        }
+    if job["kind"] == "quality_review":
+        payload = job["payload"]
+        checks = [
+            {"name": "script_present", "passed": bool(str(payload.get("script", "")).strip())},
+            {"name": "audio_checked", "passed": payload.get("audio_checked") is True},
+            {"name": "media_rights_cleared", "passed": payload.get("media_rights_cleared") is True},
+            {"name": "export_checked", "passed": payload.get("export_checked") is True},
+        ]
+        return {
+            "status": "passed" if all(item["passed"] for item in checks) else "blocked",
+            "agent_id": "cqo",
+            "publishable": all(item["passed"] for item in checks),
+            "checks": checks,
+            "failed_checks": [item["name"] for item in checks if not item["passed"]],
+            "rule": "Thiếu bất kỳ kiểm tra bắt buộc nào thì không được lên lịch đăng.",
+        }
+    if job["kind"] == "growth_report":
+        return {"status": "insufficient_data", "agent_id": "cmo", "message": "Chưa có dữ liệu hiệu suất video đủ điều kiện để đưa ra khuyến nghị định lượng.", "metrics": None}
+    if job["kind"] == "revenue_report":
+        return {"status": "insufficient_data", "agent_id": "cfo", "message": "Chưa có dữ liệu doanh thu/đơn hàng xác thực; không ước đoán doanh thu.", "revenue_vnd": None}
     raise ValueError("unsupported_task_type")
 
 class Worker(threading.Thread):
