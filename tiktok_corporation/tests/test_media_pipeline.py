@@ -21,6 +21,44 @@ class MediaPipelineTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "asset_not_found"):
                     media_pipeline.asset_path("b" * 24, "video")
 
+    def test_validate_rendered_media_accepts_clean_1080x1920_h264_aac(self):
+        info = {"format": {"duration": "12.5"}, "streams": [
+            {"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920, "pix_fmt": "yuv420p"},
+            {"codec_type": "audio", "codec_name": "aac", "duration": "12.5"}
+        ]}
+        report = media_pipeline.validate_rendered_media(info)
+        self.assertTrue(report["passed"])
+        self.assertEqual(report["resolution"], "1080x1920")
+        self.assertEqual(report["subtitle_streams"], 0)
+
+    def test_validate_rendered_media_rejects_missing_audio(self):
+        info = {"format": {"duration": "12.5"}, "streams": [
+            {"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920, "pix_fmt": "yuv420p"}
+        ]}
+        with self.assertRaisesRegex(ValueError, "rendered_audio_stream_missing"):
+            media_pipeline.validate_rendered_media(info)
+
+    def test_validate_rendered_media_rejects_subtitle_stream(self):
+        info = {"format": {"duration": "12.5"}, "streams": [
+            {"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920, "pix_fmt": "yuv420p"},
+            {"codec_type": "audio", "codec_name": "aac", "duration": "12.5"},
+            {"codec_type": "subtitle", "codec_name": "mov_text"}
+        ]}
+        with self.assertRaisesRegex(ValueError, "rendered_subtitle_stream_present"):
+            media_pipeline.validate_rendered_media(info)
+
+    def test_validate_rendered_media_rejects_wrong_resolution(self):
+        info = {"format": {"duration": "12.5"}, "streams": [
+            {"codec_type": "video", "codec_name": "h264", "width": 1920, "height": 1080, "pix_fmt": "yuv420p"},
+            {"codec_type": "audio", "codec_name": "aac", "duration": "12.5"}
+        ]}
+        with self.assertRaisesRegex(ValueError, "rendered_resolution_invalid"):
+            media_pipeline.validate_rendered_media(info)
+
+    def test_inspect_rendered_video_rejects_invalid_job_id(self):
+        with self.assertRaisesRegex(ValueError, "invalid_render_job_id"):
+            media_pipeline.inspect_rendered_video("../secret")
+
     def test_render_requires_complete_manual_rights_approval_before_processing(self):
         with self.assertRaisesRegex(ValueError, "rights_evidence_incomplete"):
             media_pipeline.render_vertical_video({}, "c" * 12)
