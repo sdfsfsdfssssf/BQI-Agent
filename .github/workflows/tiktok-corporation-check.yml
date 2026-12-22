@@ -1,0 +1,25 @@
+name: BQI TikTok Corporation Checks
+on:
+  push:
+    branches: [feature/bqi-tiktok-autonomous-corporation]
+    paths:
+      - "tiktok_corporation/**"
+      - ".github/workflows/tiktok-corporation-check.yml"
+  pull_request:
+    paths:
+      - "tiktok_corporation/**"
+      - ".github/workflows/tiktok-corporation-check.yml"
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile server
+        run: python -m py_compile tiktok_corporation/server.py
+      - name: Validate charter JSON
+        run: python -m json.tool tiktok_corporation/company.json > /dev/null
+      - name: Run charter tests
+        run: python -m unittest discover -s tiktok_corporation/tests -v
