@@ -251,7 +251,7 @@ def export_content_markdown(job):
         "- Kiểm chứng: BẮT BUỘC trước khi xuất bản.",
         "- Xuất bản: Chưa lên lịch; không tự động đăng."
     ])
-    return "\\n".join(lines) + "\\n"
+    return "\n".join(lines) + "\n"
 
 
 def execute(job):
