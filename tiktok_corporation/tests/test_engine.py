@@ -85,7 +85,7 @@ class TaskEngineTests(unittest.TestCase):
         self.assertEqual(len(result["source_errors"]), 1)
 
     def test_cro_normalizes_feed_whitespace_and_vietnamese_diacritics(self):
-        self.assertEqual(_clean("  phim\\n  Trung\\tQuốc  "), "phim Trung Quốc")
+        self.assertEqual(_clean("  phim\n  Trung\tQuốc  "), "phim Trung Quốc")
         self.assertIn("trung quốc", match_keywords("PHIM TRUNG QUỐC đang gây chú ý"))
         self.assertIn("ngôn tình", match_keywords("Phim NGON TINH mới"))
         self.assertEqual(match_keywords("kết quả bóng đá hôm nay"), [])
