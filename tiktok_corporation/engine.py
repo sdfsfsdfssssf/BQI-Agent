@@ -48,7 +48,7 @@ class JobStore:
         return db
 
     def enqueue(self, kind, payload):
-        if kind not in {"system_audit", "department_report", "ai_task", "trend_research", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report"}:
+        if kind not in {"system_audit", "department_report", "ai_task", "trend_research", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report", "content_pipeline"}:
             raise ValueError("unsupported_task_type")
         job_id = uuid.uuid4().hex[:12]
         stamp = now()
@@ -194,6 +194,24 @@ def execute(job):
             "originality_rule": "Viết lời dẫn và cấu trúc bình luận nguyên bản; không sao chép kịch bản hoặc lời thoại của nguồn.",
             "media_rule": "Chỉ sử dụng hình ảnh/video do BQI tự tạo hoặc có giấy phép phù hợp; xu hướng không đồng nghĩa với quyền sử dụng.",
             "publication_status": "draft_only_not_scheduled",
+        }
+    if job["kind"] == "content_pipeline":
+        payload = job["payload"]
+        topic = str(payload.get("topic", "")).strip()
+        if not topic:
+            raise ValueError("topic_required")
+        brief = execute({"kind": "content_brief", "payload": {"topic": topic, "format": payload.get("format", "TikTok video")}})
+        rights = execute({"kind": "rights_review", "payload": payload.get("rights_evidence", {})})
+        return {
+            "status": "draft_ready_rights_blocked",
+            "agent_id": "coo",
+            "topic": topic,
+            "editorial_brief": brief,
+            "rights_gate": rights,
+            "quality_gate": "pending_media_and_audio",
+            "publishable": False,
+            "publication_status": "blocked_not_scheduled",
+            "next_required_steps": ["Cung cấp và xác minh giấy phép sử dụng tư liệu hoặc dùng tư liệu tự sản xuất", "Hoàn thiện video và thuyết minh", "Chạy kiểm định chất lượng trước khi lên lịch"],
         }
     if job["kind"] == "rights_review":
         payload = job["payload"]
