@@ -8,7 +8,8 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from ai_provider import complete as ai_complete\nfrom research import discover_trends
+from ai_provider import complete as ai_complete
+from research import discover_trends
 
 ROOT = Path(__file__).resolve().parent
 logger = logging.getLogger("bqi.worker")
