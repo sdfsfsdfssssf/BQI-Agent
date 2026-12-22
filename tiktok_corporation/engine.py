@@ -38,7 +38,7 @@ def media_runtime_capabilities():
     found_binaries = {name: shutil.which(name) for name in binaries}
     found_modules = {name: importlib.util.find_spec(name) is not None for name in modules}
     runtime_versions = {}
-    for name, command in (("node", ["node", "--version"]), ("cargo", ["cargo", "--version"])):
+    for name, command in (("node", ["node", "--version"]), ("npm", ["npm", "--version"]), ("cargo", ["cargo", "--version"])):
         if found_binaries.get(name):
             try:
                 version = subprocess.run(command, capture_output=True, text=True, timeout=5, check=False)
@@ -47,6 +47,13 @@ def media_runtime_capabilities():
                 runtime_versions[name] = None
         else:
             runtime_versions[name] = None
+    memory = {}
+    for path, key in (("/sys/fs/cgroup/memory.max", "container_limit_bytes"), ("/sys/fs/cgroup/memory.current", "container_current_bytes")):
+        try:
+            raw = Path(path).read_text().strip()
+            memory[key] = int(raw) if raw.isdigit() else None
+        except OSError:
+            memory[key] = None
     ready = bool(found_binaries["ffmpeg"] and found_binaries["ffprobe"])
     vipocket_prerequisites = {
         "phonemizer_cli": bool(found_binaries["vipocket-phonemizer"]),
@@ -61,6 +68,7 @@ def media_runtime_capabilities():
         "binaries": found_binaries,
         "python_modules": found_modules,
         "runtime_versions": runtime_versions,
+        "memory": memory,
         "video_render_ready": ready,
         "voice_synthesis_ready": bool(found_binaries["espeak-ng"] or found_binaries["espeak"] or found_modules["edge_tts"] or found_modules["gtts"] or vipocket_ready),
         "vipocket_tts_ready": vipocket_ready,
