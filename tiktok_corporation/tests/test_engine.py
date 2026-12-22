@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from engine import JobStore, audit_company, execute, export_content_markdown, media_runtime_capabilities
+from engine import JobStore, audit_company, execute, export_content_markdown, export_trend_editorial_markdown, media_runtime_capabilities
 from ai_provider import complete, status
 from research import discover_trends, _clean, match_keywords, is_excluded
 from tts_provider import synthesize_vipocket
@@ -90,6 +90,22 @@ class TaskEngineTests(unittest.TestCase):
         self.assertEqual(result["status"], "no_eligible_trends")
         self.assertEqual(result["draft_count"], 0)
         self.assertEqual(result["editorial_drafts"], [])
+
+    def test_export_trend_editorial_markdown_keeps_sources_and_separate_formats(self):
+        job = {"result": {"status": "drafts_created", "editorial_drafts": [{
+            "topic": "Phim ngắn Trung Quốc",
+            "trend_evidence": {"source": "Public feed", "url": "https://example.org/item", "matched_terms": ["phim ngắn"]},
+            "separate_formats": {"short": {"narration": ["Mở đầu"]}, "long": {"narration": ["Mở đầu dài"]}}
+        }]}}
+        markdown = export_trend_editorial_markdown(job)
+        self.assertIn("https://example.org/item", markdown)
+        self.assertIn("### Video ngắn", markdown)
+        self.assertIn("### Video dài", markdown)
+        self.assertIn("CHƯA ĐƯỢC CẤP", markdown)
+
+    def test_export_trend_editorial_markdown_rejects_empty_results(self):
+        with self.assertRaisesRegex(ValueError, "trend_editorial_export_not_available"):
+            export_trend_editorial_markdown({"result": {"status": "no_eligible_trends"}})
 
     def test_trend_research_task_returns_source_provenance(self):
         with tempfile.TemporaryDirectory() as tmp:
