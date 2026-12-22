@@ -21,5 +21,18 @@ jobs:
         run: python -m py_compile tiktok_corporation/server.py
       - name: Validate charter JSON
         run: python -m json.tool tiktok_corporation/company.json > /dev/null
+      - name: Validate dashboard JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          source = Path("tiktok_corporation/server.py").read_text(encoding="utf-8")
+          page = source.split('PAGE = r"""', 1)[1].split('"""', 1)[0]
+          script = re.search(r"<script>(.*?)</script>", page, re.S)
+          if not script:
+              raise SystemExit("dashboard_script_not_found")
+          Path("/tmp/bqi-dashboard.js").write_text(script.group(1), encoding="utf-8")
+          PY
+          node --check /tmp/bqi-dashboard.js
       - name: Run charter tests
         run: python -m unittest discover -s tiktok_corporation/tests -v
