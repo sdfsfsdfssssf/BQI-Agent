@@ -78,7 +78,7 @@ def media_runtime_capabilities():
         "runtime_versions": runtime_versions,
         "memory": memory,
         "video_render_ready": ready,
-        "voice_synthesis_ready": bool(found_binaries["espeak-ng"] or found_binaries["espeak"] or found_modules["edge_tts"] or found_modules["gtts"] or vipocket_ready),
+        "voice_synthesis_ready": bool(found_binaries["espeak-ng"] or found_binaries["espeak"] or found_modules["edge_tts"] or found_modules["gtts"] or vipocket_ready or donglao_ready),
         "vipocket_tts_ready": vipocket_ready,
         "vipocket_prerequisites": vipocket_prerequisites,
         "donglao_tts_ready": donglao_ready,
