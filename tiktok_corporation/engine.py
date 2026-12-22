@@ -7,12 +7,13 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+from ai_provider import complete as ai_complete
 
 ROOT = Path(__file__).resolve().parent
 DB_PATH = os.environ.get("BQI_DB_PATH", "/tmp/bqi_tiktok_jobs.sqlite3")
 LOCK = threading.RLock()
 AGENTS = [
-    {"id":"ceo","title":"AI CEO","department":"Executive","capabilities":["system_audit","department_report"],"state":"orchestrator_stub"},
+    {"id":"ceo","title":"AI CEO","department":"Executive","capabilities":["system_audit","department_report","ai_task"],"state":"provider_dependent"},
     {"id":"coo","title":"AI COO","department":"Operations","capabilities":["department_report"],"state":"orchestrator_stub"},
     {"id":"cto","title":"AI CTO","department":"Technology","capabilities":["system_audit"],"state":"orchestrator_stub"},
     {"id":"cro","title":"AI CRO","department":"Research","capabilities":["trend_research"],"state":"offline"},
@@ -44,7 +45,7 @@ class JobStore:
         return db
 
     def enqueue(self, kind, payload):
-        if kind not in {"system_audit", "department_report"}:
+        if kind not in {"system_audit", "department_report", "ai_task"}:
             raise ValueError("unsupported_task_type")
         job_id = uuid.uuid4().hex[:12]
         stamp = now()
@@ -124,6 +125,12 @@ def department_report(payload):
              "teams":d["teams"],"kpis":d["kpis"],"execution_state":"structure_defined_agent_not_connected"} for d in departments]}
 
 def execute(job):
+    if job["kind"] == "ai_task":
+        payload = job["payload"]
+        return {"agent_id": payload.get("agent_id", "ceo"), "text": ai_complete(
+            payload.get("prompt", ""),
+            payload.get("system_prompt", "You are an operations analyst for BQI.P11. Be factual, concise, and never invent metrics or claim actions were completed."),
+        )}
     if job["kind"] == "system_audit":
         return audit_company()
     if job["kind"] == "department_report":
