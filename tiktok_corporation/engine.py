@@ -3,6 +3,7 @@ import json
 import os
 import logging
 import shutil
+import subprocess
 import importlib.util
 import sqlite3
 import threading
