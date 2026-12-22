@@ -9,7 +9,12 @@ A separate TikTok-focused corporate control tower, isolated from the legacy YouT
 - Startup recovery requeues interrupted running jobs when retry attempts remain, and marks exhausted jobs failed.
 - Daily Vietnam-time scheduler (default after 09:00) queues a system audit, department report and CRO trend research once per calendar day; duplicate enqueue is prevented within the active database.
 - `GET /api/scheduler-status` reports scheduler configuration; scheduled governance tasks do not call the AI provider.
-- Deterministic task handlers: `system_audit`, `department_report`.\n- CRO trend research task: `trend_research`, using the public Google Trends Vietnam RSS feed with Chinese-entertainment keyword filtering and source links; research only, no media download or republication.\n- Daily scheduler also queues one CRO trend research task per Vietnam calendar day.
+- Deterministic task handlers: `system_audit`, `department_report`.\n- Authenticated media upload: `POST /api/assets/video` (MP4, max 50 MB) and `POST /api/assets/audio` (WAV, max 15 MB), protected by the admin token.
+- FFmpeg render task: `video_render` combines uploaded video and narration into a clean 1080×1920 H.264/AAC MP4 without captions; download via `GET /api/jobs/{id}/video`.
+- Rendering requires rights owner, commercial-use and derivative-use declarations, proof reference, reviewer, and explicit manual approval. The service records the declaration; it does not independently authenticate the license.
+- Uploads and rendered files use ephemeral Render Free storage under `/tmp/bqi_media`; they may disappear after restart/redeploy. Download outputs promptly.
+- TTS generation and TikTok publishing/scheduling remain disconnected.
+- CRO trend research task: `trend_research`, using the public Google Trends Vietnam RSS feed with Chinese-entertainment keyword filtering and source links; research only, no media download or republication.\n- Daily scheduler also queues one CRO trend research task per Vietnam calendar day.
 - Provider adapter for OpenAI-compatible chat-completions APIs, defaulting to the Google Gemini API endpoint.
 - AI task type: `ai_task`, requiring a configured provider and protected task creation.
 - Read-only APIs: `GET /api/company`, `GET /api/agents`, `GET /api/jobs`, `GET /api/ai-status`, `GET /health`.
