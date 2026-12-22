@@ -175,6 +175,8 @@ def execute(job):
         return audit_company()
     if job["kind"] == "department_report":
         return department_report(job["payload"])
+    if job["kind"] == "trend_research":
+        return discover_trends(job["payload"].get("limit", 30))
     raise ValueError("unsupported_task_type")
 
 class Worker(threading.Thread):
@@ -220,4 +222,7 @@ class DailyScheduler(threading.Thread):
                 self.store.enqueue_scheduled(
                     f"daily:{day}:department_report", "department_report",
                     {"schedule": "daily", "scheduled_date": day})
+                self.store.enqueue_scheduled(
+                    f"daily:{day}:trend_research", "trend_research",
+                    {"schedule": "daily", "scheduled_date": day, "agent_id": "cro", "limit": 30})
             self.stop_event.wait(60)
