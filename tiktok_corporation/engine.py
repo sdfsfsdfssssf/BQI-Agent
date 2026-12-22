@@ -65,9 +65,13 @@ def media_runtime_capabilities():
         "soundfile": found_modules["soundfile"],
     }
     vipocket_ready = all(vipocket_prerequisites[key] for key in ("phonemizer_cli", "onnxruntime", "numpy", "soundfile"))
+    donglao_cpp = ROOT / "donglao-tts" / "cpp"
     donglao_prerequisites = {
-        "rust_python_runtime": found_modules["donglaotts_rs"],
+        "cpp_tools": (donglao_cpp / "tools" / "dtts_py.py").is_file(),
+        "native_library": (donglao_cpp / "build-native" / "libdtts_c.so").is_file(),
         "text_frontend": found_modules["donglaotts"],
+        "cmake": bool(found_binaries["cmake"]),
+        "cxx_compiler": bool(found_binaries["c++"]),
         "enabled": os.environ.get("BQI_DONGLAO_ENABLED", "").strip().lower() in {"1", "true", "yes"},
     }
     donglao_ready = all(donglao_prerequisites.values())
