@@ -103,6 +103,16 @@ class TaskEngineTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "topic_required"):
                 execute({"kind": "content_brief", "payload": {}})
 
+    def test_content_brief_builds_separate_narration_scripts_without_inventing_facts(self):
+        result = execute({"kind": "content_brief", "payload": {"topic": "một bộ phim ngắn", "verified_facts": ["Nhân vật chính trở về quê nhà."]}})
+        formats = result["separate_formats"]
+        self.assertEqual(formats["short"]["duration_seconds"], "35-55")
+        self.assertEqual(formats["long"]["duration_minutes"], "3-5")
+        self.assertTrue(any("Nhân vật chính trở về quê nhà." in line for line in formats["short"]["narration"]))
+        self.assertTrue(formats["fact_check_required"])
+        empty = execute({"kind": "content_brief", "payload": {"topic": "một câu chuyện"}})
+        self.assertIn("CHƯA CÓ DỮ KIỆN", " ".join(empty["separate_formats"]["short"]["narration"]))
+
     def test_content_pipeline_creates_draft_but_blocks_publication(self):
         result = execute({"kind": "content_pipeline", "payload": {"topic": "Tình huống phim ngắn"}})
         self.assertEqual(result["status"], "draft_ready_rights_blocked")
