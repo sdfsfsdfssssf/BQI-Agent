@@ -1,0 +1,69 @@
+from __future__ import annotations
+import json
+import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+CHARTER = json.loads((ROOT / "company.json").read_text(encoding="utf-8"))
+PORT = int(os.environ.get("PORT", "8080"))
+
+PAGE = r"""<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BQI.P11 | Autonomous Media Corporation</title>
+<style>
+:root{color-scheme:dark;--bg:#080d14;--panel:#101a27;--line:#203247;--muted:#8ca1b8;--cyan:#55e6e0;--green:#80f0b0;--amber:#f2c879}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 20% 0%,#12283a 0,transparent 42%),var(--bg);color:#e8f1fb;font:14px/1.5 Inter,ui-sans-serif,system-ui,Arial}
+header{padding:26px clamp(18px,4vw,54px);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:20px;align-items:center}
+.brand{letter-spacing:.16em;color:var(--cyan);font-weight:800;font-size:12px}.sub{color:var(--muted);font-size:12px}
+main{padding:26px clamp(18px,4vw,54px);max-width:1500px;margin:auto}.hero{display:flex;justify-content:space-between;gap:24px;align-items:end;margin-bottom:24px}
+h1{font-size:clamp(25px,4vw,42px);line-height:1.08;margin:8px 0}.muted{color:var(--muted)}.status{border:1px solid #755a2b;background:#241d11;color:var(--amber);padding:7px 11px;border-radius:999px;font-size:11px;white-space:nowrap}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}.metric,.panel,.dept,.exec{background:linear-gradient(145deg,#111e2d,#0d1520);border:1px solid var(--line);border-radius:14px}
+.metric{padding:16px}.metric b{display:block;font-size:25px;margin-top:6px}.metric span{color:var(--muted);font-size:11px;letter-spacing:.08em}
+.section-title{font-size:13px;letter-spacing:.13em;color:var(--cyan);margin:28px 0 12px;text-transform:uppercase}
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.exec{padding:14px;min-height:120px}.exec .title{font-weight:700}.exec small{display:block;color:var(--muted);margin-top:8px}
+.ceo{max-width:460px;margin:0 auto 14px;text-align:center;border:1px solid #287d81;box-shadow:0 0 28px #39d8d21a}
+.depts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.dept{padding:16px}.dept h3{margin:0 0 4px;font-size:15px}.dept .head{color:var(--cyan);font-size:11px}.dept ul{padding-left:18px;color:#bdcbd9}.kpi{border-top:1px solid var(--line);padding-top:10px;color:var(--muted);font-size:11px}
+.notice{padding:14px;border:1px solid #755a2b;background:#201b12;border-radius:12px;color:#e9d6ae;margin-top:22px}
+footer{padding:22px;color:var(--muted);border-top:1px solid var(--line);font-size:11px;margin-top:36px}
+@media(max-width:900px){.board{grid-template-columns:repeat(2,1fr)}.depts{grid-template-columns:repeat(2,1fr)}.metrics{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){header,.hero{align-items:flex-start;flex-direction:column}.depts{grid-template-columns:1fr}.board{grid-template-columns:1fr 1fr}}
+</style></head><body>
+<header><div><div class="brand">BQI.P11 / CORPORATE CONTROL SYSTEM</div><div class="sub">AUTONOMOUS MEDIA • VIETNAM MARKET</div></div><div class="status">INITIALIZED · AGENTS NOT CONNECTED</div></header>
+<main><section class="hero"><div><div class="brand">EXECUTIVE OPERATIONS</div><h1>Autonomous Media<br>Corporation</h1><div class="muted">Một công ty truyền thông AI với cơ cấu lãnh đạo, phòng ban, nhiệm vụ và KPI độc lập.</div></div><div class="sub">CONTROL TOWER / v0.1</div></section>
+<section class="metrics" id="metrics"></section>
+<div class="section-title">01 / Executive Board</div><div class="exec ceo" id="ceo"></div><div class="board" id="board"></div>
+<div class="section-title">02 / Departments & Teams</div><div class="depts" id="departments"></div>
+<div class="notice"><b>Operational truth:</b> Đây là bảng điều hành và sơ đồ tổ chức đã khởi tạo. Các AI Agent chưa được kết nối với mô hình AI, chưa chạy tác vụ nền, chưa kết nối tài khoản TikTok và chưa phát sinh doanh thu. Không hiển thị số liệu giả.</div>
+</main><footer>BQI.P11 • Private business system • No automatic public publishing • No unapproved spending</footer>
+<script>
+async function boot(){const r=await fetch('/api/company');const c=await r.json();const s=c.initial_state;
+const items=[['AI AGENTS ONLINE',s.agents_online],['ACTIVE JOBS',s.active_jobs],['PUBLISHED POSTS',s.published_posts],['VERIFIED REVENUE',s.revenue_vnd.toLocaleString('vi-VN')+' ₫']];
+document.getElementById('metrics').innerHTML=items.map(x=>'<div class="metric"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join('');
+const ceo=c.executive_board.find(x=>x.id==='ceo');document.getElementById('ceo').innerHTML='<div class="brand">CHIEF EXECUTIVE OFFICER</div><div class="title">'+ceo.title+'</div><small>'+ceo.mandate+'</small>';
+document.getElementById('board').innerHTML=c.executive_board.filter(x=>x.id!=='ceo'&&x.id!=='owner').map(x=>'<div class="exec"><div class="brand">'+x.id.toUpperCase()+'</div><div class="title">'+x.title+'</div><small>'+x.mandate+'</small></div>').join('');
+document.getElementById('departments').innerHTML=c.departments.map(d=>'<article class="dept"><h3>'+d.name+'</h3><div class="head">DEPARTMENT HEAD: '+d.head.toUpperCase()+'</div><ul>'+d.teams.map(t=>'<li>'+t+'</li>').join('')+'</ul><div class="kpi">KPI: '+d.kpis.join(' · ')+'</div></article>').join('');
+}boot().catch(e=>{document.body.insertAdjacentHTML('beforeend','<p>Dashboard data unavailable.</p>')});
+</script></body></html>"""
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path in ("/", "/index.html"):
+            body = PAGE.encode()
+            self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8")
+        elif self.path == "/api/company":
+            body = json.dumps(CHARTER, ensure_ascii=False).encode()
+            self.send_response(200); self.send_header("Content-Type","application/json; charset=utf-8")
+        elif self.path == "/health":
+            body = b'{"status":"ok","component":"bqi-tiktok-corporation-shell"}'
+            self.send_response(200); self.send_header("Content-Type","application/json")
+        else:
+            body = b'{"error":"not_found"}'
+            self.send_response(404); self.send_header("Content-Type","application/json")
+        self.send_header("Content-Length",str(len(body))); self.end_headers(); self.wfile.write(body)
+    def log_message(self, fmt, *args):
+        print("http", self.address_string(), fmt % args, flush=True)
+
+if __name__ == "__main__":
+    print(f"BQI.P11 TikTok corporation shell listening on 0.0.0.0:{PORT}", flush=True)
+    ThreadingHTTPServer(("0.0.0.0",PORT),Handler).serve_forever()
