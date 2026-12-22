@@ -56,6 +56,24 @@ class JobStore:
                        (job_id, kind, json.dumps(payload, ensure_ascii=False), stamp, stamp))
         return self.get(job_id)
 
+    def recover_interrupted(self):
+        """Requeue jobs left running after a process restart, preserving retry limits."""
+        stamp = now()
+        with LOCK, self.connect() as db:
+            rows = db.execute("SELECT id,attempts,max_attempts FROM jobs WHERE status='running'").fetchall()
+            recovered = 0
+            for row in rows:
+                if row["attempts"] < row["max_attempts"]:
+                    db.execute("UPDATE jobs SET status='queued',error=?,updated_at=? WHERE id=?",
+                               ("Recovered after worker restart; retry pending.", stamp, row["id"]))
+                else:
+                    db.execute("UPDATE jobs SET status='failed',error=?,updated_at=? WHERE id=?",
+                               ("Worker restarted after retry limit was reached.", stamp, row["id"]))
+                recovered += 1
+        if recovered:
+            logger.warning("recovered_interrupted_jobs count=%s", recovered)
+        return recovered
+
     def enqueue_scheduled(self, schedule_key, kind, payload):
         """Atomically record a schedule occurrence and enqueue it at most once."""
         if kind not in {"system_audit", "department_report"}:
