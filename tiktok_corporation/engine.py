@@ -15,6 +15,7 @@ from ai_provider import complete as ai_complete
 from research import discover_trends
 from media_pipeline import render_vertical_video, inspect_rendered_video
 from tts_provider import synthesize_vipocket
+from donglao_tts_provider import synthesize_donglao
 
 ROOT = Path(__file__).resolve().parent
 logger = logging.getLogger("bqi.worker")
@@ -102,7 +103,7 @@ class JobStore:
         return db
 
     def enqueue(self, kind, payload):
-        if kind not in {"system_audit", "department_report", "ai_task", "trend_research", "trend_to_editorial", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report", "content_pipeline", "video_render", "tts_render"}:
+        if kind not in {"system_audit", "department_report", "ai_task", "trend_research", "trend_to_editorial", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report", "content_pipeline", "video_render", "tts_render", "tts_render_donglao"}:
             raise ValueError("unsupported_task_type")
         job_id = uuid.uuid4().hex[:12]
         stamp = now()
@@ -312,6 +313,8 @@ def execute(job):
         return render_vertical_video(job["payload"], job["id"])
     if job["kind"] == "tts_render":
         return synthesize_vipocket(job["payload"].get("text", ""), job["id"])
+    if job["kind"] == "tts_render_donglao":
+        return synthesize_donglao(job["payload"].get("text", ""), job["id"], job["payload"].get("voice_id"))
     if job["kind"] == "ai_task":
         payload = job["payload"]
         return {"agent_id": payload.get("agent_id", "ceo"), "text": ai_complete(
