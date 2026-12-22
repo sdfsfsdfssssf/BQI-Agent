@@ -1,19 +1,31 @@
 """Public trend discovery using Google Trends RSS; research only, never downloads/reposts media."""
 from __future__ import annotations
 import re
+import unicodedata
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
 FEEDS = (("Google Trends RSS — Vietnam", "https://trends.google.com/trending/rss?geo=VN"),)
 KEYWORDS = (
-    "trung quốc", "phim", "drama", "cổ trang", "ngôn tình", "hoạt hình",
-    "anime", "trailer", "diễn viên", "giải trí", "show", "hài", "douyin",
-    "tiểu phẩm", "phim ngắn", "hoạt hình trung quốc", "c-drama", "chinese drama",
+    "trung quốc", "phim trung quốc", "phim hoa ngữ", "hoa ngữ", "cổ trang",
+    "ngôn tình", "xuyên không", "tổng tài", "hoạt hình trung quốc",
+    "hoạt hình", "donghua", "anime", "c-drama", "cdrama", "chinese drama",
+    "phim ngắn", "tiểu phẩm", "douyin", "truyện tranh", "manhua",
 )
 
 def _clean(value: str) -> str:
-    return re.sub(r"\\s+", " ", value or "").strip()
+    """Normalize whitespace from feed fields."""
+    return re.sub(r"\s+", " ", value or "").strip()
+
+def _fold(value: str) -> str:
+    """Case/diacritic-insensitive matching for Vietnamese and Chinese romanization."""
+    normalized = unicodedata.normalize("NFD", (value or "").casefold())
+    return "".join(char for char in normalized if unicodedata.category(char) != "Mn")
+
+def match_keywords(title: str) -> list[str]:
+    folded_title = _fold(title)
+    return [word for word in KEYWORDS if _fold(word) in folded_title]
 
 def _read_feed(url: str, source: str, limit: int) -> list[dict]:
     request = urllib.request.Request(url, headers={"User-Agent": "BQI-P11-ResearchBot/1.0"})
@@ -28,7 +40,7 @@ def _read_feed(url: str, source: str, limit: int) -> list[dict]:
         traffic = _clean(node.findtext("{https://trends.google.com/trending/rss}approx_traffic"))
         if not title or not link:
             continue
-        matched = [word for word in KEYWORDS if word in title.casefold()]
+        matched = match_keywords(title)
         if not matched:
             continue
         found.append({
@@ -36,6 +48,7 @@ def _read_feed(url: str, source: str, limit: int) -> list[dict]:
             "published_at": published or None,
             "approx_traffic_label": traffic or None,
             "matched_terms": matched,
+            "relevance_score": min(100, 25 * len(matched)),
             "rights_status": "research_only_no_media_rights_granted",
         })
         if len(found) >= limit:
@@ -74,6 +87,7 @@ def discover_trends(limit: int = 30) -> dict:
         "limitations": [
             "Google Trends RSS is a discovery signal, not proof of audience demand or trend velocity.",
             "A keyword filter can miss relevant Chinese titles, slang, and platform-native trends.",
+            "A trend phrase is not a verified media title or evidence that footage is licensed.",
             "No media is downloaded, copied, or cleared for publication.",
             "No trend is claimed when the public feed has no matching item.",
         ],
