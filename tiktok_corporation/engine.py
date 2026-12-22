@@ -36,7 +36,7 @@ AGENTS = [
 def media_runtime_capabilities():
     """Inspect already-installed local media tools without downloading or spending."""
     binaries = ("ffmpeg", "ffprobe", "espeak-ng", "espeak", "node", "cargo", "rustc", "vipocket-phonemizer")
-    modules = ("PIL", "imageio_ffmpeg", "edge_tts", "gtts", "onnxruntime", "numpy", "soundfile")
+    modules = ("PIL", "imageio_ffmpeg", "edge_tts", "gtts", "onnxruntime", "numpy", "soundfile", "donglaotts_rs", "donglaotts")
     found_binaries = {name: shutil.which(name) for name in binaries}
     found_modules = {name: importlib.util.find_spec(name) is not None for name in modules}
     runtime_versions = {}
@@ -65,6 +65,12 @@ def media_runtime_capabilities():
         "soundfile": found_modules["soundfile"],
     }
     vipocket_ready = all(vipocket_prerequisites[key] for key in ("phonemizer_cli", "onnxruntime", "numpy", "soundfile"))
+    donglao_prerequisites = {
+        "rust_python_runtime": found_modules["donglaotts_rs"],
+        "text_frontend": found_modules["donglaotts"],
+        "enabled": os.environ.get("BQI_DONGLAO_ENABLED", "").strip().lower() in {"1", "true", "yes"},
+    }
+    donglao_ready = all(donglao_prerequisites.values())
     return {
         "status": "render_toolchain_available" if ready else "render_toolchain_incomplete",
         "binaries": found_binaries,
@@ -75,10 +81,12 @@ def media_runtime_capabilities():
         "voice_synthesis_ready": bool(found_binaries["espeak-ng"] or found_binaries["espeak"] or found_modules["edge_tts"] or found_modules["gtts"] or vipocket_ready),
         "vipocket_tts_ready": vipocket_ready,
         "vipocket_prerequisites": vipocket_prerequisites,
+        "donglao_tts_ready": donglao_ready,
+        "donglao_prerequisites": donglao_prerequisites,
         "tts_model_downloaded": (Path(os.environ.get("BQI_TTS_MODEL", "/tmp/bqi_tts/vipocket_tts_v1_fp16.onnx")).is_file()),
         "tts_dictionary_downloaded": (Path(os.environ.get("BQI_TTS_DICT", "/tmp/bqi_tts/sea_g2p.bin")).is_file()),
         "checks_are_local_only": True,
-        "note": "ViPocket dùng CLI Rust, không cần Node. Chỉ kiểm tra công cụ đã cài; không tải phần mềm, không gọi API trả phí."
+        "note": "DongLao dùng Rust/GGUF và giọng dựng sẵn; chỉ kiểm tra gói và cờ kích hoạt, không tải mô hình hay gọi API trả phí."
     }
 
 
