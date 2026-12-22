@@ -5,11 +5,26 @@ A separate TikTok-focused corporate control tower, isolated from the legacy YouT
 ## Current implementation
 - Executive board and department charter in `company.json`.
 - Cyberpunk dashboard served by Python standard library.
-- SQLite task queue and background worker.
+- SQLite task queue and background worker with retry policy.
 - Deterministic task handlers: `system_audit`, `department_report`.
-- Read-only APIs: `GET /api/company`, `GET /api/agents`, `GET /api/jobs`, `GET /health`.
+- Provider adapter for OpenAI-compatible chat-completions APIs, defaulting to the Google Gemini API endpoint.
+- AI task type: `ai_task`, requiring a configured provider and protected task creation.
+- Read-only APIs: `GET /api/company`, `GET /api/agents`, `GET /api/jobs`, `GET /api/ai-status`, `GET /health`.
 - Protected task creation: `POST /api/jobs` requires `Authorization: Bearer <BQI_ADMIN_TOKEN>`.
-- `HEAD /health` supported for Render health checks.
+
+## AI provider configuration
+Set these Render environment variables (never commit secrets):
+- `AI_API_KEY`: provider API key.
+- `AI_MODEL`: exact model identifier supported by the selected provider.
+- `AI_BASE_URL`: optional OpenAI-compatible API base URL. Defaults to `https://generativelanguage.googleapis.com/v1beta/openai`.
+- `AI_PROVIDER`: optional provider label.
+
+The adapter sends requests to `<AI_BASE_URL>/chat/completions`. Provider usage may incur charges; verify current free quota and billing terms before enabling it. The application does not assume an API key is free.
+
+AI task payload example:
+```json
+{"kind":"ai_task","payload":{"agent_id":"ceo","prompt":"Prepare a factual weekly operations checklist."}}
+```
 
 ## Run locally
 ```bash
@@ -24,11 +39,11 @@ python server.py
 - Start command: `python server.py`
 - Health check: `/health`
 - Branch: `feature/bqi-tiktok-autonomous-corporation`
-- Configure a strong `BQI_ADMIN_TOKEN` environment variable in Render before enabling task creation.
+- Configure a strong `BQI_ADMIN_TOKEN` before enabling task creation.
 
 ## Important limitations
-The worker currently runs deterministic internal checks and department reports. It is not yet an LLM-powered autonomous employee. Trend research, content generation, video editing, TikTok OAuth/publishing and monetization integrations are not connected.
+The provider adapter is implemented but remains inactive until a valid provider key and model are configured in Render. This does not yet create independent autonomous employees. Trend research, rights verification, video editing, voice generation, TikTok OAuth/publishing and monetization integrations remain disconnected.
 
-The default SQLite database path is `/tmp/bqi_tiktok_jobs.sqlite3`. Render Free storage is ephemeral; jobs may be lost on restart or redeploy. Configure a persistent database before relying on durable scheduling.
+The default SQLite database path is `/tmp/bqi_tiktok_jobs.sqlite3`. Render Free storage is ephemeral; jobs may be lost on restart or redeploy. Configure persistent storage before relying on durable scheduling.
 
 No unlicensed republication, unapproved spend, fabricated metrics or unauthorized public publishing.
