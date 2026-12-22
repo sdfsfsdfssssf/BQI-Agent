@@ -2,6 +2,8 @@ from __future__ import annotations
 import json
 import os
 import logging
+import shutil
+import importlib.util
 import sqlite3
 import threading
 import time
@@ -26,6 +28,24 @@ AGENTS = [
     {"id":"cmo","title":"AI CMO","department":"Growth","capabilities":["growth_report"],"state":"active_rule_based"},
     {"id":"cfo","title":"AI CFO","department":"Finance","capabilities":["revenue_report"],"state":"active_rule_based"},
 ]
+
+def media_runtime_capabilities():
+    """Inspect already-installed local media tools without downloading or spending."""
+    binaries = ("ffmpeg", "ffprobe", "espeak-ng", "espeak")
+    modules = ("PIL", "imageio_ffmpeg", "edge_tts", "gtts")
+    found_binaries = {name: shutil.which(name) for name in binaries}
+    found_modules = {name: importlib.util.find_spec(name) is not None for name in modules}
+    ready = bool(found_binaries["ffmpeg"] and found_binaries["ffprobe"])
+    return {
+        "status": "render_toolchain_available" if ready else "render_toolchain_incomplete",
+        "binaries": found_binaries,
+        "python_modules": found_modules,
+        "video_render_ready": ready,
+        "voice_synthesis_ready": bool(found_binaries["espeak-ng"] or found_binaries["espeak"] or found_modules["edge_tts"] or found_modules["gtts"]),
+        "checks_are_local_only": True,
+        "note": "Chỉ kiểm tra công cụ đã cài sẵn; không tải phần mềm, không gọi API trả phí."
+    }
+
 
 def now():
     return datetime.now(timezone.utc).isoformat()
