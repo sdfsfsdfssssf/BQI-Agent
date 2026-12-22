@@ -13,7 +13,7 @@ KEYWORDS = (
 )
 
 def _clean(value: str) -> str:
-    return re.sub(r"\\s+", " ", value or "").strip()
+    return re.sub(r"\s+", " ", value or "").strip()
 
 def discover_trends(limit: int = 30) -> dict:
     request = urllib.request.Request(FEED_URL, headers={"User-Agent": "BQI-P11-ResearchBot/1.0"})
