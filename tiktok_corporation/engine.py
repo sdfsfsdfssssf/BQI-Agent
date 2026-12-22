@@ -288,6 +288,25 @@ def export_content_markdown(job):
     return "\n".join(lines) + "\n"
 
 
+def export_trend_editorial_markdown(job):
+    result = job.get("result") or {}
+    if result.get("status") != "drafts_created" or not result.get("editorial_drafts"):
+        raise ValueError("trend_editorial_export_not_available")
+    lines = ["# BQI.P11 — CRO → CCO Editorial Pack", ""]
+    for index, draft in enumerate(result["editorial_drafts"], 1):
+        evidence = draft.get("trend_evidence") or {}
+        lines.extend([f"## {index}. {draft.get('topic', 'Chưa đặt tên')}", "",
+            f"- Nguồn: {evidence.get('source', 'Không rõ')}",
+            f"- URL: {evidence.get('url', 'Không có')}",
+            f"- Từ khóa: {', '.join(evidence.get('matched_terms', []))}",
+            "- Quyền tư liệu: CHƯA ĐƯỢC CẤP", ""])
+        for label, key in (("Video ngắn", "short"), ("Video dài", "long")):
+            lines.extend([f"### {label}", ""])
+            lines.extend(f"- {line}" for line in draft.get("separate_formats", {}).get(key, {}).get("narration", []))
+        lines.extend(["", "Kiểm chứng bắt buộc; chưa được lên lịch đăng.", ""])
+    return "\n".join(lines) + "\n"
+
+
 def execute(job):
     if job["kind"] == "video_render":
         return render_vertical_video(job["payload"], job["id"])
