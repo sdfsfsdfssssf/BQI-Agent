@@ -11,7 +11,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from ai_provider import complete as ai_complete
-from research import discover_trends\nfrom media_pipeline import render_vertical_video
+from research import discover_trends
+from media_pipeline import render_vertical_video
 
 ROOT = Path(__file__).resolve().parent
 logger = logging.getLogger("bqi.worker")
