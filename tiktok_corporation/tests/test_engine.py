@@ -97,6 +97,9 @@ class TaskEngineTests(unittest.TestCase):
             self.assertEqual(result["status"], "draft_ready")
             self.assertEqual(result["publication_status"], "draft_only_not_scheduled")
             self.assertIn("media_rule", result)
+            self.assertIn("short", result["separate_formats"])
+            self.assertIn("long", result["separate_formats"])
+            self.assertTrue(result["fact_check_required"])
             with self.assertRaisesRegex(ValueError, "topic_required"):
                 execute({"kind": "content_brief", "payload": {}})
 
