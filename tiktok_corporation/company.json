@@ -1,0 +1,236 @@
+{
+  "company": "BQI.P11 Autonomous Media Corporation",
+  "product": "TikTok Autonomous Media",
+  "market": "Vietnam",
+  "language": "vi",
+  "operating_mode": "autonomous_with_platform_and_legal_gates",
+  "monetization": [
+    "TikTok Shop Affiliate",
+    "Brand Partnerships",
+    "Creator Rewards where eligible",
+    "Content Licensing"
+  ],
+  "excluded_monetization": [
+    "LIVE Gifts",
+    "Digital Products"
+  ],
+  "policy": {
+    "zero_budget_first": true,
+    "no_unapproved_spend": true,
+    "no_unlicensed_republication": true,
+    "no_fake_metrics": true,
+    "no_publication_without_platform_authorization": true,
+    "creator_rewards_eligibility_must_be_verified": true
+  },
+  "executive_board": [
+    {
+      "id": "owner",
+      "title": "Owner / Chairperson",
+      "reports_to": null,
+      "mandate": "Sets business goals and approves exceptional legal, financial, identity and platform permissions."
+    },
+    {
+      "id": "ceo",
+      "title": "Chief Executive Officer",
+      "reports_to": "owner",
+      "mandate": "Owns company strategy, priorities, cross-department coordination and operating results."
+    },
+    {
+      "id": "coo",
+      "title": "Chief Operating Officer",
+      "reports_to": "ceo",
+      "mandate": "Runs daily operations, task queues, service levels and incident response."
+    },
+    {
+      "id": "cto",
+      "title": "Chief Technology Officer",
+      "reports_to": "ceo",
+      "mandate": "Owns architecture, integrations, security, reliability, deployment and technical quality."
+    },
+    {
+      "id": "cco",
+      "title": "Chief Content Officer",
+      "reports_to": "ceo",
+      "mandate": "Owns editorial strategy, story development, localization and production standards."
+    },
+    {
+      "id": "cro",
+      "title": "Chief Research Officer",
+      "reports_to": "ceo",
+      "mandate": "Owns trend research, audience insight, competitive intelligence and source discovery."
+    },
+    {
+      "id": "cmo",
+      "title": "Chief Marketing Officer",
+      "reports_to": "ceo",
+      "mandate": "Owns channel positioning, distribution strategy, growth experiments and brand pipeline."
+    },
+    {
+      "id": "cfo",
+      "title": "Chief Financial Officer",
+      "reports_to": "ceo",
+      "mandate": "Owns budgets, monetization reporting, commission reconciliation and profit tracking."
+    },
+    {
+      "id": "clo",
+      "title": "Chief Legal & Rights Officer",
+      "reports_to": "ceo",
+      "mandate": "Owns source provenance, licensing evidence, advertising disclosure and platform-policy gates."
+    },
+    {
+      "id": "cqo",
+      "title": "Chief Quality Officer",
+      "reports_to": "ceo",
+      "mandate": "Independently verifies editorial quality, technical output, claims and release readiness."
+    }
+  ],
+  "departments": [
+    {
+      "id": "research",
+      "name": "Research & Intelligence",
+      "head": "cro",
+      "teams": [
+        "Trend Discovery",
+        "Audience Intelligence",
+        "Competitor Analysis"
+      ],
+      "kpis": [
+        "verified trend candidates",
+        "research freshness",
+        "source evidence completeness"
+      ]
+    },
+    {
+      "id": "rights",
+      "name": "Rights & Compliance",
+      "head": "clo",
+      "teams": [
+        "Source Provenance",
+        "License Review",
+        "Platform Policy"
+      ],
+      "kpis": [
+        "rights-cleared assets",
+        "unresolved rights holds",
+        "policy incidents"
+      ]
+    },
+    {
+      "id": "editorial",
+      "name": "Editorial & Story",
+      "head": "cco",
+      "teams": [
+        "Drama Desk",
+        "Comedy Desk",
+        "Animation Desk",
+        "Vietnamese Localization"
+      ],
+      "kpis": [
+        "story quality score",
+        "hook retention proxy",
+        "localization accuracy"
+      ]
+    },
+    {
+      "id": "production",
+      "name": "Production Studio",
+      "head": "cco",
+      "teams": [
+        "Voice Direction",
+        "Video Editing",
+        "Sound Design",
+        "Rendering"
+      ],
+      "kpis": [
+        "render success rate",
+        "production cycle time",
+        "audio-video sync pass rate"
+      ]
+    },
+    {
+      "id": "technology",
+      "name": "Technology & Reliability",
+      "head": "cto",
+      "teams": [
+        "Backend Platform",
+        "AI Orchestration",
+        "DevOps",
+        "Recovery Engineering"
+      ],
+      "kpis": [
+        "service availability",
+        "job retry recovery rate",
+        "open critical defects"
+      ]
+    },
+    {
+      "id": "quality",
+      "name": "Independent Quality Assurance",
+      "head": "cqo",
+      "teams": [
+        "Editorial QA",
+        "Technical QC",
+        "Release Audit"
+      ],
+      "kpis": [
+        "first-pass QC rate",
+        "defect escape rate",
+        "verified release checks"
+      ]
+    },
+    {
+      "id": "growth",
+      "name": "Growth & Partnerships",
+      "head": "cmo",
+      "teams": [
+        "Channel Growth",
+        "Brand Partnerships",
+        "Affiliate Operations"
+      ],
+      "kpis": [
+        "qualified reach",
+        "partner pipeline",
+        "attributed conversions"
+      ]
+    },
+    {
+      "id": "finance",
+      "name": "Finance & Monetization",
+      "head": "cfo",
+      "teams": [
+        "Affiliate Revenue",
+        "Brand Revenue",
+        "Creator Program Eligibility",
+        "Licensing Revenue"
+      ],
+      "kpis": [
+        "verified gross revenue",
+        "net contribution",
+        "reconciliation variance"
+      ]
+    },
+    {
+      "id": "operations",
+      "name": "Business Operations",
+      "head": "coo",
+      "teams": [
+        "Task Scheduling",
+        "Resource Allocation",
+        "Incident Management"
+      ],
+      "kpis": [
+        "on-time task completion",
+        "queue age",
+        "incident resolution time"
+      ]
+    }
+  ],
+  "initial_state": {
+    "status": "not_connected",
+    "agents_online": 0,
+    "active_jobs": 0,
+    "published_posts": 0,
+    "revenue_vnd": 0,
+    "notes": "Organization charter initialized. Agent execution, TikTok authorization, content sources and revenue connections are not yet verified."
+  }
+}
