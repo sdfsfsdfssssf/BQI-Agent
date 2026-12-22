@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent
 CHARTER = json.loads((ROOT / "company.json").read_text(encoding="utf-8"))
 PORT = int(os.environ.get("PORT", "8080"))
 STORE = JobStore()
+RECOVERED_JOBS = STORE.recover_interrupted()
 WORKER = Worker(STORE)
 SCHEDULER = DailyScheduler(STORE, hour=int(os.environ.get('BQI_SCHEDULE_HOUR_VN', '9')))
 
@@ -86,7 +87,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/api/scheduler-status":
-            self.send_json(200, {"enabled": SCHEDULER.is_alive(), "timezone": "Asia/Ho_Chi_Minh", "daily_run_after_hour": SCHEDULER.hour, "tasks": ["system_audit", "department_report"], "ai_usage": "not_scheduled"}); return
+            self.send_json(200, {"enabled": SCHEDULER.is_alive(), "timezone": "Asia/Ho_Chi_Minh", "daily_run_after_hour": SCHEDULER.hour, "tasks": ["system_audit", "department_report"], "ai_usage": "not_scheduled", "recovered_jobs_on_startup": RECOVERED_JOBS}); return
         if path == "/api/agents":
             self.send_json(200, AGENTS); return
         if path == "/api/ai-status":
