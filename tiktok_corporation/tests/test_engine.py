@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from engine import JobStore, audit_company, execute, export_content_markdown, media_runtime_capabilities
 from ai_provider import complete, status
 from research import discover_trends
+from tts_provider import synthesize_vipocket
 
 
 class TaskEngineTests(unittest.TestCase):
@@ -181,6 +182,24 @@ class TaskEngineTests(unittest.TestCase):
         self.assertIn("onnxruntime", report["vipocket_prerequisites"])
         self.assertIn("không cần Node", report["note"])
         self.assertIn("không tải phần mềm", report["note"])
+
+
+    def test_tts_provider_rejects_empty_text_before_loading_optional_runtime(self):
+        with self.assertRaisesRegex(ValueError, "tts_text_required_or_too_long"):
+            synthesize_vipocket("", "test123")
+
+    def test_tts_provider_rejects_invalid_job_id(self):
+        with self.assertRaisesRegex(ValueError, "invalid_job_id"):
+            synthesize_vipocket("Xin chào", "../escape")
+
+    def test_tts_task_is_registered_but_fails_closed_without_assets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
+            job = store.enqueue("tts_render", {"text": "Xin chào BQI"})
+            self.assertEqual(job["status"], "queued")
+            with patch("tts_provider.shutil.which", return_value=None):
+                with self.assertRaisesRegex(RuntimeError, "vipocket_phonemizer_not_installed"):
+                    execute(job)
 
     def test_ai_provider_missing_key_fails_closed(self):
         with patch.dict("os.environ", {}, clear=True):
