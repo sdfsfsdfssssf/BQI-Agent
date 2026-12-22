@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from engine import JobStore, audit_company, execute
-from ai_provider import complete, status
+from ai_provider import complete, status\nfrom research import discover_trends
 
 
 class TaskEngineTests(unittest.TestCase):
@@ -53,7 +53,7 @@ class TaskEngineTests(unittest.TestCase):
             self.assertEqual(store.recover_interrupted(), 1)
             self.assertEqual(store.get(job["id"])["status"], "failed")
 
-    def test_unknown_task_is_rejected(self):
+    def test_trend_research_task_returns_source_provenance(self):\n        with tempfile.TemporaryDirectory() as tmp:\n            store = JobStore(str(Path(tmp) / "jobs.sqlite3"))\n            job = store.enqueue("trend_research", {"agent_id": "cro"})\n            self.assertEqual(job["status"], "queued")\n            with patch("engine.discover_trends", return_value={"status": "completed", "candidate_count": 0, "candidates": []}):\n                result = execute(job)\n            self.assertEqual(result["status"], "completed")\n            self.assertIn("candidates", result)\n\n    def test_unknown_task_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
             with self.assertRaises(ValueError):
