@@ -191,6 +191,30 @@ def execute(job):
             "hook": f"Bạn sẽ bất ngờ khi biết điều gì xảy ra với {topic}...",
             "story_beats": ["Mở đầu bằng tình huống gây tò mò", "Đẩy mâu thuẫn hoặc tình huống lên cao", "Kết thúc bằng điểm bất ngờ và lời mời thảo luận"],
             "voiceover_direction": "Tiếng Việt tự nhiên, nhịp kể linh hoạt, phân biệt giọng nhân vật; không đọc như máy.",
+            "separate_formats": {
+                "short": {
+                    "duration_seconds": "35-55",
+                    "script_template": [
+                        "HOOK (0-3s): Mở bằng câu hỏi hoặc tình huống bất ngờ liên quan đến chủ đề.",
+                        "SETUP (3-12s): [Nêu bối cảnh và nhân vật sau khi xác minh nguồn].",
+                        "CONFLICT (12-35s): [Kể 2-3 diễn biến chính bằng lời bình nguyên bản; không chép thoại].",
+                        "PAYOFF (35-55s): [Nêu kết quả đã kiểm chứng] và đặt một câu hỏi gợi bình luận."
+                    ],
+                    "scene_plan": ["Cảnh mở gây tò mò", "Cảnh thiết lập bối cảnh", "Cảnh xung đột/tăng nhịp", "Cảnh kết và CTA"]
+                },
+                "long": {
+                    "duration_minutes": "3-5",
+                    "outline": [
+                        "Mở đầu: giới thiệu chủ đề và lời hứa nội dung",
+                        "Bối cảnh: giải thích nhân vật/tình huống bằng thông tin đã xác minh",
+                        "Diễn biến: 3 phần có nguyên nhân-kết quả rõ ràng",
+                        "Điểm nhấn: phân tích chi tiết đáng chú ý, không suy diễn thành sự thật",
+                        "Kết: tổng kết và câu hỏi thảo luận"
+                    ],
+                    "scene_plan": ["Mở đầu", "Bối cảnh", "Diễn biến 1", "Diễn biến 2", "Điểm nhấn", "Kết"]
+                }
+            },
+            "fact_check_required": True,
             "originality_rule": "Viết lời dẫn và cấu trúc bình luận nguyên bản; không sao chép kịch bản hoặc lời thoại của nguồn.",
             "media_rule": "Chỉ sử dụng hình ảnh/video do BQI tự tạo hoặc có giấy phép phù hợp; xu hướng không đồng nghĩa với quyền sử dụng.",
             "publication_status": "draft_only_not_scheduled",
