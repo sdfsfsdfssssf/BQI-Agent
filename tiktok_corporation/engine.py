@@ -35,8 +35,8 @@ AGENTS = [
 
 def media_runtime_capabilities():
     """Inspect already-installed local media tools without downloading or spending."""
-    binaries = ("ffmpeg", "ffprobe", "espeak-ng", "espeak", "node", "cargo", "rustc", "vipocket-phonemizer")
-    modules = ("PIL", "imageio_ffmpeg", "edge_tts", "gtts", "onnxruntime", "numpy", "soundfile", "donglaotts_rs", "donglaotts")
+    binaries = ("ffmpeg", "ffprobe", "espeak-ng", "espeak", "node", "cargo", "rustc", "cmake", "c++", "vipocket-phonemizer")
+    modules = ("PIL", "imageio_ffmpeg", "edge_tts", "gtts", "onnxruntime", "numpy", "soundfile", "donglaotts")
     found_binaries = {name: shutil.which(name) for name in binaries}
     found_modules = {name: importlib.util.find_spec(name) is not None for name in modules}
     runtime_versions = {}
@@ -86,7 +86,7 @@ def media_runtime_capabilities():
         "tts_model_downloaded": (Path(os.environ.get("BQI_TTS_MODEL", "/tmp/bqi_tts/vipocket_tts_v1_fp16.onnx")).is_file()),
         "tts_dictionary_downloaded": (Path(os.environ.get("BQI_TTS_DICT", "/tmp/bqi_tts/sea_g2p.bin")).is_file()),
         "checks_are_local_only": True,
-        "note": "DongLao dùng Rust/GGUF và giọng dựng sẵn; chỉ kiểm tra gói và cờ kích hoạt, không tải mô hình hay gọi API trả phí."
+        "note": "DongLao dùng C++ GGUF qua CppTTS; chỉ kiểm tra runtime cục bộ và cờ kích hoạt, không tải mô hình hay gọi API trả phí."
     }
 
 
