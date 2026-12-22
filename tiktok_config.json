@@ -1,0 +1,80 @@
+{
+  "project": "BQI.P11 TikTok Autonomous Media",
+  "version": 1,
+  "account_mode": "single",
+  "market": "VN",
+  "language": "vi",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "topic_selection": "automatic",
+  "content_factory": {
+    "enabled": true,
+    "format": "9:16",
+    "assets_policy": [
+      "original",
+      "licensed",
+      "creator_authorized"
+    ],
+    "auto_generate_script": true,
+    "auto_generate_voiceover": true,
+    "auto_render": true,
+    "auto_quality_check": true
+  },
+  "publishing": {
+    "desired_mode": "full_automation_when_officially_permitted",
+    "provider": "TikTok Content Posting API",
+    "direct_post": true,
+    "requires_creator_oauth": true,
+    "requires_video_publish_scope": true,
+    "requires_creator_info_and_explicit_consent_per_post": true,
+    "public_posting_requires_tiktok_audit_approval": true,
+    "fallback": "ready_to_post_draft",
+    "browser_automation": false,
+    "private_api": false,
+    "cookie_login": false
+  },
+  "analytics": {
+    "enabled_after_oauth": true,
+    "metrics": [
+      "views",
+      "watch_time",
+      "completion_rate",
+      "likes",
+      "comments",
+      "shares",
+      "saves",
+      "profile_visits"
+    ],
+    "only_use_authorized_fields": true
+  },
+  "monetization": {
+    "channels": [
+      "tiktok_shop_affiliate_if_eligible",
+      "disclosed_brand_partnerships",
+      "own_digital_products_or_services"
+    ],
+    "verify_account_eligibility": true,
+    "track_confirmed_revenue_only": true,
+    "assume_creator_rewards_in_vietnam": false
+  },
+  "safety": {
+    "no_reuploads_without_rights": true,
+    "no_fake_engagement": true,
+    "no_unsolicited_bulk_dm": true,
+    "no_autonomous_ad_spend": true,
+    "no_contracts_or_purchases": true,
+    "respect_rate_limits": true,
+    "deduplicate_posts": true
+  },
+  "runtime": {
+    "budget_mode": "free_first",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "periodic_research": "github_actions_schedule",
+    "requires_external_always_on_server_for_24_7": true
+  },
+  "status": {
+    "account_connected": false,
+    "oauth_granted": false,
+    "developer_app_audited": false,
+    "public_autopost_enabled": false
+  }
+}
