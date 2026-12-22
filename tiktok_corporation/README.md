@@ -9,7 +9,7 @@ A separate TikTok-focused corporate control tower, isolated from the legacy YouT
 - Startup recovery requeues interrupted running jobs when retry attempts remain, and marks exhausted jobs failed.
 - Daily Vietnam-time scheduler (default after 09:00) queues a system audit and department report once per calendar day; duplicate enqueue is prevented within the active database.
 - `GET /api/scheduler-status` reports scheduler configuration; scheduled governance tasks do not call the AI provider.
-- Deterministic task handlers: `system_audit`, `department_report`.
+- Deterministic task handlers: `system_audit`, `department_report`.\n- CRO trend research task: `trend_research`, using the public Google Trends Vietnam RSS feed with Chinese-entertainment keyword filtering and source links; research only, no media download or republication.\n- Daily scheduler also queues one CRO trend research task per Vietnam calendar day.
 - Provider adapter for OpenAI-compatible chat-completions APIs, defaulting to the Google Gemini API endpoint.
 - AI task type: `ai_task`, requiring a configured provider and protected task creation.
 - Read-only APIs: `GET /api/company`, `GET /api/agents`, `GET /api/jobs`, `GET /api/ai-status`, `GET /health`.
@@ -45,7 +45,7 @@ python server.py
 - Configure a strong `BQI_ADMIN_TOKEN` before enabling task creation.
 
 ## Important limitations
-The provider adapter is implemented but remains inactive until a valid provider key and model are configured in Render. This does not yet create independent autonomous employees. Trend research, rights verification, video editing, voice generation, TikTok OAuth/publishing and monetization integrations remain disconnected. The daily scheduler currently runs only deterministic governance tasks; it does not generate or publish content.
+The provider adapter is implemented but remains inactive until a valid provider key and model are configured in Render. This does not yet create independent autonomous employees. Trend research, rights verification, video editing, voice generation, TikTok OAuth/publishing and monetization integrations remain disconnected. The daily scheduler runs deterministic governance tasks and a public trend-discovery query; it does not generate or publish content. Trend research is a discovery signal only and does not grant media rights.
 
 The default SQLite database path is `/tmp/bqi_tiktok_jobs.sqlite3`. Render Free storage is ephemeral; jobs and schedule deduplication records may be lost on restart or redeploy. The in-process scheduler also pauses when the free web service sleeps. This is a best-effort daily scheduler, not a guaranteed 24/7 scheduler. Configure durable storage and an always-on scheduler before relying on guaranteed execution.
 
