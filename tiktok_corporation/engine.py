@@ -109,15 +109,17 @@ class JobStore:
         return item
 
     def claim(self):
+        job_id = None
         with LOCK, self.connect() as db:
             row = db.execute("SELECT * FROM jobs WHERE status='queued' ORDER BY created_at LIMIT 1").fetchone()
             if not row:
                 return None
             changed = db.execute("UPDATE jobs SET status='running',attempts=attempts+1,updated_at=? WHERE id=? AND status='queued'",
                                  (now(), row["id"])).rowcount
-            if not changed:
-                return None
-            return self.get(row["id"])
+            if changed:
+                job_id = row["id"]
+        # Read only after the transaction commits so the worker sees status='running'.
+        return self.get(job_id) if job_id else None
 
     def finish(self, job_id, result):
         with LOCK, self.connect() as db:
