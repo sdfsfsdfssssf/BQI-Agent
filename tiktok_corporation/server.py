@@ -5,7 +5,7 @@ import hmac
 import re
 import uuid
 from urllib.parse import urlparse
-from engine import AGENTS, DailyScheduler, JobStore, Worker, export_content_markdown, media_runtime_capabilities
+from engine import AGENTS, DailyScheduler, JobStore, Worker, export_content_markdown, export_trend_editorial_markdown, media_runtime_capabilities
 from ai_provider import status as ai_status
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -128,10 +128,11 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
         if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "export":
             job = STORE.get(parts[2])
-            if not job or job["kind"] not in ("content_brief", "content_pipeline"):
+            if not job or job["kind"] not in ("content_brief", "content_pipeline", "trend_to_editorial"):
                 self.send_json(404, {"error": "editorial_export_not_found"}); return
             try:
-                body = export_content_markdown(job).encode("utf-8")
+                exporter = export_trend_editorial_markdown if job["kind"] == "trend_to_editorial" else export_content_markdown
+                body = exporter(job).encode("utf-8")
             except ValueError as exc:
                 self.send_json(409, {"error": str(exc)}); return
             self.send_response(200)
