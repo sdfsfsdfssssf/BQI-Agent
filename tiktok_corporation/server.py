@@ -3,7 +3,7 @@ import json
 import os
 import hmac
 from urllib.parse import urlparse
-from engine import AGENTS, DailyScheduler, JobStore, Worker
+from engine import AGENTS, DailyScheduler, JobStore, Worker, export_content_markdown
 from ai_provider import status as ai_status
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -54,7 +54,7 @@ document.getElementById('board').innerHTML=c.executive_board.filter(x=>x.id!=='c
 document.getElementById('departments').innerHTML=c.departments.map(d=>'<article class="dept"><h3>'+d.name+'</h3><div class="head">DEPARTMENT HEAD: '+d.head.toUpperCase()+'</div><ul>'+d.teams.map(t=>'<li>'+t+'</li>').join('')+'</ul><div class="kpi">KPI: '+d.kpis.join(' · ')+'</div></article>').join('');
 }
 function safeText(value){const node=document.createElement('span');node.textContent=String(value??'');return node.innerHTML}
-async function refreshOps(){try{const [jobs,agents,ai]=await Promise.all([fetch('/api/jobs').then(r=>r.json()),fetch('/api/agents').then(r=>r.json()),fetch('/api/ai-status').then(r=>r.json())]);document.getElementById('task-list').innerHTML=jobs.length?jobs.map(j=>'<div style="padding:12px 0;border-top:1px solid #203247"><b>'+safeText(j.kind)+'</b> · '+safeText(j.status)+' · <span class="muted">'+safeText(j.id)+'</span>'+(j.kind==='ai_task'&&j.result&&j.result.text?'<div style="white-space:pre-wrap;margin-top:8px;line-height:1.65">'+safeText(j.result.text)+'</div>':j.result?'<pre style="white-space:pre-wrap;overflow-wrap:anywhere;color:#c6d6e7">'+safeText(JSON.stringify(j.result,null,2))+'</pre>':'')+(j.error?'<div style="color:#f2c879;margin-top:6px">'+safeText(j.error)+'</div>':'')+'</div>').join(''):'<p class="muted">Chưa có tác vụ.</p>';document.getElementById('agent-list').innerHTML='<div style="padding:9px 0;color:#55e6e0"><b>AI PROVIDER</b> · '+(ai.configured?'CONFIGURED':'NOT CONFIGURED')+' · '+(ai.model||'No model selected')+'</div>'+agents.map(a=>'<div style="padding:7px 0;border-bottom:1px solid #203247"><b>'+a.title+'</b> · '+a.department+' · '+a.state+'</div>').join('')}catch(e){}}
+async function refreshOps(){try{const [jobs,agents,ai]=await Promise.all([fetch('/api/jobs').then(r=>r.json()),fetch('/api/agents').then(r=>r.json()),fetch('/api/ai-status').then(r=>r.json())]);document.getElementById('task-list').innerHTML=jobs.length?jobs.map(j=>'<div style="padding:12px 0;border-top:1px solid #203247"><b>'+safeText(j.kind)+'</b> · '+safeText(j.status)+' · <span class="muted">'+safeText(j.id)+'</span>'+(j.status==='completed'&&['content_brief','content_pipeline'].includes(j.kind)?' · <a style="color:#55e6e0" href="/api/jobs/'+safeText(j.id)+'/export">DOWNLOAD SCRIPT</a>':'')+(j.kind==='ai_task'&&j.result&&j.result.text?'<div style="white-space:pre-wrap;margin-top:8px;line-height:1.65">'+safeText(j.result.text)+'</div>':j.result?'<pre style="white-space:pre-wrap;overflow-wrap:anywhere;color:#c6d6e7">'+safeText(JSON.stringify(j.result,null,2))+'</pre>':'')+(j.error?'<div style="color:#f2c879;margin-top:6px">'+safeText(j.error)+'</div>':'')+'</div>').join(''):'<p class="muted">Chưa có tác vụ.</p>';document.getElementById('agent-list').innerHTML='<div style="padding:9px 0;color:#55e6e0"><b>AI PROVIDER</b> · '+(ai.configured?'CONFIGURED':'NOT CONFIGURED')+' · '+(ai.model||'No model selected')+'</div>'+agents.map(a=>'<div style="padding:7px 0;border-bottom:1px solid #203247"><b>'+a.title+'</b> · '+a.department+' · '+a.state+'</div>').join('')}catch(e){}}
 async function queueTask(){const button=document.querySelector('button[onclick="queueTask()"]');const message=document.getElementById('task-message');const token=document.getElementById('admin-token').value.trim();if(!token){message.textContent='Vui lòng nhập BQI_ADMIN_TOKEN trước khi gửi tác vụ.';message.style.color='#f2c879';document.getElementById('admin-token').focus();return}if(button){button.disabled=true;button.textContent='SENDING...'}message.textContent='Đang gửi yêu cầu đến máy chủ...';message.style.color='#55e6e0';try{const r=await fetch('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify((()=>{const kind=document.getElementById('task-kind').value;const prompt=document.getElementById('task-prompt').value.trim();let payload={};if(kind==='ai_task')payload={prompt,agent_id:'ceo'};else if(kind==='content_brief'||kind==='content_pipeline'){const facts=document.getElementById('verified-facts').value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);payload={topic:prompt,verified_facts:facts};}else if(kind==='quality_review')payload={script:prompt};return {kind,payload}})())});let j={};try{j=await r.json()}catch(_){j={error:'server_response_not_json'}}if(!r.ok){message.textContent='Không gửi được ('+r.status+'): '+(j.error||'Lỗi máy chủ');message.style.color='#f2c879';return}message.textContent='ĐÃ NHẬN TÁC VỤ · '+j.id+' · Đang cập nhật trạng thái bên dưới.';message.style.color='#80f0b0';document.getElementById('admin-token').value='';await refreshOps()}catch(e){message.textContent='Lỗi kết nối: '+e.message;message.style.color='#f2c879'}finally{if(button){button.disabled=false;button.textContent='QUEUE TASK'}}}
 refreshOps();setInterval(refreshOps,5000);boot().catch(e=>{document.body.insertAdjacentHTML('beforeend','<p>Dashboard data unavailable.</p>')});
 </script></body></html>"""
@@ -87,6 +87,19 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": str(exc)})
     def do_GET(self):
         path = urlparse(self.path).path
+        parts = path.strip("/").split("/")
+        if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "export":
+            job = STORE.get(parts[2])
+            if not job or job["kind"] not in ("content_brief", "content_pipeline"):
+                self.send_json(404, {"error": "editorial_export_not_found"}); return
+            try:
+                body = export_content_markdown(job).encode("utf-8")
+            except ValueError as exc:
+                self.send_json(409, {"error": str(exc)}); return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/markdown; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="bqi-editorial-' + job["id"] + '.md"')
+            self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
         if path == "/api/scheduler-status":
             self.send_json(200, {"enabled": SCHEDULER.is_alive(), "timezone": "Asia/Ho_Chi_Minh", "daily_run_after_hour": SCHEDULER.hour, "tasks": ["system_audit", "department_report", "trend_research"], "ai_usage": "not_scheduled", "recovered_jobs_on_startup": RECOVERED_JOBS}); return
         if path == "/api/agents":
