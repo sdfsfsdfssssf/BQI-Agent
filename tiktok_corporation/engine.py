@@ -8,7 +8,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from ai_provider import complete as ai_complete
+from ai_provider import complete as ai_complete\nfrom research import discover_trends
 
 ROOT = Path(__file__).resolve().parent
 logger = logging.getLogger("bqi.worker")
@@ -47,7 +47,7 @@ class JobStore:
         return db
 
     def enqueue(self, kind, payload):
-        if kind not in {"system_audit", "department_report", "ai_task"}:
+        if kind not in {"system_audit", "department_report", "ai_task", "trend_research"}:
             raise ValueError("unsupported_task_type")
         job_id = uuid.uuid4().hex[:12]
         stamp = now()
@@ -76,7 +76,7 @@ class JobStore:
 
     def enqueue_scheduled(self, schedule_key, kind, payload):
         """Atomically record a schedule occurrence and enqueue it at most once."""
-        if kind not in {"system_audit", "department_report"}:
+        if kind not in {"system_audit", "department_report", "trend_research"}:
             raise ValueError("unsupported_scheduled_task_type")
         job_id = uuid.uuid4().hex[:12]
         stamp = now()
