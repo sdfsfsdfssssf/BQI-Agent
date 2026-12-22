@@ -90,7 +90,7 @@ def media_runtime_capabilities():
         "tts_model_downloaded": (Path(os.environ.get("BQI_TTS_MODEL", "/tmp/bqi_tts/vipocket_tts_v1_fp16.onnx")).is_file()),
         "tts_dictionary_downloaded": (Path(os.environ.get("BQI_TTS_DICT", "/tmp/bqi_tts/sea_g2p.bin")).is_file()),
         "checks_are_local_only": True,
-        "note": "DongLao dùng C++ GGUF qua CppTTS; chỉ kiểm tra runtime cục bộ và cờ kích hoạt, không tải mô hình hay gọi API trả phí."
+        "note": "DongLao dùng C++ GGUF qua CppTTS, không cần Node; chỉ kiểm tra runtime cục bộ, không tải phần mềm hoặc mô hình, không gọi API trả phí."
     }
 
 
