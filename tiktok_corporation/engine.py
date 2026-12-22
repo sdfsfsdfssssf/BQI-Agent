@@ -32,17 +32,29 @@ AGENTS = [
 
 def media_runtime_capabilities():
     """Inspect already-installed local media tools without downloading or spending."""
-    binaries = ("ffmpeg", "ffprobe", "espeak-ng", "espeak")
-    modules = ("PIL", "imageio_ffmpeg", "edge_tts", "gtts")
+    binaries = ("ffmpeg", "ffprobe", "espeak-ng", "espeak", "node", "cargo", "vipocket-phonemizer")
+    modules = ("PIL", "imageio_ffmpeg", "edge_tts", "gtts", "onnxruntime", "numpy", "soundfile")
     found_binaries = {name: shutil.which(name) for name in binaries}
     found_modules = {name: importlib.util.find_spec(name) is not None for name in modules}
     ready = bool(found_binaries["ffmpeg"] and found_binaries["ffprobe"])
+    vipocket_prerequisites = {
+        "phonemizer_cli": bool(found_binaries["vipocket-phonemizer"]),
+        "node_runtime": bool(found_binaries["node"]),
+        "onnxruntime": found_modules["onnxruntime"],
+        "numpy": found_modules["numpy"],
+        "soundfile": found_modules["soundfile"],
+    }
+    vipocket_ready = all(vipocket_prerequisites.values())
     return {
         "status": "render_toolchain_available" if ready else "render_toolchain_incomplete",
         "binaries": found_binaries,
         "python_modules": found_modules,
         "video_render_ready": ready,
-        "voice_synthesis_ready": bool(found_binaries["espeak-ng"] or found_binaries["espeak"] or found_modules["edge_tts"] or found_modules["gtts"]),
+        "voice_synthesis_ready": bool(found_binaries["espeak-ng"] or found_binaries["espeak"] or found_modules["edge_tts"] or found_modules["gtts"] or vipocket_ready),
+        "vipocket_tts_ready": vipocket_ready,
+        "vipocket_prerequisites": vipocket_prerequisites,
+        "tts_model_downloaded": (Path(os.environ.get("BQI_TTS_MODEL", "/tmp/bqi_tts/vipocket_tts_v1_fp16.onnx")).is_file()),
+        "tts_dictionary_downloaded": (Path(os.environ.get("BQI_TTS_DICT", "/tmp/bqi_tts/sea_g2p.bin")).is_file()),
         "checks_are_local_only": True,
         "note": "Chỉ kiểm tra công cụ đã cài sẵn; không tải phần mềm, không gọi API trả phí."
     }
