@@ -33,6 +33,26 @@ class TaskEngineTests(unittest.TestCase):
             self.assertIsNone(second)
             self.assertEqual(len(store.list()), 1)
 
+    def test_interrupted_running_job_is_recovered(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
+            job = store.enqueue("system_audit", {})
+            claimed = store.claim()
+            self.assertEqual(claimed["status"], "running")
+            self.assertEqual(store.recover_interrupted(), 1)
+            recovered = store.get(job["id"])
+            self.assertEqual(recovered["status"], "queued")
+            self.assertIn("Recovered after worker restart", recovered["error"])
+
+    def test_interrupted_job_at_retry_limit_is_failed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
+            job = store.enqueue("system_audit", {})
+            with store.connect() as db:
+                db.execute("UPDATE jobs SET status='running',attempts=max_attempts WHERE id=?", (job["id"],))
+            self.assertEqual(store.recover_interrupted(), 1)
+            self.assertEqual(store.get(job["id"])["status"], "failed")
+
     def test_unknown_task_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
