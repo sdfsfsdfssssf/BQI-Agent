@@ -177,7 +177,9 @@ class TaskEngineTests(unittest.TestCase):
         self.assertIn("edge_tts", report["python_modules"])
         self.assertIn("vipocket_tts_ready", report)
         self.assertIn("phonemizer_cli", report["vipocket_prerequisites"])
+        self.assertIn("rust_toolchain", report["vipocket_prerequisites"])
         self.assertIn("onnxruntime", report["vipocket_prerequisites"])
+        self.assertIn("không cần Node", report["note"])
         self.assertIn("không tải phần mềm", report["note"])
 
     def test_ai_provider_missing_key_fails_closed(self):
