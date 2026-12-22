@@ -6,6 +6,8 @@ A separate TikTok-focused corporate control tower, isolated from the legacy YouT
 - Executive board and department charter in `company.json`.
 - Cyberpunk dashboard served by Python standard library.
 - SQLite task queue and background worker with retry policy.
+- Daily Vietnam-time scheduler (default after 09:00) queues a system audit and department report once per calendar day; duplicate enqueue is prevented within the active database.
+- `GET /api/scheduler-status` reports scheduler configuration; scheduled governance tasks do not call the AI provider.
 - Deterministic task handlers: `system_audit`, `department_report`.
 - Provider adapter for OpenAI-compatible chat-completions APIs, defaulting to the Google Gemini API endpoint.
 - AI task type: `ai_task`, requiring a configured provider and protected task creation.
@@ -42,8 +44,8 @@ python server.py
 - Configure a strong `BQI_ADMIN_TOKEN` before enabling task creation.
 
 ## Important limitations
-The provider adapter is implemented but remains inactive until a valid provider key and model are configured in Render. This does not yet create independent autonomous employees. Trend research, rights verification, video editing, voice generation, TikTok OAuth/publishing and monetization integrations remain disconnected.
+The provider adapter is implemented but remains inactive until a valid provider key and model are configured in Render. This does not yet create independent autonomous employees. Trend research, rights verification, video editing, voice generation, TikTok OAuth/publishing and monetization integrations remain disconnected. The daily scheduler currently runs only deterministic governance tasks; it does not generate or publish content.
 
-The default SQLite database path is `/tmp/bqi_tiktok_jobs.sqlite3`. Render Free storage is ephemeral; jobs may be lost on restart or redeploy. Configure persistent storage before relying on durable scheduling.
+The default SQLite database path is `/tmp/bqi_tiktok_jobs.sqlite3`. Render Free storage is ephemeral; jobs and schedule deduplication records may be lost on restart or redeploy. The in-process scheduler also pauses when the free web service sleeps. This is a best-effort daily scheduler, not a guaranteed 24/7 scheduler. Configure durable storage and an always-on scheduler before relying on guaranteed execution.
 
 No unlicensed republication, unapproved spend, fabricated metrics or unauthorized public publishing.
