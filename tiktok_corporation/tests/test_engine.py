@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from engine import JobStore, audit_company, execute
+from engine import JobStore, audit_company, execute, export_content_markdown
 from ai_provider import complete, status
 from research import discover_trends
 
@@ -112,6 +112,22 @@ class TaskEngineTests(unittest.TestCase):
         self.assertTrue(formats["fact_check_required"])
         empty = execute({"kind": "content_brief", "payload": {"topic": "một câu chuyện"}})
         self.assertIn("CHƯA CÓ DỮ KIỆN", " ".join(empty["separate_formats"]["short"]["narration"]))
+
+    def test_editorial_draft_exports_short_and_long_markdown(self):
+        job = {"kind": "content_brief", "payload": {"topic": "Phim ngắn"}, "result": execute({
+            "kind": "content_brief", "payload": {"topic": "Phim ngắn", "verified_facts": ["Nhân vật trở về nhà."]}
+        })}
+        exported = export_content_markdown(job)
+        self.assertIn("Video ngắn (35–55 giây)", exported)
+        self.assertIn("Video dài (3–5 phút)", exported)
+        self.assertIn("Nhân vật trở về nhà.", exported)
+        self.assertIn("Chưa lên lịch", exported)
+
+    def test_pipeline_exports_embedded_editorial_brief(self):
+        result = execute({"kind": "content_pipeline", "payload": {"topic": "Tình huống phim"}})
+        exported = export_content_markdown({"kind": "content_pipeline", "payload": {}, "result": result})
+        self.assertIn("# BQI.P11", exported)
+        self.assertIn("BẮT BUỘC", exported)
 
     def test_content_pipeline_creates_draft_but_blocks_publication(self):
         result = execute({"kind": "content_pipeline", "payload": {"topic": "Tình huống phim ngắn"}})
