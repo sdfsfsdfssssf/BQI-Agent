@@ -1,35 +1,34 @@
 # BQI.P11 Autonomous Media Corporation
 
-A separate TikTok-focused corporate control tower, isolated from the legacy YouTube pipeline.
+A separate TikTok-focused corporate control tower, isolated from the legacy YouTube service.
 
 ## Current implementation
 - Executive board and department charter in `company.json`.
-- Read-only cyberpunk dashboard served by Python standard library.
-- `/api/company` exposes the organization charter.
-- `/health` provides a health check.
-- Explicitly reports agents, jobs, posts and revenue as zero until real integrations verify them.
+- Cyberpunk dashboard served by Python standard library.
+- SQLite task queue and background worker.
+- Deterministic task handlers: `system_audit`, `department_report`.
+- Read-only APIs: `GET /api/company`, `GET /api/agents`, `GET /api/jobs`, `GET /health`.
+- Protected task creation: `POST /api/jobs` requires `Authorization: Bearer <BQI_ADMIN_TOKEN>`.
+- `HEAD /health` supported for Render health checks.
 
-## Run
+## Run locally
 ```bash
+python -m unittest discover -s tests -v
 python server.py
 ```
-Open http://localhost:8080.
 
-## Deployment
-Use a separate Render web service with:
+## Render deployment
 - Root directory: `tiktok_corporation`
 - Runtime: Python
-- Build command: (empty)
+- Build command: `python -m compileall .`
 - Start command: `python server.py`
-- Health check path: `/health`
+- Health check: `/health`
 - Branch: `feature/bqi-tiktok-autonomous-corporation`
+- Configure a strong `BQI_ADMIN_TOKEN` environment variable in Render before enabling task creation.
 
-Do not reuse the existing YouTube Control Tower service.
+## Important limitations
+The worker currently runs deterministic internal checks and department reports. It is not yet an LLM-powered autonomous employee. Trend research, content generation, video editing, TikTok OAuth/publishing and monetization integrations are not connected.
 
-## Corporate departments
-CEO, COO, CTO, CCO, CRO, CMO, CFO, CLO and CQO oversee research, rights, editorial, production, technology, QA, growth, finance and operations.
+The default SQLite database path is `/tmp/bqi_tiktok_jobs.sqlite3`. Render Free storage is ephemeral; jobs may be lost on restart or redeploy. Configure a persistent database before relying on durable scheduling.
 
-## Not yet connected
-This first release is an organization/control-tower shell, not a live multi-agent execution engine. AI model credentials, persistent task queue, licensed source feeds, TikTok OAuth/API approval, monetization connectors and background workers are not configured. Never represent these as active until a real integration is connected and tested.
-
-No automatic spend, public publishing, contract acceptance, or rights approval is enabled.
+No unlicensed republication, unapproved spend, fabricated metrics or unauthorized public publishing.
