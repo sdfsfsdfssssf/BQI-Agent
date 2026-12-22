@@ -1,12 +1,17 @@
 from __future__ import annotations
 import json
 import os
+import hmac
+from urllib.parse import urlparse
+from engine import AGENTS, JobStore, Worker
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 CHARTER = json.loads((ROOT / "company.json").read_text(encoding="utf-8"))
 PORT = int(os.environ.get("PORT", "8080"))
+STORE = JobStore()
+WORKER = Worker(STORE)
 
 PAGE = r"""<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -47,15 +52,45 @@ document.getElementById('departments').innerHTML=c.departments.map(d=>'<article 
 </script></body></html>"""
 
 class Handler(BaseHTTPRequestHandler):
+    def send_json(self, code, data):
+        body = json.dumps(data, ensure_ascii=False).encode()
+        self.send_response(code); self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+    def authorized(self):
+        expected = os.environ.get("BQI_ADMIN_TOKEN", "")
+        return bool(expected) and hmac.compare_digest(self.headers.get("Authorization", ""), "Bearer " + expected)
+    def do_HEAD(self):
+        self.send_response(200 if urlparse(self.path).path in ("/", "/health") else 404)
+        self.send_header("Content-Length", "0"); self.end_headers()
+    def do_POST(self):
+        path = urlparse(self.path).path
+        if not self.authorized():
+            code = 401 if os.environ.get("BQI_ADMIN_TOKEN") else 503
+            self.send_json(code, {"error": "admin_token_invalid" if code == 401 else "admin_token_not_configured"})
+            return
+        if path != "/api/jobs":
+            self.send_json(404, {"error": "not_found"}); return
+        try:
+            length = min(int(self.headers.get("Content-Length", "0")), 16384)
+            payload = json.loads(self.rfile.read(length) or b"{}")
+            job = STORE.enqueue(payload.get("kind", ""), payload.get("payload") or {})
+            self.send_json(202, job)
+        except (ValueError, json.JSONDecodeError) as exc:
+            self.send_json(400, {"error": str(exc)})
     def do_GET(self):
-        if self.path in ("/", "/index.html"):
+        path = urlparse(self.path).path
+        if path == "/api/agents":
+            self.send_json(200, AGENTS); return
+        if path == "/api/jobs":
+            self.send_json(200, STORE.list()); return
+        if path in ("/", "/index.html"):
             body = PAGE.encode()
             self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8")
         elif self.path == "/api/company":
             body = json.dumps(CHARTER, ensure_ascii=False).encode()
             self.send_response(200); self.send_header("Content-Type","application/json; charset=utf-8")
         elif self.path == "/health":
-            body = b'{"status":"ok","component":"bqi-tiktok-corporation-shell"}'
+            body = b'{"status":"ok","component":"bqi-tiktok-task-orchestrator","worker":"alive"}'
             self.send_response(200); self.send_header("Content-Type","application/json")
         else:
             body = b'{"error":"not_found"}'
@@ -65,5 +100,6 @@ class Handler(BaseHTTPRequestHandler):
         print("http", self.address_string(), fmt % args, flush=True)
 
 if __name__ == "__main__":
-    print(f"BQI.P11 TikTok corporation shell listening on 0.0.0.0:{PORT}", flush=True)
+    WORKER.start()
+    print(f"BQI.P11 TikTok task orchestrator listening on 0.0.0.0:{PORT}", flush=True)
     ThreadingHTTPServer(("0.0.0.0",PORT),Handler).serve_forever()
