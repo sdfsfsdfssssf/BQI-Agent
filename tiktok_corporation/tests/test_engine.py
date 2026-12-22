@@ -64,6 +64,26 @@ class TaskEngineTests(unittest.TestCase):
             self.assertEqual(result["status"], "completed")
             self.assertIn("candidates", result)
 
+    def test_trend_discovery_uses_available_sources_and_deduplicates(self):
+        from research import FEEDS
+        first = [{"title": "Phim Trung Quốc hot", "source": FEEDS[0][0], "url": "https://example.com/a",
+                  "published_at": None, "matched_terms": ["phim"], "rights_status": "research_only_no_media_rights_granted"}]
+        duplicate = [{"title": "Phim Trung Quốc hot", "source": FEEDS[1][0], "url": "https://example.com/a",
+                      "published_at": None, "matched_terms": ["phim"], "rights_status": "research_only_no_media_rights_granted"}]
+        with patch("research._read_feed", side_effect=[first, duplicate]):
+            result = discover_trends()
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["sources_available"], 2)
+        self.assertEqual(result["candidate_count"], 1)
+        self.assertEqual(result["candidates"][0]["source"], FEEDS[0][0])
+
+    def test_trend_discovery_reports_unavailable_sources_without_inventing_results(self):
+        with patch("research._read_feed", side_effect=OSError("offline")):
+            result = discover_trends()
+        self.assertEqual(result["status"], "source_unavailable")
+        self.assertEqual(result["candidate_count"], 0)
+        self.assertEqual(len(result["source_errors"]), 2)
+
     def test_unknown_task_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
