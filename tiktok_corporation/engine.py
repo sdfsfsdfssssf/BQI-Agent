@@ -1,6 +1,7 @@
 from __future__ import annotations
 import json
 import os
+import logging
 import sqlite3
 import threading
 import time
@@ -10,6 +11,7 @@ from pathlib import Path
 from ai_provider import complete as ai_complete
 
 ROOT = Path(__file__).resolve().parent
+logger = logging.getLogger("bqi.worker")
 DB_PATH = os.environ.get("BQI_DB_PATH", "/tmp/bqi_tiktok_jobs.sqlite3")
 LOCK = threading.RLock()
 AGENTS = [
@@ -150,6 +152,10 @@ class Worker(threading.Thread):
                 self.stop_event.wait(2)
                 continue
             try:
-                self.store.finish(job["id"], execute(job))
-            except Exception:
+                result = execute(job)
+                self.store.finish(job["id"], result)
+                logger.info("task_completed id=%s kind=%s attempt=%s", job["id"], job["kind"], job["attempts"])
+            except Exception as exc:
+                # Log only sanitized exception text; never log prompts, API keys, or provider bodies.
+                logger.error("task_failed id=%s kind=%s attempt=%s reason=%s", job["id"], job["kind"], job["attempts"], str(exc)[:160])
                 self.store.fail(job)
