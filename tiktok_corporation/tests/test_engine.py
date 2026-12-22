@@ -29,8 +29,8 @@ class TaskEngineTests(unittest.TestCase):
     def test_scheduled_task_is_enqueued_only_once(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
-            first = store.enqueue_scheduled("daily:2026-12-22:system_audit", "system_audit", {"schedule":"daily"})
-            second = store.enqueue_scheduled("daily:2026-12-22:system_audit", "system_audit", {"schedule":"daily"})
+            first = store.enqueue_scheduled("daily:2026-12-22:trend_to_editorial", "trend_to_editorial", {"schedule":"daily"})
+            second = store.enqueue_scheduled("daily:2026-12-22:trend_to_editorial", "trend_to_editorial", {"schedule":"daily"})
             self.assertIsNotNone(first)
             self.assertIsNone(second)
             self.assertEqual(len(store.list()), 1)
@@ -54,6 +54,42 @@ class TaskEngineTests(unittest.TestCase):
                 db.execute("UPDATE jobs SET status='running',attempts=max_attempts WHERE id=?", (job["id"],))
             self.assertEqual(store.recover_interrupted(), 1)
             self.assertEqual(store.get(job["id"])["status"], "failed")
+
+    def test_cro_to_cco_handoff_creates_drafts_with_provenance_and_rights_hold(self):
+        candidates = [{
+            "title": "Phim ngắn Trung Quốc gây chú ý",
+            "source": "Google Trends RSS — Vietnam",
+            "url": "https://example.com/trend",
+            "published_at": "2026-12-22",
+            "matched_terms": ["phim ngắn", "trung quốc"],
+            "relevance_score": 50,
+            "rights_status": "research_only_no_media_rights_granted"
+        }]
+        with patch("engine.discover_trends", return_value={
+            "status": "completed", "sources_checked": 1, "sources_available": 1,
+            "candidate_count": 1, "candidates": candidates, "source_errors": [],
+            "retrieved_at": "2026-12-22T00:00:00+00:00", "market": "VN"
+        }):
+            result = execute({"kind": "trend_to_editorial", "payload": {"max_drafts": 5}})
+        self.assertEqual(result["status"], "drafts_created")
+        self.assertEqual(result["draft_count"], 1)
+        draft = result["editorial_drafts"][0]
+        self.assertEqual(draft["agent_id"], "cco")
+        self.assertEqual(draft["trend_evidence"]["url"], "https://example.com/trend")
+        self.assertEqual(draft["trend_evidence"]["rights_status"], "research_only_no_media_rights_granted")
+        self.assertFalse(result["publishable"])
+        self.assertEqual(result["publication_status"], "draft_only_not_scheduled")
+        self.assertEqual(draft["separate_formats"]["source_facts_provided"], 0)
+
+    def test_cro_to_cco_handoff_returns_empty_when_no_matching_trends(self):
+        with patch("engine.discover_trends", return_value={
+            "status": "completed", "sources_checked": 1, "sources_available": 1,
+            "candidate_count": 0, "candidates": [], "source_errors": []
+        }):
+            result = execute({"kind": "trend_to_editorial", "payload": {}})
+        self.assertEqual(result["status"], "no_eligible_trends")
+        self.assertEqual(result["draft_count"], 0)
+        self.assertEqual(result["editorial_drafts"], [])
 
     def test_trend_research_task_returns_source_provenance(self):
         with tempfile.TemporaryDirectory() as tmp:
