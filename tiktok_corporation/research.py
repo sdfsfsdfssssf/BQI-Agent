@@ -17,7 +17,7 @@ KEYWORDS = (
 )
 
 def _clean(value: str) -> str:
-    return re.sub(r"\\s+", " ", value or "").strip()
+    return re.sub(r"\s+", " ", value or "").strip()
 
 def _read_feed(url: str, source: str, limit: int) -> list[dict]:
     request = urllib.request.Request(url, headers={"User-Agent": "BQI-P11-ResearchBot/1.0"})
