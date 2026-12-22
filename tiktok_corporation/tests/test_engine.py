@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from engine import JobStore, audit_company, execute, export_content_markdown
+from engine import JobStore, audit_company, execute, export_content_markdown, media_runtime_capabilities
 from ai_provider import complete, status
 from research import discover_trends
 
@@ -166,6 +166,14 @@ class TaskEngineTests(unittest.TestCase):
         revenue = execute({"kind": "revenue_report", "payload": {}})
         self.assertIsNone(growth["metrics"])
         self.assertIsNone(revenue["revenue_vnd"])
+
+    def test_media_runtime_diagnostics_are_local_and_cost_free(self):
+        report = media_runtime_capabilities()
+        self.assertIn(report["status"], ("render_toolchain_available", "render_toolchain_incomplete"))
+        self.assertTrue(report["checks_are_local_only"])
+        self.assertIn("ffmpeg", report["binaries"])
+        self.assertIn("edge_tts", report["python_modules"])
+        self.assertIn("không tải phần mềm", report["note"])
 
     def test_ai_provider_missing_key_fails_closed(self):
         with patch.dict("os.environ", {}, clear=True):
