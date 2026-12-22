@@ -1,8 +1,8 @@
 import tempfile
 import unittest
 import sys
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from engine import JobStore, audit_company, execute
 
 class TaskEngineTests(unittest.TestCase):
