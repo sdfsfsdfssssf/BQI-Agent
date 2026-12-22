@@ -164,6 +164,39 @@ def department_report(payload):
     return {"departments":[{"id":d["id"],"name":d["name"],"head":d["head"],
              "teams":d["teams"],"kpis":d["kpis"],"execution_state":"structure_defined_agent_not_connected"} for d in departments]}
 
+def build_narration_drafts(topic, source_facts=None):
+    """Create original narration scaffolds; never invent plot details when facts are absent."""
+    facts = [str(item).strip() for item in (source_facts or []) if str(item).strip()]
+    fact_block = " ".join(facts) if facts else "[CHƯA CÓ DỮ KIỆN ĐÃ KIỂM CHỨNG — BỔ SUNG TÌNH TIẾT TỪ NGUỒN ĐÁNG TIN CẬY]"
+    return {
+        "short": {
+            "duration_seconds": "35-55",
+            "narration": [
+                f"MỞ ĐẦU: Có một điểm khiến câu chuyện {topic} đáng chú ý — và đó không chỉ là điều bạn nhìn thấy ở bề mặt.",
+                "BỐI CẢNH: [Giới thiệu đúng tên nhân vật, bối cảnh và nguồn; không suy đoán].",
+                f"DIỄN BIẾN: {fact_block}",
+                "KẾT: [Nêu kết quả đã được nguồn xác nhận]. Theo bạn, chi tiết nào đáng chú ý nhất?"
+            ],
+            "scene_plan": ["Cảnh mở gây tò mò", "Cảnh thiết lập bối cảnh", "Cảnh diễn biến", "Cảnh kết và CTA"]
+        },
+        "long": {
+            "duration_minutes": "3-5",
+            "narration": [
+                f"MỞ ĐẦU: Hôm nay, chúng ta cùng nhìn lại {topic}. Điều đáng quan tâm là nguyên nhân, diễn biến và ý nghĩa của câu chuyện.",
+                "BỐI CẢNH: [Nêu nguồn, thời điểm, nhân vật và hoàn cảnh đã xác minh].",
+                f"DIỄN BIẾN PHẦN 1: {fact_block}",
+                "DIỄN BIẾN PHẦN 2: [Bổ sung diễn biến tiếp theo từ nguồn đã kiểm chứng; giải thích quan hệ nguyên nhân-kết quả].",
+                "ĐIỂM NHẤN: [Phân tích điều khán giả có thể quan sát trực tiếp; tách biệt nhận định khỏi sự thật].",
+                "KẾT: Tóm tắt những điểm đã xác minh và đặt câu hỏi mở để khán giả thảo luận."
+            ],
+            "scene_plan": ["Mở đầu", "Bối cảnh", "Diễn biến 1", "Diễn biến 2", "Điểm nhấn", "Kết"]
+        },
+        "source_facts_provided": len(facts),
+        "fact_check_required": True,
+        "note": "Đây là bản thuyết minh nháp có chỗ chờ xác minh, không phải kịch bản sự kiện đã được xác thực."
+    }
+
+
 def execute(job):
     if job["kind"] == "ai_task":
         payload = job["payload"]
@@ -191,29 +224,7 @@ def execute(job):
             "hook": f"Bạn sẽ bất ngờ khi biết điều gì xảy ra với {topic}...",
             "story_beats": ["Mở đầu bằng tình huống gây tò mò", "Đẩy mâu thuẫn hoặc tình huống lên cao", "Kết thúc bằng điểm bất ngờ và lời mời thảo luận"],
             "voiceover_direction": "Tiếng Việt tự nhiên, nhịp kể linh hoạt, phân biệt giọng nhân vật; không đọc như máy.",
-            "separate_formats": {
-                "short": {
-                    "duration_seconds": "35-55",
-                    "script_template": [
-                        "HOOK (0-3s): Mở bằng câu hỏi hoặc tình huống bất ngờ liên quan đến chủ đề.",
-                        "SETUP (3-12s): [Nêu bối cảnh và nhân vật sau khi xác minh nguồn].",
-                        "CONFLICT (12-35s): [Kể 2-3 diễn biến chính bằng lời bình nguyên bản; không chép thoại].",
-                        "PAYOFF (35-55s): [Nêu kết quả đã kiểm chứng] và đặt một câu hỏi gợi bình luận."
-                    ],
-                    "scene_plan": ["Cảnh mở gây tò mò", "Cảnh thiết lập bối cảnh", "Cảnh xung đột/tăng nhịp", "Cảnh kết và CTA"]
-                },
-                "long": {
-                    "duration_minutes": "3-5",
-                    "outline": [
-                        "Mở đầu: giới thiệu chủ đề và lời hứa nội dung",
-                        "Bối cảnh: giải thích nhân vật/tình huống bằng thông tin đã xác minh",
-                        "Diễn biến: 3 phần có nguyên nhân-kết quả rõ ràng",
-                        "Điểm nhấn: phân tích chi tiết đáng chú ý, không suy diễn thành sự thật",
-                        "Kết: tổng kết và câu hỏi thảo luận"
-                    ],
-                    "scene_plan": ["Mở đầu", "Bối cảnh", "Diễn biến 1", "Diễn biến 2", "Điểm nhấn", "Kết"]
-                }
-            },
+            "separate_formats": build_narration_drafts(topic, payload.get("verified_facts", [])),
             "fact_check_required": True,
             "originality_rule": "Viết lời dẫn và cấu trúc bình luận nguyên bản; không sao chép kịch bản hoặc lời thoại của nguồn.",
             "media_rule": "Chỉ sử dụng hình ảnh/video do BQI tự tạo hoặc có giấy phép phù hợp; xu hướng không đồng nghĩa với quyền sử dụng.",
@@ -224,7 +235,7 @@ def execute(job):
         topic = str(payload.get("topic", "")).strip()
         if not topic:
             raise ValueError("topic_required")
-        brief = execute({"kind": "content_brief", "payload": {"topic": topic, "format": payload.get("format", "TikTok video")}})
+        brief = execute({"kind": "content_brief", "payload": {"topic": topic, "format": payload.get("format", "TikTok video"), "verified_facts": payload.get("verified_facts", [])}})
         rights = execute({"kind": "rights_review", "payload": payload.get("rights_evidence", {})})
         return {
             "status": "draft_ready_rights_blocked",
