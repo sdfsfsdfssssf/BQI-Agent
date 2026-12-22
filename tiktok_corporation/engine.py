@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from ai_provider import complete as ai_complete
 from research import discover_trends
-from media_pipeline import render_vertical_video
+from media_pipeline import render_vertical_video, inspect_rendered_video
 from tts_provider import synthesize_vipocket
 
 ROOT = Path(__file__).resolve().parent
@@ -413,19 +413,27 @@ def execute(job):
         }
     if job["kind"] == "quality_review":
         payload = job["payload"]
+        try:
+            render_report = inspect_rendered_video(payload.get("render_job_id", ""))
+            render_verified = bool(render_report.get("passed"))
+        except (ValueError, RuntimeError) as exc:
+            render_report = {"passed": False, "error": str(exc)}
+            render_verified = False
         checks = [
             {"name": "script_present", "passed": bool(str(payload.get("script", "")).strip())},
-            {"name": "audio_checked", "passed": payload.get("audio_checked") is True},
-            {"name": "media_rights_cleared", "passed": payload.get("media_rights_cleared") is True},
-            {"name": "export_checked", "passed": payload.get("export_checked") is True},
+            {"name": "audio_checked_by_reviewer", "passed": payload.get("audio_checked") is True},
+            {"name": "media_rights_cleared_by_authorized_reviewer", "passed": payload.get("media_rights_cleared") is True},
+            {"name": "actual_render_file_technical_qa", "passed": render_verified},
+            {"name": "export_checked_by_reviewer", "passed": payload.get("export_checked") is True},
         ]
         return {
             "status": "passed" if all(item["passed"] for item in checks) else "blocked",
             "agent_id": "cqo",
             "publishable": all(item["passed"] for item in checks),
             "checks": checks,
+            "render_technical_report": render_report,
             "failed_checks": [item["name"] for item in checks if not item["passed"]],
-            "rule": "Thiếu bất kỳ kiểm tra bắt buộc nào thì không được lên lịch đăng.",
+            "rule": "Chỉ đánh dấu đạt khi có tệp MP4 thật đã qua ffprobe, người kiểm tra xác nhận âm thanh/quyền và kiểm tra bản xuất.",
         }
     if job["kind"] == "growth_report":
         return {"status": "insufficient_data", "agent_id": "cmo", "message": "Chưa có dữ liệu hiệu suất video đủ điều kiện để đưa ra khuyến nghị định lượng.", "metrics": None}
