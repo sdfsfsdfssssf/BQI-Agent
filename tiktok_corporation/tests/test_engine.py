@@ -24,6 +24,15 @@ class TaskEngineTests(unittest.TestCase):
             self.assertEqual(saved["status"], "completed")
             self.assertEqual(saved["result"]["overall"], "passed")
 
+    def test_scheduled_task_is_enqueued_only_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
+            first = store.enqueue_scheduled("daily:2026-12-22:system_audit", "system_audit", {"schedule":"daily"})
+            second = store.enqueue_scheduled("daily:2026-12-22:system_audit", "system_audit", {"schedule":"daily"})
+            self.assertIsNotNone(first)
+            self.assertIsNone(second)
+            self.assertEqual(len(store.list()), 1)
+
     def test_unknown_task_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
