@@ -1,5 +1,7 @@
 import tempfile
 import unittest
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from pathlib import Path
 from engine import JobStore, audit_company, execute
 
