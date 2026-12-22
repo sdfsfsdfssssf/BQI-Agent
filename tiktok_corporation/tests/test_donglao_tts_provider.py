@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+import wave
 from pathlib import Path
 from unittest.mock import patch
 
@@ -33,13 +34,14 @@ class DongLaoProviderTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "donglao_tts_disabled"):
                 provider.synthesize_donglao("Xin chào", "a" * 12)
 
-
     def test_generates_valid_mono_24khz_wav_from_cpp_tuple(self):
         class FakeEngine:
             sample_rate = 24000
+
             def synthesize(self, text, voice, seed=0):
                 self.last = (text, voice, seed)
                 return ([0.1] * 2400, {"duration": 0.1})
+
         fake = FakeEngine()
         with tempfile.TemporaryDirectory() as tmp, patch.object(
             provider, "_load_engine", return_value=(fake, "voice-object")
