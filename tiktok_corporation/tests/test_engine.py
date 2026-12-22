@@ -70,6 +70,45 @@ class TaskEngineTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.enqueue("publish_to_tiktok", {})
 
+    def test_content_brief_is_draft_and_requires_topic(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
+            job = store.enqueue("content_brief", {"topic": "Tình huống phim ngắn"})
+            result = execute(job)
+            self.assertEqual(result["status"], "draft_ready")
+            self.assertEqual(result["publication_status"], "draft_only_not_scheduled")
+            self.assertIn("media_rule", result)
+            with self.assertRaisesRegex(ValueError, "topic_required"):
+                execute({"kind": "content_brief", "payload": {}})
+
+    def test_rights_review_never_auto_clears_unverified_media(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
+            job = store.enqueue("rights_review", {"rights_owner": "Studio"})
+            result = execute(job)
+            self.assertFalse(result["publishable"])
+            self.assertEqual(result["status"], "manual_verification_required")
+            self.assertIn("Bằng chứng giấy phép/hợp đồng", result["missing_evidence"])
+
+    def test_quality_review_blocks_without_all_required_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
+            job = store.enqueue("quality_review", {"script": "Lời dẫn tiếng Việt"})
+            result = execute(job)
+            self.assertFalse(result["publishable"])
+            self.assertEqual(result["status"], "blocked")
+            passed = execute({"kind": "quality_review", "payload": {
+                "script": "Lời dẫn", "audio_checked": True,
+                "media_rights_cleared": True, "export_checked": True
+            }})
+            self.assertTrue(passed["publishable"])
+
+    def test_growth_and_revenue_reports_never_invent_metrics(self):
+        growth = execute({"kind": "growth_report", "payload": {}})
+        revenue = execute({"kind": "revenue_report", "payload": {}})
+        self.assertIsNone(growth["metrics"])
+        self.assertIsNone(revenue["revenue_vnd"])
+
     def test_ai_provider_missing_key_fails_closed(self):
         with patch.dict("os.environ", {}, clear=True):
             with self.assertRaisesRegex(RuntimeError, "ai_provider_not_configured"):
