@@ -255,7 +255,9 @@ def export_content_markdown(job):
 
 
 def execute(job):
-    if job["kind"] == "video_render":\n        return render_vertical_video(job["payload"], job["id"])\n    if job["kind"] == "ai_task":
+    if job["kind"] == "video_render":
+        return render_vertical_video(job["payload"], job["id"])
+    if job["kind"] == "ai_task":
         payload = job["payload"]
         return {"agent_id": payload.get("agent_id", "ceo"), "text": ai_complete(
             payload.get("prompt", ""),
