@@ -6,7 +6,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from engine import JobStore, audit_company, execute, export_content_markdown, media_runtime_capabilities
 from ai_provider import complete, status
-from research import discover_trends, _clean, match_keywords
+from research import discover_trends, _clean, match_keywords, is_excluded
 from tts_provider import synthesize_vipocket
 
 
@@ -89,6 +89,10 @@ class TaskEngineTests(unittest.TestCase):
         self.assertIn("trung quốc", match_keywords("PHIM TRUNG QUỐC đang gây chú ý"))
         self.assertIn("ngôn tình", match_keywords("Phim NGON TINH mới"))
         self.assertEqual(match_keywords("kết quả bóng đá hôm nay"), [])
+        self.assertIn("bóng đá", is_excluded("Kết quả bóng đá hôm nay"))
+        self.assertIn("chính trị", is_excluded("Tin chính trị mới"))
+        self.assertIn("công nghệ", is_excluded("Điện thoại và công nghệ"))
+        self.assertEqual(is_excluded("Phim ngôn tình Trung Quốc"), [])
 
 
     def test_unknown_task_is_rejected(self):
