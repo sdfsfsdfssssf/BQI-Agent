@@ -1,10 +1,7 @@
-"""Optional local DongLao-TTS GGUF adapter using the upstream documented C++ API.
-
-No cloud TTS API is used. Model files are fetched only after explicit enablement.
-The native C++ runtime must be built and installed separately.
-"""
+"""Optional DongLao-TTS GGUF adapter using the upstream documented C++ API."""
 import os
 import re
+import struct
 import sys
 import threading
 import wave
@@ -29,12 +26,11 @@ def _load_engine():
         cache = Path(os.environ.get("BQI_DONGLAO_CACHE", "/tmp/bqi_tts/hf")).resolve()
         cache.mkdir(parents=True, exist_ok=True)
         os.environ.setdefault("HF_HOME", str(cache))
-
         tools_dir = Path(os.environ.get(
             "BQI_DONGLAO_CPP_TOOLS",
             str(Path(__file__).resolve().parent / "donglao-tts" / "cpp" / "tools"),
         )).resolve()
-        if not tools_dir.is_dir():
+        if not (tools_dir / "dtts_py.py").is_file():
             raise RuntimeError("donglao_cpp_tools_not_installed")
         if str(tools_dir) not in sys.path:
             sys.path.insert(0, str(tools_dir))
@@ -46,27 +42,52 @@ def _load_engine():
         except ImportError as exc:
             raise RuntimeError("donglao_python_runtime_not_installed") from exc
 
-        model_dir = Path(snapshot_download(MODEL_REPO)).resolve()
-        model_path = model_dir / "student-q8_0.gguf"
-        vocab_path = model_dir / "phonemes.json"
+        cpp_root = tools_dir.parent
         library = Path(os.environ.get(
-            "BQI_DONGLAO_LIBRARY",
-            str(tools_dir.parent / "build-native" / "libdtts_c.so"),
+            "BQI_DONGLAO_LIBRARY", str(cpp_root / "build-native" / "libdtts_c.so")
         )).resolve()
-        for label, candidate in (
-            ("model", model_path), ("vocabulary", vocab_path), ("native_library", library)
-        ):
-            if not candidate.is_file():
-                raise RuntimeError("donglao_" + label + "_not_found")
+        if not library.is_file():
+            raise RuntimeError("donglao_native_library_not_installed")
 
         try:
+            model_dir = Path(snapshot_download(MODEL_REPO)).resolve()
+            model_path = model_dir / "student-q8_0.gguf"
+            vocab_path = model_dir / "phonemes.json"
+            if not model_path.is_file() or not vocab_path.is_file():
+                raise RuntimeError("donglao_model_files_missing")
             engine = CppTTS(str(model_path), lib=str(library), vocab=str(vocab_path))
-            voice_id = os.environ.get("BQI_DONGLAO_VOICE", "bich-tinh").strip()
-            voice = load_builtin(voice_id)
+            voice = load_builtin(os.environ.get("BQI_DONGLAO_VOICE", "bich-tinh"))
         except Exception as exc:
+            if isinstance(exc, RuntimeError) and str(exc).startswith("donglao_"):
+                raise
             raise RuntimeError("donglao_model_initialization_failed") from exc
         _ENGINE, _VOICE = engine, voice
     return _ENGINE, _VOICE
+
+
+def _to_mono_float_list(waveform):
+    values = waveform.tolist() if hasattr(waveform, "tolist") else waveform
+    if not isinstance(values, (list, tuple)) or not values:
+        raise RuntimeError("donglao_audio_result_invalid")
+    if isinstance(values[0], (list, tuple)):
+        # Handle [channels, samples] or [samples, channels] without NumPy.
+        if len(values) <= 2:
+            channels = values
+            length = min(len(ch) for ch in channels)
+            values = [sum(float(ch[i]) for ch in channels) / len(channels) for i in range(length)]
+        elif len(values[0]) <= 2:
+            values = [sum(float(v) for v in frame) / len(frame) for frame in values]
+        else:
+            raise RuntimeError("donglao_audio_shape_invalid")
+    output = []
+    for value in values:
+        sample = float(value)
+        if not (-1.0 <= sample <= 1.0):
+            sample = max(-1.0, min(1.0, sample))
+        output.append(int(round(sample * 32767)))
+    if not output:
+        raise RuntimeError("donglao_empty_audio")
+    return output
 
 
 def synthesize_donglao(text, job_id, voice_id=None, media_root="/tmp/bqi_media"):
@@ -75,7 +96,6 @@ def synthesize_donglao(text, job_id, voice_id=None, media_root="/tmp/bqi_media")
         raise ValueError("tts_text_required_or_too_long")
     if not re.fullmatch(r"[a-f0-9]{12}", str(job_id or "")):
         raise ValueError("invalid_tts_job_id")
-
     voice_name = str(voice_id or os.environ.get("BQI_DONGLAO_VOICE", "bich-tinh")).strip()
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,63}", voice_name):
         raise ValueError("invalid_donglao_voice_id")
@@ -92,22 +112,16 @@ def synthesize_donglao(text, job_id, voice_id=None, media_root="/tmp/bqi_media")
 
     engine, voice = _load_engine()
     try:
-        import numpy as np
-        import soundfile as sf
-        waveform, info = engine.synthesize(text, voice, seed=0)
-        audio = np.asarray(waveform, dtype=np.float32)
-        audio = np.squeeze(audio)
-        if audio.ndim == 2:
-            if audio.shape[0] <= 2:
-                audio = audio.mean(axis=0)
-            elif audio.shape[1] <= 2:
-                audio = audio.mean(axis=1)
-        if audio.ndim != 1 or audio.size == 0 or not np.isfinite(audio).all():
-            raise RuntimeError("donglao_audio_result_invalid")
+        waveform, _info = engine.synthesize(text, voice, seed=0)
         sample_rate = int(getattr(engine, "sample_rate", 0) or 0)
         if sample_rate != 24000:
             raise RuntimeError("donglao_sample_rate_invalid")
-        sf.write(str(output), audio, sample_rate, subtype="PCM_16")
+        samples = _to_mono_float_list(waveform)
+        with wave.open(str(output), "wb") as wav:
+            wav.setnchannels(1)
+            wav.setsampwidth(2)
+            wav.setframerate(sample_rate)
+            wav.writeframes(struct.pack("<" + "h" * len(samples), *samples))
     except Exception as exc:
         output.unlink(missing_ok=True)
         if isinstance(exc, RuntimeError) and str(exc).startswith("donglao_"):
