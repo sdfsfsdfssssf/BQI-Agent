@@ -3,7 +3,7 @@ import json
 import os
 import hmac
 from urllib.parse import urlparse
-from engine import AGENTS, JobStore, Worker
+from engine import AGENTS, DailyScheduler, JobStore, Worker
 from ai_provider import status as ai_status
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -13,6 +13,7 @@ CHARTER = json.loads((ROOT / "company.json").read_text(encoding="utf-8"))
 PORT = int(os.environ.get("PORT", "8080"))
 STORE = JobStore()
 WORKER = Worker(STORE)
+SCHEDULER = DailyScheduler(STORE, hour=int(os.environ.get('BQI_SCHEDULE_HOUR_VN', '9')))
 
 PAGE = r"""<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -84,6 +85,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": str(exc)})
     def do_GET(self):
         path = urlparse(self.path).path
+        if path == "/api/scheduler-status":
+            self.send_json(200, {"enabled": SCHEDULER.is_alive(), "timezone": "Asia/Ho_Chi_Minh", "daily_run_after_hour": SCHEDULER.hour, "tasks": ["system_audit", "department_report"], "ai_usage": "not_scheduled"}); return
         if path == "/api/agents":
             self.send_json(200, AGENTS); return
         if path == "/api/ai-status":
@@ -108,5 +111,6 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     WORKER.start()
+    SCHEDULER.start()
     print(f"BQI.P11 TikTok task orchestrator listening on 0.0.0.0:{PORT}", flush=True)
     ThreadingHTTPServer(("0.0.0.0",PORT),Handler).serve_forever()
