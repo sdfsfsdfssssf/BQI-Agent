@@ -4,6 +4,7 @@ import os
 import hmac
 from urllib.parse import urlparse
 from engine import AGENTS, JobStore, Worker
+from ai_provider import status as ai_status
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -85,6 +86,8 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/api/agents":
             self.send_json(200, AGENTS); return
+        if path == "/api/ai-status":
+            self.send_json(200, ai_status()); return
         if path == "/api/jobs":
             self.send_json(200, STORE.list()); return
         if path in ("/", "/index.html"):
