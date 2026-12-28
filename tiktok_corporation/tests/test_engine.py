@@ -35,6 +35,24 @@ class TaskEngineTests(unittest.TestCase):
             self.assertIsNone(second)
             self.assertEqual(len(store.list()), 1)
 
+    def test_schedule_diagnostics_expose_status_counts_without_task_payloads(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
+            job = store.enqueue_scheduled(
+                "daily:2026-12-28:trend_to_editorial",
+                "trend_to_editorial",
+                {"schedule": "daily", "private_note": "must_not_be_exposed"},
+            )
+            report = store.schedule_diagnostics()
+            self.assertEqual(report["job_counts_by_status"], {"queued": 1})
+            self.assertEqual(report["job_counts_by_kind"], [
+                {"kind": "trend_to_editorial", "status": "queued", "count": 1}
+            ])
+            self.assertEqual(report["recent_scheduled_runs"][0]["job_id"], job["id"])
+            self.assertNotIn("private_note", str(report))
+            store.claim()
+            self.assertEqual(store.schedule_diagnostics()["job_counts_by_status"], {"running": 1})
+
     def test_interrupted_running_job_is_recovered(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
