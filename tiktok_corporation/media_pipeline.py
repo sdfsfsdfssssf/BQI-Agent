@@ -87,6 +87,19 @@ def inspect_rendered_video(job_id: str) -> dict:
     return report
 
 
+def validate_asset_sizes(videos: list[Path], audio: Path) -> dict:
+    """Enforce upload limits again on the server before invoking FFmpeg."""
+    video_sizes = [path.stat().st_size for path in videos]
+    audio_size = audio.stat().st_size
+    if any(size <= 0 or size > 50 * 1024 * 1024 for size in video_sizes):
+        raise ValueError("video_asset_size_invalid")
+    if sum(video_sizes) > 120 * 1024 * 1024:
+        raise ValueError("video_assets_total_size_exceeded")
+    if audio_size <= 0 or audio_size > 15 * 1024 * 1024:
+        raise ValueError("audio_asset_size_invalid")
+    return {"video_total_bytes": sum(video_sizes), "audio_bytes": audio_size}
+
+
 def render_vertical_video(payload: dict, job_id: str) -> dict:
     """Combine 1-8 uploaded, rights-cleared video scenes and narration into a clean 9:16 MP4."""
     evidence = payload.get("rights_evidence") or {}
@@ -106,6 +119,7 @@ def render_vertical_video(payload: dict, job_id: str) -> dict:
         raise ValueError("invalid_video_scene_asset_ids")
     videos = [asset_path(asset_id, "video") for asset_id in scene_ids]
     audio = asset_path(payload.get("audio_asset_id"), "audio")
+    upload_sizes = validate_asset_sizes(videos, audio)
     ffmpeg = shutil.which("ffmpeg")
     ffprobe = shutil.which("ffprobe")
     if not ffmpeg or not ffprobe:
@@ -162,6 +176,7 @@ def render_vertical_video(payload: dict, job_id: str) -> dict:
         "format": "mp4",
         "resolution": "1080x1920",
         "scene_count": len(videos),
+        "upload_sizes": upload_sizes,
         "audio_source": "uploaded_narration",
         "captions": False,
         "rights_review": "manual_evidence_supplied_not_independently_verified",
