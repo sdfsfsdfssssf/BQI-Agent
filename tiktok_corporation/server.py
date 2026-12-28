@@ -132,8 +132,9 @@ class Handler(BaseHTTPRequestHandler):
             job = STORE.get(parts[2])
             if not job or job["kind"] not in ("tts_render", "tts_render_donglao") or job["status"] != "completed":
                 self.send_json(404, {"error": "generated_audio_not_found"}); return
-            target = (Path("/tmp/bqi_media/tts") / (parts[2] + ".wav")).resolve()
-            if target.parent != Path("/tmp/bqi_media/tts").resolve() or not target.is_file():
+            tts_root = (MEDIA_ROOT / "tts").resolve()
+            target = (tts_root / (parts[2] + ".wav")).resolve()
+            if target.parent != tts_root or not target.is_file():
                 self.send_json(404, {"error": "audio_file_missing"}); return
             body = target.read_bytes()
             self.send_response(200); self.send_header("Content-Type", "audio/wav")
