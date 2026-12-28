@@ -80,18 +80,10 @@ button:disabled{opacity:.6}
 </section>
 <div class="section-title">04 / Media Production</div>
 <section class="exec media-panel">
- <h3>Ghép video từ tư liệu đã được cấp quyền</h3>
- <p class="muted">Chọn 1–8 video MP4, tối đa 120 MB tổng cộng, và một tệp thuyết minh WAV tối đa 15 MB. Hệ thống ghép thành MP4 dọc 1080×1920. Hiện chưa có TTS tự động.</p>
+ <h3>Ghép video từ tư liệu đầu vào</h3>
+ <p class="muted">Chọn 1–8 video MP4, tối đa 120 MB tổng cộng, và một tệp thuyết minh WAV tối đa 15 MB. Hệ thống ghép thành MP4 dọc 1080×1920. Không yêu cầu giấy tờ quyền ở bước dựng; bản dựng vẫn là bản nháp riêng tư và không tự cấp quyền đăng lại.</p>
  <label for="media-videos">Các đoạn video MP4 (1–8 tệp)</label><input id="media-videos" type="file" accept="video/mp4" multiple>
  <label for="media-audio">Tệp thuyết minh WAV</label><input id="media-audio" type="file" accept="audio/wav">
- <div class="media-grid">
-  <div><label for="rights-owner">Chủ sở hữu quyền</label><input id="rights-owner" placeholder="Tên chủ sở hữu / studio"></div>
-  <div><label for="rights-proof">Bằng chứng giấy phép / hợp đồng</label><input id="rights-proof" placeholder="Mã hợp đồng hoặc đường dẫn hồ sơ"></div>
-  <div><label for="rights-reviewer">Người xác nhận</label><input id="rights-reviewer" placeholder="Tên người đã kiểm tra"></div>
- </div>
- <label><input id="rights-commercial" type="checkbox"> Tôi đã xác minh quyền sử dụng thương mại</label>
- <label><input id="rights-derivative" type="checkbox"> Tôi đã xác minh quyền chỉnh sửa / tạo tác phẩm phái sinh</label>
- <label><input id="rights-approval" type="checkbox"> Tôi xác nhận có giấy phép hợp lệ cho toàn bộ tư liệu đã chọn</label>
  <progress id="media-upload-progress" class="upload-progress" max="100" value="0"></progress>
  <button id="render-media" onclick="runMediaRender()">▶ GHÉP VIDEO</button>
  <p id="media-message" class="muted">Chưa có tác vụ sản xuất video.</p>
@@ -163,12 +155,10 @@ async function runMediaRender(){
  const message=document.getElementById('media-message'),button=document.getElementById('render-media');
  if(!sessionToken){document.querySelector('details').open=true;message.textContent='Hãy kết nối quản trị trước khi tải tệp.';return}
  const clips=[...document.getElementById('media-videos').files],audio=document.getElementById('media-audio').files[0];
- const owner=document.getElementById('rights-owner').value.trim(),proof=document.getElementById('rights-proof').value.trim(),reviewer=document.getElementById('rights-reviewer').value.trim();
  if(clips.length<1||clips.length>8){message.textContent='Cần chọn từ 1 đến 8 video MP4.';return}
  if(!audio||audio.type!=='audio/wav'){message.textContent='Cần chọn một tệp thuyết minh WAV.';return}
  if(clips.some(x=>x.type!=='video/mp4')){message.textContent='Chỉ chấp nhận video MP4.';return}
  if(clips.reduce((sum,x)=>sum+x.size,0)>120*1024*1024||clips.some(x=>x.size>50*1024*1024)||audio.size>15*1024*1024){message.textContent='Vượt giới hạn dung lượng: video tổng 120 MB, mỗi clip 50 MB, WAV 15 MB.';return}
- if(!owner||!proof||!reviewer||!document.getElementById('rights-commercial').checked||!document.getElementById('rights-derivative').checked||!document.getElementById('rights-approval').checked){message.textContent='Chưa đủ thông tin và xác nhận quyền sử dụng. Không thể tiếp tục.';return}
  button.disabled=true;
  try{
   const progress=document.getElementById('media-upload-progress');progress.value=0;
@@ -181,7 +171,7 @@ async function runMediaRender(){
   const audioData=await uploadMediaAsset('/api/assets/audio',audio,'audio/wav','Thuyết minh đang tải');
   progress.value=100;
   message.textContent='Đang đưa tác vụ ghép video vào hàng đợi…';
-  const jobResponse=await fetch('/api/jobs',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:JSON.stringify({kind:'video_render',payload:{video_asset_ids:ids,audio_asset_id:audioData.asset_id,rights_evidence:{rights_owner:owner,commercial_use:'yes',derivative_use:'yes',proof_reference:proof,reviewed_by:reviewer,manual_approval:true}}})});
+  const jobResponse=await fetch('/api/jobs',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:JSON.stringify({kind:'video_render',payload:{video_asset_ids:ids,audio_asset_id:audioData.asset_id}})});
   const job=await jobResponse.json();if(!jobResponse.ok)throw new Error(job.error||'render_job_enqueue_failed');
   mediaJobId=job.id;sessionStorage.setItem('bqi_media_job_id',mediaJobId);
   message.textContent='Đã nhận tác vụ '+mediaJobId+'. Trạng thái sẽ tự cập nhật.';

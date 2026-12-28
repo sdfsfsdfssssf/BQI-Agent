@@ -101,14 +101,12 @@ def validate_asset_sizes(videos: list[Path], audio: Path) -> dict:
 
 
 def render_vertical_video(payload: dict, job_id: str) -> dict:
-    """Combine 1-8 uploaded, rights-cleared video scenes and narration into a clean 9:16 MP4."""
-    evidence = payload.get("rights_evidence") or {}
-    required = ("rights_owner", "commercial_use", "derivative_use", "proof_reference", "reviewed_by")
-    missing = [key for key in required if not str(evidence.get(key, "")).strip()]
-    if missing:
-        raise ValueError("rights_evidence_incomplete:" + ",".join(missing))
-    if evidence.get("manual_approval") is not True:
-        raise ValueError("manual_rights_approval_required")
+    """Combine 1-8 uploaded video scenes and narration into a clean 9:16 draft.
+
+    Rendering is independent from rights paperwork. This creates a private,
+    unpublished working file only; it does not clear rights or authorize public
+    redistribution. Publication remains subject to the separate CQO gate.
+    """
 
     scene_ids = payload.get("video_asset_ids")
     if scene_ids is None:
@@ -179,7 +177,7 @@ def render_vertical_video(payload: dict, job_id: str) -> dict:
         "upload_sizes": upload_sizes,
         "audio_source": "uploaded_narration",
         "captions": False,
-        "rights_review": "manual_evidence_supplied_not_independently_verified",
+        "rights_review": "not_checked_at_render_stage",
         "publishable": False,
         "publication_status": "not_scheduled",
         "file_size_bytes": output.stat().st_size,
