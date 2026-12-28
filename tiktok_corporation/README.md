@@ -59,3 +59,12 @@ The provider adapter is implemented. Render currently reports a configured Googl
 When `DATABASE_URL` is present, the service connects to PostgreSQL at startup and stores jobs and schedule deduplication records there. Without it, local development falls back to SQLite at `/tmp/bqi_tiktok_jobs.sqlite3`. Install `requirements.txt` during the Render build (`pip install -r requirements.txt && python -m compileall .`) so the psycopg driver is available. Render Free may still sleep, so the in-process scheduler pauses while the web service sleeps; durable storage does not make the scheduler 24/7. This remains a best-effort daily scheduler, not a guaranteed always-on scheduler.
 
 No unlicensed republication, unapproved spend, fabricated metrics or unauthorized public publishing.
+
+
+## Optional Vietnamese TTS — VieNeu-TTS v3 Turbo
+- The optional adapter uses the official `vieneu` Python SDK pinned at 3.7.1 and its CPU/ONNX path; it uses only bundled preset voices (no voice cloning).
+- The model card states that the model, ONNX exports and preset voice assets are Apache-2.0, and explicitly permits commercial use of generated audio from bundled preset voices. Preserve attribution to `pnnbao97/VieNeu-TTS` and `pnnbao-ump/VieNeu-TTS-v3-Turbo` when redistributing model assets.
+- Optional dependencies are isolated in `requirements-tts.txt`; they are deliberately not installed in the default Render Free build. Do not enable on a 512 MB instance. The adapter requires `BQI_VIENEU_ENABLED=1`, the optional SDK, and a container memory limit of at least 2 GiB. The memory guard is conservative and does not guarantee successful inference.
+- The first synthesis may download public model assets into the Hugging Face cache; Render Free storage is ephemeral, so the model may need to be downloaded again after restart/redeploy. No paid API or HF token is used.
+- Authenticated job kind: `tts_render_vieneu`, payload `{ "text": "...", "voice_id": "Kim Thanh" }`. Download a completed WAV from `GET /api/jobs/{id}/audio`.
+- TTS is disabled by default. The dashboard only enables the generate button after local SDK, environment and memory checks pass. A real audio output still requires listening/QC before use.
