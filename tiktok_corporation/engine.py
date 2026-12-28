@@ -11,6 +11,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 from ai_provider import complete as ai_complete
 from research import discover_trends
 from media_pipeline import render_vertical_video, inspect_rendered_video
@@ -537,8 +538,21 @@ def execute(job):
         except (ValueError, RuntimeError) as exc:
             render_report = {"passed": False, "error": str(exc)}
             render_verified = False
+        fact_source_urls = payload.get("fact_check_source_urls", [])
+        if isinstance(fact_source_urls, str):
+            fact_source_urls = [fact_source_urls]
+        valid_fact_sources = []
+        if isinstance(fact_source_urls, (list, tuple)):
+            for source_url in fact_source_urls:
+                if not isinstance(source_url, str):
+                    continue
+                parsed = urlparse(source_url.strip())
+                if parsed.scheme in {"http", "https"} and parsed.netloc:
+                    valid_fact_sources.append(source_url.strip())
         checks = [
             {"name": "script_present", "passed": bool(str(payload.get("script", "")).strip())},
+            {"name": "fact_check_confirmed_by_reviewer", "passed": payload.get("fact_check_verified_by_reviewer") is True},
+            {"name": "fact_check_source_references_present", "passed": bool(valid_fact_sources)},
             {"name": "audio_checked_by_reviewer", "passed": payload.get("audio_checked") is True},
             {"name": "media_rights_cleared_by_authorized_reviewer", "passed": payload.get("media_rights_cleared") is True},
             {"name": "actual_render_file_technical_qa", "passed": render_verified},
@@ -551,7 +565,7 @@ def execute(job):
             "checks": checks,
             "render_technical_report": render_report,
             "failed_checks": [item["name"] for item in checks if not item["passed"]],
-            "rule": "Chỉ đánh dấu đạt khi có tệp MP4 thật đã qua ffprobe, người kiểm tra xác nhận âm thanh/quyền và kiểm tra bản xuất.",
+            "rule": "Chỉ đánh dấu đạt khi người duyệt xác nhận kiểm chứng dữ kiện kèm ít nhất một URL nguồn HTTP(S), có tệp MP4 thật đã qua ffprobe, xác nhận âm thanh/quyền và kiểm tra bản xuất.",
         }
     if job["kind"] == "growth_report":
         return {"status": "insufficient_data", "agent_id": "cmo", "message": "Chưa có dữ liệu hiệu suất video đủ điều kiện để đưa ra khuyến nghị định lượng.", "metrics": None}
