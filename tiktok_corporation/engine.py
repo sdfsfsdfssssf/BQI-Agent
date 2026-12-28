@@ -944,6 +944,7 @@ def execute(job, store=None):
                 "fact_check_source_urls": payload.get("fact_check_source_urls", []),
                 "audio_checked": payload.get("audio_checked") is True,
                 "media_rights_cleared": payload.get("media_rights_cleared") is True,
+                "rights_evidence": payload.get("rights_evidence", {}),
                 "export_checked": payload.get("export_checked") is True,
             }})
         return {
@@ -996,12 +997,18 @@ def execute(job, store=None):
                 parsed = urlparse(source_url.strip())
                 if parsed.scheme in {"http", "https"} and parsed.netloc:
                     valid_fact_sources.append(source_url.strip())
+        rights_evidence = payload.get("rights_evidence") or {}
+        if not isinstance(rights_evidence, dict):
+            rights_evidence = {}
+        required_rights_fields = ("rights_owner", "license_scope", "commercial_use", "derivative_use", "territory", "proof_reference")
+        missing_rights_fields = [key for key in required_rights_fields if not str(rights_evidence.get(key, "")).strip()]
         checks = [
             {"name": "script_present", "passed": bool(str(payload.get("script", "")).strip())},
             {"name": "fact_check_confirmed_by_reviewer", "passed": payload.get("fact_check_verified_by_reviewer") is True},
             {"name": "fact_check_source_references_present", "passed": bool(valid_fact_sources)},
             {"name": "audio_checked_by_reviewer", "passed": payload.get("audio_checked") is True},
             {"name": "media_rights_cleared_by_authorized_reviewer", "passed": payload.get("media_rights_cleared") is True},
+            {"name": "documented_media_license_evidence_complete", "passed": not missing_rights_fields},
             {"name": "actual_render_file_technical_qa", "passed": render_verified},
             {"name": "export_checked_by_reviewer", "passed": payload.get("export_checked") is True},
         ]
@@ -1011,6 +1018,8 @@ def execute(job, store=None):
             "publishable": all(item["passed"] for item in checks),
             "checks": checks,
             "render_technical_report": render_report,
+            "rights_evidence_missing": missing_rights_fields,
+            "rights_evidence_provided": [key for key in required_rights_fields if str(rights_evidence.get(key, "")).strip()],
             "failed_checks": [item["name"] for item in checks if not item["passed"]],
             "rule": "Chỉ đánh dấu đạt khi người duyệt xác nhận kiểm chứng dữ kiện kèm ít nhất một URL nguồn HTTP(S), có tệp MP4 thật đã qua ffprobe, xác nhận âm thanh/quyền và kiểm tra bản xuất.",
         }
