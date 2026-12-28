@@ -13,8 +13,8 @@ jobs:
     steps:
       - name: Wake Render service and inspect scheduler status
         env:
-          BQI_HEALTH_URL: https://bqi-p11-tiktok-autonomous-corporation.onrender.com/health
-          BQI_STATUS_URL: https://bqi-p11-tiktok-autonomous-corporation.onrender.com/api/scheduler-status
+          BQI_HEALTH_URL: https://bqi-p11-tiktok-corporation.onrender.com/health
+          BQI_STATUS_URL: https://bqi-p11-tiktok-corporation.onrender.com/api/scheduler-status
         run: |
           set -eu
           echo "Waking BQI.P11 Render service"
