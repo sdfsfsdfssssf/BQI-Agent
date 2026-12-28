@@ -177,6 +177,92 @@ footer{margin-left:252px}
  .metric b{font-size:22px}
 }
 
+
+/* Premium BQI Studio visual system */
+:root{
+ --studio-navy:#111d35;--studio-deep:#0c162b;--studio-violet:#6657d9;
+ --studio-sky:#6e9cff;--studio-canvas:#f3f6fc;--studio-card:#ffffff;
+ --studio-border:#e5eaf3;--studio-shadow:0 14px 38px rgba(24,43,79,.07);
+}
+body{background:radial-gradient(ellipse at 82% 0%,#e8edff 0,transparent 34%),linear-gradient(180deg,#f5f7fc 0%,#f2f5fa 100%);letter-spacing:-.01em}
+.studio-sidebar{
+ background:linear-gradient(180deg,#111d35 0%,#172746 58%,#101b32 100%);
+ border-right:1px solid #263958;color:#e8efff;padding:22px 14px 16px;
+ box-shadow:12px 0 36px rgba(18,31,56,.08)
+}
+.studio-logo{border-bottom:1px solid #ffffff18}
+.studio-logo b{color:#f4f7ff;font-size:15px}
+.studio-logo small{color:#9aaccb}
+.studio-mark{background:linear-gradient(145deg,#6e9cff,#8b6be8);box-shadow:0 8px 22px #597de955}
+.studio-label{color:#8295b8;letter-spacing:.15em;font-size:9px;padding:8px 10px}
+.studio-link{color:#bac8e1;font-size:12px;padding:11px 12px;border-radius:12px}
+.studio-link .glyph{color:#8fa7d1}
+.studio-link:hover{background:#ffffff12;color:#fff}
+.studio-link.active{background:linear-gradient(100deg,#3159a9,#4a5ec2);color:#fff;box-shadow:0 7px 18px #0b153533}
+.studio-link.active .glyph{color:#fff}
+.studio-sidebar-bottom{background:#ffffff0b;border-color:#ffffff20;color:#e7edff}
+.studio-sidebar-bottom b{color:#fff}.studio-sidebar-bottom p{color:#aebddb}
+header{background:rgba(255,255,255,.82);backdrop-filter:blur(20px);border-color:#e4eaf4;min-height:72px}
+header .brand{font-weight:900;color:#315fc1}
+header .status{box-shadow:0 2px 8px #19345a0a}
+main{padding-top:30px}
+.hero{
+ min-height:225px;position:relative;
+ background:radial-gradient(circle at 78% 15%,#617eea55 0,transparent 30%),linear-gradient(115deg,#101d37 0%,#1c3768 52%,#405bb1 100%);
+ border:1px solid #354f89;box-shadow:0 22px 55px rgba(23,47,94,.18);
+}
+.hero:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.22;
+ background-image:linear-gradient(#ffffff10 1px,transparent 1px),linear-gradient(90deg,#ffffff10 1px,transparent 1px);
+ background-size:34px 34px;mask-image:linear-gradient(90deg,#000,transparent 85%)}
+.hero>*{position:relative;z-index:1}
+.hero .brand{color:#9ebcff;font-size:10px;letter-spacing:.18em}
+.hero h1{font-weight:850;letter-spacing:-.045em;text-shadow:0 3px 20px #07142a55}
+.hero .muted{color:#d1def7;font-size:14px}
+.hero button{padding:15px 22px;border-radius:13px;font-size:12px;letter-spacing:.02em}
+.hero .sub{color:#b9c9e8}
+.metrics{gap:15px;margin:20px 0 32px}
+.metric{padding:20px;border-radius:18px;box-shadow:var(--studio-shadow);border-color:#e7ebf3;min-height:112px}
+.metric:after{width:100px;height:100px;right:-30px;top:-35px;background:linear-gradient(145deg,#edf2ff,#f4efff)}
+.metric span{font-size:10px;letter-spacing:.1em;color:#8190a7}
+.metric b{font-size:30px;color:#172b4b}
+.section-title{margin:36px 0 16px;font-size:15px;color:#203453}
+.section-title:before{height:22px;width:4px;background:linear-gradient(180deg,#4e7be4,#8165d9)}
+.exec,.dept,.panel{border-radius:18px;border-color:#e5eaf3;box-shadow:var(--studio-shadow)}
+.ceo{background:linear-gradient(120deg,#fff 0%,#f2f6ff 100%);border-color:#d8e2f7;box-shadow:0 12px 32px #244b8d10}
+.board{gap:14px}
+.board .exec{padding:18px;min-height:132px;background:linear-gradient(145deg,#fff,#fbfcff)}
+.board .exec .title{font-size:13px;color:#203454}
+.board .exec small{font-size:11px;line-height:1.6}
+.depts{gap:16px}
+.dept{padding:21px;background:linear-gradient(145deg,#fff 0%,#fcfdff 100%);position:relative;overflow:hidden}
+.dept:after{content:"";position:absolute;right:-35px;top:-40px;width:100px;height:100px;border-radius:50%;background:#eef3ff;pointer-events:none}
+.dept h3{position:relative;z-index:1;font-size:16px}
+.dept .head{position:relative;z-index:1;font-size:10px;letter-spacing:.08em}
+.dept ul{font-size:12px;line-height:1.9}
+.kpi{font-size:11px;color:#61728c}
+.panel{padding:20px}
+#task-list .job-card{border-bottom:1px solid #edf0f6}
+.task-toolbar input,.task-toolbar select{background:#fff;border-color:#dfe6f1}
+.draft-preview{box-shadow:0 5px 18px #18345b08}
+.notice{box-shadow:var(--studio-shadow)}
+button{font-size:12px;letter-spacing:.01em}
+a{transition:color .15s ease}
+footer{background:#f9faff}
+@media(max-width:900px){
+ .studio-sidebar{background:linear-gradient(180deg,#111d35,#172746)}
+ .studio-logo{border:0}
+}
+@media(max-width:560px){
+ main{padding-top:16px}
+ .hero{min-height:0;padding:22px 18px}
+ .hero h1{font-size:29px}
+ .metric{min-height:100px}
+ .metric b{font-size:25px}
+ .board{gap:9px}
+ .board .exec{padding:13px;min-height:118px}
+ .dept{padding:17px}
+}
+
 </style></head><body>
 <aside class="studio-sidebar" aria-label="BQI Studio workspace">
  <div class="studio-logo"><div class="studio-mark">B</div><div><b>BQI.P11 Studio</b><small>AI MEDIA WORKSPACE</small></div></div>
