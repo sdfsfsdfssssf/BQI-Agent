@@ -5,7 +5,7 @@ import hmac
 import re
 import uuid
 from urllib.parse import parse_qs, urlparse
-from engine import AGENTS, DailyScheduler, JobStore, Worker, export_content_markdown, export_content_srt, export_trend_editorial_markdown, media_runtime_capabilities
+from engine import AGENTS, DailyScheduler, JobStore, Worker, export_content_markdown, export_content_srt, export_editorial_bundle, export_trend_editorial_markdown, media_runtime_capabilities
 from ai_provider import status as ai_status
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -381,6 +381,20 @@ class Handler(BaseHTTPRequestHandler):
             body = target.read_bytes()
             self.send_response(200); self.send_header("Content-Type", "audio/wav")
             self.send_header("Content-Disposition", 'attachment; filename="bqi-voice-' + parts[2] + '.wav"')
+            self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
+        if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "bundle":
+            job = STORE.get(parts[2])
+            if not job or job["kind"] not in ("content_brief", "content_pipeline", "trend_to_editorial"):
+                self.send_json(404, {"error": "editorial_bundle_not_found"}); return
+            query = parse_qs(urlparse(self.path).query)
+            try:
+                draft_index = int((query.get("draft") or ["0"])[0])
+                filename, body = export_editorial_bundle(job, draft_index)
+            except (TypeError, ValueError) as exc:
+                self.send_json(409, {"error": str(exc)}); return
+            self.send_response(200)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Disposition", 'attachment; filename="' + filename + '"')
             self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
         if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "subtitles":
             job = STORE.get(parts[2])
