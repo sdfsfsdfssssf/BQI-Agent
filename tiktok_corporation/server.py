@@ -140,7 +140,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Disposition", 'attachment; filename="bqi-editorial-' + job["id"] + '.md"')
             self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
         if path == "/api/scheduler-status":
-            self.send_json(200, {"enabled": SCHEDULER.is_alive(), "timezone": "Asia/Ho_Chi_Minh", "daily_run_after_hour": SCHEDULER.hour, "tasks": ["system_audit", "department_report", "trend_to_editorial"], "ai_usage": "not_scheduled", "recovered_jobs_on_startup": RECOVERED_JOBS}); return
+            self.send_json(200, {"enabled": SCHEDULER.is_alive(), "scheduler_mode": "in_process_best_effort", "timezone": "Asia/Ho_Chi_Minh", "daily_run_after_hour": SCHEDULER.hour, "tasks": ["system_audit", "department_report", "trend_to_editorial"], "ai_usage": "not_scheduled", "recovered_jobs_on_startup": RECOVERED_JOBS, "database": {"backend": "sqlite", "path": str(STORE.path), "durability": "ephemeral_filesystem" if str(STORE.path).startswith("/tmp/") else "path_configured_check_host_storage", "warning": "Render Free may sleep; in-process scheduler stops while asleep and /tmp data is not durable across restarts or deploys."}}); return
         if path == "/api/agents":
             self.send_json(200, AGENTS); return
         if path == "/api/ai-status":
