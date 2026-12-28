@@ -178,6 +178,14 @@ class TaskEngineTests(unittest.TestCase):
         self.assertEqual(result["draft_count"], 0)
         self.assertEqual(result["editorial_drafts"], [])
 
+    def test_tiktok_upload_failure_does_not_schedule_automatic_retry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = JobStore(str(Path(tmp) / "no-retry.sqlite3"))
+            job = store.enqueue("tiktok_upload_draft", {"video_path": "/tmp/draft.mp4"})
+            claimed = store.claim()
+            store.fail(claimed, allow_retry=False)
+            self.assertEqual(store.get(job["id"])["status"], "failed")
+
     def test_tiktok_draft_upload_worker_requires_store_and_uses_encrypted_oauth_token(self):
         with self.assertRaisesRegex(RuntimeError, "tiktok_upload_approval_required"):
             execute({"kind": "tiktok_upload_draft", "payload": {"video_path": "/tmp/draft.mp4"}}, object())
