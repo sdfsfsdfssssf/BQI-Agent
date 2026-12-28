@@ -569,5 +569,65 @@ class TaskEngineTests(unittest.TestCase):
             self.assertNotIn("secret-value", str(result))
 
 
+
+    def test_ai_content_brief_fails_closed_without_free_tier_confirmation(self):
+        from engine import ai_content_brief
+        with patch.dict("os.environ", {"BQI_AI_FREE_TIER_CONFIRMED": ""}, clear=False), patch("engine.ai_complete") as call:
+            with self.assertRaisesRegex(RuntimeError, "ai_free_tier_not_confirmed"):
+                ai_content_brief({"topic": "Phim ngắn", "confirm_free_ai_call": True})
+            call.assert_not_called()
+
+    def test_ai_content_brief_requires_per_run_consent_and_source_urls(self):
+        from engine import ai_content_brief
+        with patch.dict("os.environ", {"BQI_AI_FREE_TIER_CONFIRMED": "1"}, clear=False), patch("engine.ai_complete") as call:
+            with self.assertRaisesRegex(ValueError, "explicit_ai_generation_confirmation_required"):
+                ai_content_brief({"topic": "Phim ngắn"})
+            with self.assertRaisesRegex(ValueError, "source_urls_required_for_verified_facts"):
+                ai_content_brief({"topic": "Phim ngắn", "confirm_free_ai_call": True, "verified_facts": ["Một dữ kiện"]})
+            call.assert_not_called()
+
+    def test_ai_content_brief_validates_json_and_returns_non_publishable_short_long_drafts(self):
+        import json
+        from engine import ai_content_brief
+        short_scenes = [
+            {"time": f"00:0{i}-00:0{i+1}", "purpose": f"Cảnh {i}", "visual": "Đồ họa nguyên bản", "voiceover": "Chỉ dùng dữ kiện được cung cấp.", "on_screen_text": "Bản nháp"}
+            for i in range(4)
+        ]
+        long_scenes = [
+            {"time": f"00:0{i}-00:0{i+1}", "purpose": f"Cảnh dài {i}", "visual": "Đồ họa nguyên bản", "voiceover": "Cần kiểm chứng.", "on_screen_text": "Bản nháp"}
+            for i in range(5)
+        ]
+        response = json.dumps({
+            "hook": "Một chủ đề đáng chú ý",
+            "short_narration": ["Mở", "Bối cảnh", "Dữ kiện", "Kết"],
+            "long_narration": ["Mở", "Bối cảnh", "Dữ kiện", "Phân tích", "Kết"],
+            "short_scenes": short_scenes, "long_scenes": long_scenes,
+        }, ensure_ascii=False)
+        with patch.dict("os.environ", {"BQI_AI_FREE_TIER_CONFIRMED": "true"}, clear=False), patch("engine.ai_complete", return_value=response) as call:
+            result = ai_content_brief({
+                "topic": "Phim ngắn", "verified_facts": ["Nhân vật trở về quê nhà."],
+                "fact_check_source_urls": ["https://example.org/source"], "confirm_free_ai_call": True,
+            })
+        self.assertEqual(result["status"], "draft_ready")
+        self.assertTrue(result["ai_generated"])
+        self.assertFalse(result["publishable"])
+        self.assertFalse(result["fact_check_verified_by_reviewer"])
+        self.assertEqual(result["publication_status"], "draft_only_not_scheduled")
+        self.assertEqual(len(result["separate_formats"]["short"]["scenes"]), 4)
+        self.assertEqual(len(result["separate_formats"]["long"]["scenes"]), 5)
+        call.assert_called_once()
+
+    def test_ai_content_brief_rejects_malformed_ai_scene_timeline(self):
+        import json
+        from engine import ai_content_brief
+        response = json.dumps({
+            "hook": "Hook", "short_narration": ["A"], "long_narration": ["B"],
+            "short_scenes": [{"time": "00:00-00:04", "purpose": "Mở", "visual": "Đồ họa", "voiceover": "Lời", "on_screen_text": "Chữ"}] * 4,
+            "long_scenes": [{"time": "00:00-00:10", "purpose": "Mở", "visual": "Đồ họa", "voiceover": "Lời", "on_screen_text": "Chữ"}] * 5,
+        }, ensure_ascii=False)
+        with patch.dict("os.environ", {"BQI_AI_FREE_TIER_CONFIRMED": "1"}, clear=False), patch("engine.ai_complete", return_value=response):
+            with self.assertRaisesRegex(RuntimeError, "ai_content_scene_timeline_invalid"):
+                ai_content_brief({"topic": "Phim", "confirm_free_ai_call": True})
+
 if __name__ == "__main__":
     unittest.main()
