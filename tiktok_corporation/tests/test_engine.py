@@ -193,7 +193,7 @@ class TaskEngineTests(unittest.TestCase):
         with patch("tiktok_oauth.get_valid_access_token", return_value="access-token") as get_token, patch("tiktok_posting.upload_video_as_draft", return_value=expected) as upload, patch("pathlib.Path.is_file", return_value=True):
             result = execute(job, store)
         get_token.assert_called_once_with(store)
-        upload.assert_called_once_with("/tmp/draft.mp4", "access-token")
+        upload.assert_called_once_with(Path(OUTPUT_ROOT).resolve() / "draft.mp4", "access-token")
         self.assertEqual(result, expected)
 
 
