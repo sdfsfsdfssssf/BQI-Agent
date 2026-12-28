@@ -407,6 +407,13 @@ footer{padding:22px 28px;font-size:10px;letter-spacing:.04em}
  <hr><h4>Gửi video đã qua CQO lên TikTok dưới dạng bản nháp</h4>
  <label for="tiktok-render-job">Video MP4 đã dựng</label>
  <select id="tiktok-render-job" onchange="refreshTikTokUploadOptions()" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:inherit"><option value="">Chọn video MP4 đã dựng…</option></select>
+ <div class="notice" style="margin:12px 0"><b>Phiếu kiểm định CQO</b><p>Chỉ xác nhận các mục đã được người có thẩm quyền kiểm tra thực tế. Không đánh dấu đạt nếu chưa xác minh nguồn, âm thanh, quyền sử dụng thương mại và tệp xuất.</p>
+ <label><input id="cqo-fact" type="checkbox"> Đã kiểm chứng nội dung và dữ kiện</label>
+ <label>URL nguồn đã kiểm chứng <input id="cqo-sources" type="text" placeholder="https://..." style="width:100%;padding:10px;border:1px solid var(--line);border-radius:9px"></label>
+ <label><input id="cqo-audio" type="checkbox"> Đã nghe và kiểm tra âm thanh</label>
+ <label><input id="cqo-rights" type="checkbox"> Đã xác minh quyền sử dụng tư liệu, lồng tiếng và mục đích thương mại</label>
+ <label><input id="cqo-export" type="checkbox"> Đã mở và kiểm tra tệp MP4 xuất cuối</label>
+ <button type="button" onclick="createCQOReview()">TẠO PHIẾU KIỂM ĐỊNH</button><p id="cqo-review-status" class="muted">CQO chỉ đạt khi tất cả điều kiện và tệp MP4 thực tế được xác minh.</p></div>
  <label for="tiktok-quality-job">Kết quả kiểm định CQO</label>
  <select id="tiktok-quality-job" onchange="updateTikTokUploadButton()" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:inherit"><option value="">Chọn kiểm định CQO đạt…</option></select>
  <button id="tiktok-upload" onclick="uploadTikTokDraft()" disabled>↗ GỬI LÊN TIKTOK DẠNG BẢN NHÁP</button>
@@ -602,11 +609,33 @@ function updateTikTokUploadButton(){
  const qualityId=document.getElementById('tiktok-quality-job').value;
  document.getElementById('tiktok-upload').disabled=!(tiktokConnected&&renderId&&qualityId);
 }
+async function createCQOReview(){
+ const renderId=document.getElementById('tiktok-render-job').value;
+ const status=document.getElementById('cqo-review-status');
+ if(!sessionToken||!renderId){status.textContent='Cần đăng nhập và chọn video đã dựng.';return}
+ const facts=document.getElementById('cqo-fact').checked;
+ const audio=document.getElementById('cqo-audio').checked;
+ const rights=document.getElementById('cqo-rights').checked;
+ const exported=document.getElementById('cqo-export').checked;
+ const sources=document.getElementById('cqo-sources').value.split(/[\s,]+/).map(x=>x.trim()).filter(Boolean);
+ const render=latestJobs.find(j=>j.id===renderId);
+ const brief=render?.result?.editorial_brief?.separate_formats?.short?.script||'';
+ if(!facts||!audio||!rights||!exported||!sources.length){status.textContent='Chưa đủ điều kiện: cần xác nhận đủ 4 bước và cung cấp URL nguồn đã kiểm chứng.';return}
+ if(!brief){status.textContent='Không tìm thấy kịch bản gốc trong tác vụ. Không thể tạo phiếu CQO tự động.';return}
+ if(!confirm('Bạn xác nhận đã tự kiểm tra thực tế toàn bộ các mục, bao gồm quyền thương mại của mọi tư liệu? Chỉ tiếp tục nếu đúng.'))return;
+ status.textContent='Đang gửi phiếu CQO…';
+ try{
+  const response=await fetch('/api/jobs',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:JSON.stringify({kind:'quality_review',payload:{render_job_id:renderId,script:brief,fact_check_verified_by_reviewer:true,fact_check_source_urls:sources,audio_checked:true,media_rights_cleared:true,export_checked:true}})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||'cqo_review_enqueue_failed');
+  status.textContent='Đã tạo phiếu '+data.id+'. Chờ CQO kiểm tra tệp MP4 và cập nhật kết quả.';
+  await refreshOps();
+ }catch(error){status.textContent='Không thể tạo phiếu CQO: '+error.message}
+}
 function refreshTikTokUploadOptions(){
  const render=document.getElementById('tiktok-render-job'),quality=document.getElementById('tiktok-quality-job');
  const oldRender=render.value,oldQuality=quality.value;
- const renderJobs=latestJobs.filter(j=>j.kind==='video_render'&&j.status==='completed'&&j.result?.video_path);
- render.innerHTML='<option value="">Chọn video MP4 đã dựng…</option>'+renderJobs.map(j=>'<option value="'+safeText(j.id)+'">'+safeText(j.id)+' · '+safeText(j.result?.file_size_bytes||'')+' bytes</option>').join('');
+ const renderJobs=latestJobs.filter(j=>['video_render','content_pipeline'].includes(j.kind)&&j.status==='completed'&&(j.result?.video_path||j.result?.render?.video_path));
+ render.innerHTML='<option value="">Chọn video MP4 đã dựng…</option>'+renderJobs.map(j=>'<option value="'+safeText(j.id)+'">'+safeText(j.id)+' · '+safeText(j.kind==='content_pipeline'?'pipeline':'video')+' · '+safeText(j.result?.file_size_bytes||j.result?.render?.file_size_bytes||'')+' bytes</option>').join('');
  if(renderJobs.some(j=>j.id===oldRender))render.value=oldRender;
  const qualityJobs=latestJobs.filter(j=>j.kind==='quality_review'&&j.status==='completed'&&j.result?.publishable===true&&j.payload?.render_job_id===render.value);
  quality.innerHTML='<option value="">Chọn kiểm định CQO đạt…</option>'+qualityJobs.map(j=>'<option value="'+safeText(j.id)+'">'+safeText(j.id)+' · CQO PASS</option>').join('');
