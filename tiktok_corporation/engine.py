@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from ai_provider import complete as ai_complete
 from research import discover_trends
-from media_pipeline import render_vertical_video, inspect_rendered_video
+from media_pipeline import OUTPUT_ROOT, render_vertical_video, inspect_rendered_video
 from tts_provider import synthesize_vipocket
 from donglao_tts_provider import synthesize_donglao
 from vieneu_tts_provider import synthesize_vieneu
@@ -603,12 +603,18 @@ def execute(job, store=None):
     if job["kind"] == "tts_render_piper":
         return synthesize_piper(job["payload"].get("text", ""), job["id"], job["payload"].get("speaker_id", 0))
     if job["kind"] == "tiktok_upload_draft":
+        payload = job["payload"]
         if store is None:
             raise RuntimeError("tiktok_store_required")
+        if payload.get("user_confirmed_draft_upload") is not True or payload.get("quality_review_passed") is not True:
+            raise RuntimeError("tiktok_upload_approval_required")
+        video_path = Path(str(payload.get("video_path", ""))).resolve()
+        if video_path.parent != OUTPUT_ROOT.resolve() or video_path.suffix.lower() != ".mp4" or not video_path.is_file():
+            raise ValueError("tiktok_rendered_mp4_required")
         from tiktok_oauth import get_valid_access_token
         from tiktok_posting import upload_video_as_draft
         access_token = get_valid_access_token(store)
-        return upload_video_as_draft(job["payload"].get("video_path", ""), access_token)
+        return upload_video_as_draft(video_path, access_token)
     if job["kind"] == "ai_task":
         payload = job["payload"]
         return {"agent_id": payload.get("agent_id", "ceo"), "text": ai_complete(
