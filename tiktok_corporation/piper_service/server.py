@@ -122,11 +122,17 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_HEAD(self):
+        self.send_response(200 if self.path in ("/", "/health") else 404)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_GET(self):
-        if self.path != "/health":
+        if self.path not in ("/", "/health"):
             self.send_json(404, {"error": "not_found"})
             return
         self.send_json(200, {
+            "service": "BQI.P11 Vietnamese Piper TTS",
             "status": "ok",
             "model_downloaded": MODEL_PATH.is_file() and MODEL_CONFIG.is_file(),
             "model_loaded": VOICE is not None,
