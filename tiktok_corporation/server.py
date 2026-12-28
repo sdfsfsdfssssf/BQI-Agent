@@ -87,6 +87,7 @@ button:disabled{opacity:.6}
  <label><input id="rights-commercial" type="checkbox"> Tôi đã xác minh quyền sử dụng thương mại</label>
  <label><input id="rights-derivative" type="checkbox"> Tôi đã xác minh quyền chỉnh sửa / tạo tác phẩm phái sinh</label>
  <label><input id="rights-approval" type="checkbox"> Tôi xác nhận có giấy phép hợp lệ cho toàn bộ tư liệu đã chọn</label>
+ <progress id="media-upload-progress" class="upload-progress" max="100" value="0"></progress>
  <button id="render-media" onclick="runMediaRender()">▶ GHÉP VIDEO</button>
  <p id="media-message" class="muted">Chưa có tác vụ sản xuất video.</p>
  <div id="media-job-status"></div>
