@@ -95,7 +95,8 @@ button:disabled{opacity:.6}
 <script>
 let sessionToken=sessionStorage.getItem('bqi_admin_token')||'';
 let activeBatch=JSON.parse(sessionStorage.getItem('bqi_active_batch')||'[]');
-let activeBatchId=sessionStorage.getItem('bqi_active_batch_id')||'';\nlet mediaJobId=sessionStorage.getItem('bqi_media_job_id')||'';
+let activeBatchId=sessionStorage.getItem('bqi_active_batch_id')||'';
+let mediaJobId=sessionStorage.getItem('bqi_media_job_id')||'';
 const taskNames={system_audit:'Kiểm tra hệ thống',trend_to_editorial:'Nghiên cứu xu hướng và tạo bản thảo',department_report:'Báo cáo phòng ban',video_render:'Ghép video và thuyết minh'};
 const statusNames={queued:'Đang chờ',running:'Đang xử lý',completed:'Hoàn thành',failed:'Thất bại'};
 function safeText(v){const n=document.createElement('span');n.textContent=String(v??'');return n.innerHTML}
