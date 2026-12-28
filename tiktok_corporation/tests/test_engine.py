@@ -187,6 +187,10 @@ class TaskEngineTests(unittest.TestCase):
             saved = store.get(job["id"])
             self.assertEqual(saved["status"], "failed")
             self.assertEqual(saved["result"]["publish_id"], "v_inbox_file~v2.1")
+            store.update_result(job["id"], {"publish_id": "v_inbox_file~v2.1", "tiktok_status": "SEND_TO_USER_INBOX"}, "completed")
+            delivered = store.get(job["id"])
+            self.assertEqual(delivered["status"], "completed")
+            self.assertEqual(delivered["result"]["tiktok_status"], "SEND_TO_USER_INBOX")
 
     def test_tiktok_upload_failure_does_not_schedule_automatic_retry(self):
         with tempfile.TemporaryDirectory() as tmp:
