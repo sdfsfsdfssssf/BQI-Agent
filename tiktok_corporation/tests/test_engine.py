@@ -712,5 +712,45 @@ class TaskEngineTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "ai_content_scene_timeline_invalid"):
                 ai_content_brief({"topic": "Phim", "confirm_free_ai_call": True})
 
+
+class ContentPipelineOrchestrationTests(unittest.TestCase):
+    def test_pipeline_renders_when_both_uploaded_assets_are_supplied(self):
+        job = {
+            "id": "a" * 12,
+            "kind": "content_pipeline",
+            "payload": {
+                "topic": "Phim ngắn tình cảm",
+                "video_asset_ids": ["b" * 24],
+                "audio_asset_id": "c" * 24,
+            },
+        }
+        rendered = {
+            "status": "rendered_not_published",
+            "video_path": "/tmp/bqi_media/exports/" + ("a" * 12) + ".mp4",
+            "technical_qa": {"passed": True},
+            "publishable": False,
+        }
+        with patch("engine.render_vertical_video", return_value=rendered) as render:
+            with patch("engine.inspect_rendered_video", return_value={"passed": True}):
+                result = execute(job)
+        render.assert_called_once_with(
+            {"video_asset_ids": ["b" * 24], "video_asset_id": None, "audio_asset_id": "c" * 24},
+            "a" * 12,
+        )
+        self.assertEqual(result["status"], "draft_ready_with_render")
+        self.assertEqual(result["render"], rendered)
+        self.assertEqual(result["quality_gate"]["status"], "blocked")
+        self.assertFalse(result["publishable"])
+        self.assertEqual(result["publication_status"], "blocked_not_scheduled")
+
+    def test_pipeline_rejects_partial_media_inputs(self):
+        job = {
+            "id": "a" * 12,
+            "kind": "content_pipeline",
+            "payload": {"topic": "Phim ngắn", "video_asset_ids": ["b" * 24]},
+        }
+        with self.assertRaisesRegex(ValueError, "video_and_audio_assets_must_be_provided_together"):
+            execute(job)
+
 if __name__ == "__main__":
     unittest.main()
