@@ -65,7 +65,7 @@ def synthesize_vieneu(text, job_id, voice_id=DEFAULT_VOICE, media_root="/tmp/bqi
         raise ValueError("vieneu_voice_not_allowed")
     minimum_memory = int(os.environ.get("BQI_VIENEU_MIN_MEMORY_BYTES", str(2 * 1024 * 1024 * 1024)))
     memory_limit = _memory_limit_bytes()
-    if memory_limit is not None and memory_limit < minimum_memory:
+    if memory_limit is None or memory_limit < minimum_memory:
         raise RuntimeError("vieneu_memory_below_safe_minimum")
 
     root = Path(media_root).resolve()
