@@ -123,7 +123,77 @@ footer{background:#fff;border-top:1px solid var(--line);padding:24px clamp(16px,
 @media(max-width:850px){.top-nav{width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:2px}.top-nav a{white-space:nowrap}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.depts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){header{align-items:flex-start;gap:10px}.top-nav{order:3}.hero{border-radius:17px;align-items:stretch}.hero>div:last-child{width:100%}.hero button{width:100%}.metrics{gap:9px}.metric{padding:14px}.board{grid-template-columns:repeat(2,minmax(0,1fr))}.depts{grid-template-columns:1fr}.section-title{margin-top:26px}}
 
+
+/* BQI Studio workspace — AI Studio inspired shell */
+:root{--studio-side:#f8faff;--studio-ink:#18243a;--studio-muted:#66758d;--studio-blue:#3567d8;--studio-line:#e2e8f2}
+body{background:#f7f9fd;color:var(--studio-ink)}
+header{margin-left:252px;padding:12px 26px;min-height:62px;background:#ffffffed;border-bottom:1px solid var(--studio-line);box-shadow:none}
+header .brand{font-size:11px;letter-spacing:.12em}
+header .top-nav{gap:4px}
+header .top-nav a{padding:8px 10px;border-radius:18px}
+main{margin-left:252px;margin-right:0;max-width:none;padding:26px clamp(18px,2.7vw,40px) 48px}
+footer{margin-left:252px}
+.studio-sidebar{position:fixed;z-index:40;left:0;top:0;bottom:0;width:252px;background:#f8faff;border-right:1px solid #e2e8f2;padding:18px 14px;display:flex;flex-direction:column;gap:18px;overflow-y:auto}
+.studio-logo{display:flex;align-items:center;gap:11px;padding:4px 8px 18px;border-bottom:1px solid #e5eaf3}
+.studio-mark{width:34px;height:34px;border-radius:12px;background:linear-gradient(145deg,#386bdc,#7259cf);display:grid;place-items:center;color:#fff;font-size:17px;font-weight:900;box-shadow:0 5px 12px #365fc52b}
+.studio-logo b{font-size:14px;letter-spacing:.03em}.studio-logo small{display:block;color:#8090a7;font-size:10px;letter-spacing:.12em;margin-top:2px}
+.studio-group{display:grid;gap:4px}
+.studio-label{padding:5px 10px;color:#8a97aa;font-size:10px;font-weight:850;letter-spacing:.12em;text-transform:uppercase}
+.studio-link{display:flex;align-items:center;gap:11px;text-decoration:none;color:#53627a;padding:10px 11px;border-radius:11px;font-size:12px;font-weight:700;transition:background .15s,color .15s}
+.studio-link:hover,.studio-link.active{background:#eaf0ff;color:#2e5dc3}
+.studio-link .glyph{width:20px;text-align:center;font-size:15px;color:#6e82a1}
+.studio-link.active .glyph{color:#3567d8}
+.studio-sidebar-bottom{margin-top:auto;border:1px solid #e2e8f2;border-radius:14px;background:#fff;padding:12px}
+.studio-sidebar-bottom b{font-size:11px}.studio-sidebar-bottom p{margin:5px 0 0;color:#75839a;font-size:10px;line-height:1.6}
+.studio-top-chip{border:1px solid #dce5f4;background:#f4f7fd;color:#526680;border-radius:20px;padding:6px 10px;font-size:10px;font-weight:800}
+.hero{min-height:190px;padding:clamp(24px,3vw,38px);border-radius:20px}
+.hero h1{font-size:clamp(30px,3.6vw,43px)}
+.hero .muted{max-width:600px;line-height:1.7}
+.hero button{border-radius:24px}
+.metrics{margin-top:18px}
+.metric{border:1px solid #e4eaf3;box-shadow:0 2px 8px #18345b08}
+.section-title{font-size:14px;margin-top:30px}
+.panel,.dept,.exec{box-shadow:0 2px 8px #18345b08}
+@media(max-width:900px){
+ .studio-sidebar{width:70px;padding:14px 8px;align-items:center}
+ .studio-logo{padding:4px 0 16px;border:0}.studio-logo>div:last-child,.studio-label,.studio-link .nav-text,.studio-sidebar-bottom{display:none}
+ .studio-link{width:48px;height:44px;justify-content:center;padding:8px}.studio-link .glyph{font-size:18px}
+ header,main,footer{margin-left:70px}
+ header{padding:10px 14px;flex-wrap:wrap}
+ header .top-nav{order:3;width:100%}
+}
+@media(max-width:560px){
+ .studio-sidebar{width:58px;padding:12px 5px}
+ .studio-mark{width:32px;height:32px}
+ .studio-link{width:44px;height:42px}
+ header,main,footer{margin-left:58px}
+ header{gap:7px}
+ header .status{font-size:9px;padding:6px 8px}
+ main{padding:16px 10px 32px}
+ .hero{padding:20px 16px;min-height:0}
+ .hero h1{font-size:27px}
+ .metrics{gap:8px}
+ .metric{padding:12px}
+ .metric b{font-size:22px}
+}
+
 </style></head><body>
+<aside class="studio-sidebar" aria-label="BQI Studio workspace">
+ <div class="studio-logo"><div class="studio-mark">B</div><div><b>BQI.P11 Studio</b><small>AI MEDIA WORKSPACE</small></div></div>
+ <div class="studio-group"><div class="studio-label">Workspace</div>
+ <a class="studio-link active" href="#overview"><span class="glyph">⌂</span><span class="nav-text">Tổng quan</span></a>
+ <a class="studio-link" href="#organization"><span class="glyph">◫</span><span class="nav-text">Phòng ban AI</span></a>
+ <a class="studio-link" href="#operations"><span class="glyph">◷</span><span class="nav-text">Tác vụ & tiến độ</span></a></div>
+ <div class="studio-group"><div class="studio-label">Create</div>
+ <a class="studio-link" href="#studio"><span class="glyph">▣</span><span class="nav-text">Video Studio</span></a>
+ <a class="studio-link" href="#studio"><span class="glyph">♫</span><span class="nav-text">Voice & phụ đề</span></a>
+ <a class="studio-link" href="#studio"><span class="glyph">▤</span><span class="nav-text">Kho bản thảo</span></a></div>
+ <div class="studio-group"><div class="studio-label">Manage</div>
+ <a class="studio-link" href="#account"><span class="glyph">◎</span><span class="nav-text">TikTok & xuất bản</span></a>
+ <a class="studio-link" href="#account"><span class="glyph">⌁</span><span class="nav-text">Phân tích hiệu quả</span></a>
+ <a class="studio-link" href="#account"><span class="glyph">⚙</span><span class="nav-text">Cấu hình hệ thống</span></a></div>
+ <div class="studio-sidebar-bottom"><b>◉ BQI Operations</b><p>Không tự động đăng công khai. Dữ liệu chưa kết nối sẽ được đánh dấu rõ ràng.</p></div>
+ </aside>
 <header><div><div class="brand">BQI.P11 / CORPORATE CONTROL SYSTEM</div><div class="sub">AUTONOMOUS MEDIA • VIETNAM MARKET</div></div><nav class="top-nav" aria-label="Điều hướng chính"><a href="#overview">Tổng quan</a><a href="#organization">Tổ chức</a><a href="#operations">Vận hành</a><a href="#studio">Sản xuất</a><a href="#account">TikTok</a></nav><div class="status" id="connection-status">ĐANG KIỂM TRA KẾT NỐI</div></header>
 <main><section class="hero" id="overview"><div><div class="brand">EXECUTIVE OPERATIONS</div><h1>Autonomous Media<br>Corporation</h1><div class="muted">Một công ty truyền thông AI với cơ cấu lãnh đạo, phòng ban, nhiệm vụ và KPI độc lập.</div></div><div><button id="run-all" onclick="runCompany()">▶ CHẠY TOÀN BỘ</button><div class="sub">Một lần chạm để chạy quy trình miễn phí</div></div></section>
 <section class="metrics" id="metrics"></section>
