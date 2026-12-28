@@ -203,6 +203,7 @@ class JobStore:
                     "publishable": bool(result.get("publishable", False)),
                     "publication_status": result.get("publication_status", "unknown"),
                 }
+            recent_runs.append(item)
         return {
             "job_counts_by_status": {row["status"]: row["total"] for row in status_rows},
             "job_counts_by_kind": [
