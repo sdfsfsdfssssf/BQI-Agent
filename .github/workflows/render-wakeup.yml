@@ -22,6 +22,7 @@ jobs:
           BQI_AI_URL: https://bqi-p11-tiktok-corporation.onrender.com/api/ai-status
           BQI_MEDIA_URL: https://bqi-p11-tiktok-corporation.onrender.com/api/media-capabilities
           BQI_PRIVATE_JOBS_URL: https://bqi-p11-tiktok-corporation.onrender.com/api/jobs
+          BQI_PRIVATE_JOB_BASE_URL: https://bqi-p11-tiktok-corporation.onrender.com/api/jobs/aaaaaaaaaaaa
         run: |
           set -eu
           echo "Waking BQI.P11 Render service"
@@ -46,7 +47,9 @@ jobs:
           echo "Media runtime capabilities"
           curl --fail --show-error --silent "$BQI_MEDIA_URL"
           echo
-          echo "Private task API must reject anonymous reads"
-          status=$(curl --show-error --silent --output /dev/null --write-out "%{http_code}" "$BQI_PRIVATE_JOBS_URL")
-          echo "Anonymous /api/jobs HTTP status: $status"
-          test "$status" = "401"
+          echo "Private task API and file downloads must reject anonymous reads"
+          for endpoint in "$BQI_PRIVATE_JOBS_URL" "${BQI_PRIVATE_JOB_BASE_URL}/export" "${BQI_PRIVATE_JOB_BASE_URL}/video" "${BQI_PRIVATE_JOB_BASE_URL}/audio"; do
+            status=$(curl --show-error --silent --output /dev/null --write-out "%{http_code}" "$endpoint")
+            echo "Anonymous $(printf "%s" "$endpoint" | sed "s#https://[^/]*/##") HTTP status: $status"
+            test "$status" = "401"
+          done
