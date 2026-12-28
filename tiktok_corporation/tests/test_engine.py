@@ -178,12 +178,18 @@ class TaskEngineTests(unittest.TestCase):
         self.assertEqual(result["editorial_drafts"], [])
 
     def test_tiktok_draft_upload_worker_requires_store_and_uses_encrypted_oauth_token(self):
-        job = {"kind": "tiktok_upload_draft", "payload": {"video_path": "/tmp/draft.mp4"}}
+        with self.assertRaisesRegex(RuntimeError, "tiktok_upload_approval_required"):
+            execute({"kind": "tiktok_upload_draft", "payload": {"video_path": "/tmp/draft.mp4"}}, object())
+        job = {"kind": "tiktok_upload_draft", "payload": {
+            "video_path": str(Path(OUTPUT_ROOT) / "draft.mp4"),
+            "user_confirmed_draft_upload": True,
+            "quality_review_passed": True,
+        }}
         with self.assertRaisesRegex(RuntimeError, "tiktok_store_required"):
             execute(job)
         store = object()
         expected = {"status": "draft_upload_submitted", "publish_id": "v_inbox_file~v2.1", "publicly_posted": False}
-        with patch("tiktok_oauth.get_valid_access_token", return_value="access-token") as get_token, patch("tiktok_posting.upload_video_as_draft", return_value=expected) as upload:
+        with patch("tiktok_oauth.get_valid_access_token", return_value="access-token") as get_token, patch("tiktok_posting.upload_video_as_draft", return_value=expected) as upload, patch("pathlib.Path.is_file", return_value=True):
             result = execute(job, store)
         get_token.assert_called_once_with(store)
         upload.assert_called_once_with("/tmp/draft.mp4", "access-token")
