@@ -6,17 +6,37 @@ import re
 import unicodedata
 import urllib.request
 import xml.etree.ElementTree as ET
+from urllib.parse import quote_plus
 from datetime import datetime, timezone
+
+def _google_news_feed(label: str, query: str) -> tuple[str, str, str]:
+    encoded = quote_plus(query)
+    url = f"https://news.google.com/rss/search?q={encoded}&hl=vi&gl=VN&ceid=VN%3Avi"
+    return (label, url, "news_coverage")
+
 
 FEEDS = (
     ("Google Trends RSS — Vietnam", "https://trends.google.com/trending/rss?geo=VN", "trend_signal"),
-    ("Google News RSS — Vietnam Chinese entertainment", "https://news.google.com/rss/search?q=%28%22phim+Trung+Qu%E1%BB%91c%22+OR+%22phim+Hoa+ng%E1%BB%AF%22+OR+%22phim+ng%E1%BA%AFn+Trung+Qu%E1%BB%91c%22+OR+donghua+OR+%22ho%E1%BA%A1t+h%C3%ACnh+Trung+Qu%E1%BB%91c%22%29&hl=vi&gl=VN&ceid=VN%3Avi", "news_coverage"),
+    _google_news_feed(
+        "Google News — Chinese short dramas",
+        '"phim ngắn Trung Quốc" OR "phim dọc Trung Quốc" OR "drama ngắn Trung Quốc" OR "phim Hoa ngữ"',
+    ),
+    _google_news_feed(
+        "Google News — Chinese animation",
+        'donghua OR "hoạt hình Trung Quốc" OR manhua OR "anime Trung Quốc"',
+    ),
+    _google_news_feed(
+        "Google News — Chinese comedy",
+        '"tiểu phẩm Trung Quốc" OR "hài Trung Quốc" OR "hài Hoa ngữ" OR "video hài Trung Quốc"',
+    ),
 )
 KEYWORDS = (
     "trung quốc", "phim trung quốc", "phim hoa ngữ", "hoa ngữ", "cổ trang",
     "ngôn tình", "xuyên không", "tổng tài", "hoạt hình trung quốc",
     "hoạt hình", "donghua", "anime", "c-drama", "cdrama", "chinese drama",
-    "phim ngắn", "tiểu phẩm", "douyin", "truyện tranh", "manhua",
+    "phim ngắn", "phim dọc", "drama ngắn", "short drama", "mini drama",
+    "tiểu phẩm", "tiểu phẩm trung quốc", "hài trung quốc", "hài hoa ngữ",
+    "douyin", "truyện tranh", "manhua",
 )
 EXCLUDED_KEYWORDS = (
     "bóng đá", "bong da", "thể thao", "the thao", "world cup", "football", "soccer", "basketball",
