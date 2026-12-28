@@ -398,7 +398,9 @@ class Handler(BaseHTTPRequestHandler):
                 status = fetch_upload_status(publish_id, get_valid_access_token(STORE))
                 updated_result = dict(upload_job.get("result") or {})
                 updated_result.update(status)
-                STORE.update_result(upload_job["id"], updated_result)
+                remote_status = status.get("status")
+                job_status = "completed" if remote_status in ("SEND_TO_USER_INBOX", "PUBLISH_COMPLETE") else "failed" if remote_status == "FAILED" else None
+                STORE.update_result(upload_job["id"], updated_result, job_status)
                 self.send_json(200, {"publish_id": publish_id, **status}); return
             except (ValueError, RuntimeError, json.JSONDecodeError) as exc:
                 self.send_json(409, {"error": str(exc)}); return
