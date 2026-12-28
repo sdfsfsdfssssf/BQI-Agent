@@ -108,6 +108,9 @@ class JobStore:
                 max_attempts INTEGER NOT NULL DEFAULT 3, result TEXT,
                 error TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
             )""")
+            db.execute("""CREATE TABLE IF NOT EXISTS scheduled_runs (
+                schedule_key TEXT PRIMARY KEY, job_id TEXT NOT NULL, created_at TEXT NOT NULL
+            )""")
 
     def connect(self):
         db = sqlite3.connect(self.path, timeout=15)
@@ -168,6 +171,26 @@ class JobStore:
         with self.connect() as db:
             rows = db.execute("SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?", (min(max(int(limit),1),100),)).fetchall()
         return [self.serialize(row) for row in rows]
+
+    def schedule_diagnostics(self, limit=10):
+        """Return safe aggregate queue and schedule metadata; never expose task payloads."""
+        with self.connect() as db:
+            status_rows = db.execute("SELECT status, COUNT(*) AS total FROM jobs GROUP BY status").fetchall()
+            kind_rows = db.execute("SELECT kind, status, COUNT(*) AS total FROM jobs GROUP BY kind, status").fetchall()
+            recent = db.execute(
+                """SELECT s.schedule_key, s.created_at, j.kind, j.status
+                   FROM scheduled_runs s LEFT JOIN jobs j ON j.id=s.job_id
+                   ORDER BY s.created_at DESC LIMIT ?""",
+                (min(max(int(limit), 1), 25),)
+            ).fetchall()
+        return {
+            "job_counts_by_status": {row["status"]: row["total"] for row in status_rows},
+            "job_counts_by_kind": [
+                {"kind": row["kind"], "status": row["status"], "count": row["total"]}
+                for row in kind_rows
+            ],
+            "recent_scheduled_runs": [dict(row) for row in recent],
+        }
 
     @staticmethod
     def serialize(row):
