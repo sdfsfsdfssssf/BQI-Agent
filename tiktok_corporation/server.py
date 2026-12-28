@@ -617,7 +617,7 @@ async function createCQOReview(){
  const audio=document.getElementById('cqo-audio').checked;
  const rights=document.getElementById('cqo-rights').checked;
  const exported=document.getElementById('cqo-export').checked;
- const sources=document.getElementById('cqo-sources').value.split(/[\\s,]+/).map(x=>x.trim()).filter(Boolean);
+ const sources=document.getElementById('cqo-sources').value.split(/[\s,]+/).map(x=>x.trim()).filter(Boolean);
  const render=latestJobs.find(j=>j.id===renderId);
  const brief=render?.result?.editorial_brief?.separate_formats?.short?.script||'';
  if(!facts||!audio||!rights||!exported||!sources.length){status.textContent='Chưa đủ điều kiện: cần xác nhận đủ 4 bước và cung cấp URL nguồn đã kiểm chứng.';return}
