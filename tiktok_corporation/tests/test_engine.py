@@ -589,13 +589,15 @@ class TaskEngineTests(unittest.TestCase):
     def test_ai_content_brief_validates_json_and_returns_non_publishable_short_long_drafts(self):
         import json
         from engine import ai_content_brief
+        short_times = [("00:00", "00:10"), ("00:10", "00:20"), ("00:20", "00:30"), ("00:30", "00:40")]
+        long_times = [("00:00", "00:40"), ("00:40", "01:20"), ("01:20", "02:00"), ("02:00", "02:40"), ("02:40", "03:20")]
         short_scenes = [
-            {"time": f"00:0{i}-00:0{i+1}", "purpose": f"Cảnh {i}", "visual": "Đồ họa nguyên bản", "voiceover": "Chỉ dùng dữ kiện được cung cấp.", "on_screen_text": "Bản nháp"}
-            for i in range(4)
+            {"time": f"{start}-{end}", "purpose": f"Cảnh {i}", "visual": "Đồ họa nguyên bản", "voiceover": "Chỉ dùng dữ kiện được cung cấp.", "on_screen_text": "Bản nháp"}
+            for i, (start, end) in enumerate(short_times)
         ]
         long_scenes = [
-            {"time": f"00:0{i}-00:0{i+1}", "purpose": f"Cảnh dài {i}", "visual": "Đồ họa nguyên bản", "voiceover": "Cần kiểm chứng.", "on_screen_text": "Bản nháp"}
-            for i in range(5)
+            {"time": f"{start}-{end}", "purpose": f"Cảnh dài {i}", "visual": "Đồ họa nguyên bản", "voiceover": "Cần kiểm chứng.", "on_screen_text": "Bản nháp"}
+            for i, (start, end) in enumerate(long_times)
         ]
         response = json.dumps({
             "hook": "Một chủ đề đáng chú ý",
