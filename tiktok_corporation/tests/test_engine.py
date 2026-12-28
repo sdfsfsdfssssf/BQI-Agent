@@ -388,7 +388,7 @@ class TaskEngineTests(unittest.TestCase):
         self.assertIn("vipocket_tts_ready", report)
         self.assertEqual(
             report["voice_synthesis_ready"],
-            report["vipocket_tts_ready"] or report["donglao_tts_ready"] or report["vieneu_tts_ready"],
+            report["vipocket_tts_ready"] or report["donglao_tts_ready"] or report["vieneu_tts_ready"] or report["piper_remote_tts_configured"],
         )
         self.assertIn("vieneu_prerequisites", report)
         self.assertIn("piper_remote_tts_configured", report)
