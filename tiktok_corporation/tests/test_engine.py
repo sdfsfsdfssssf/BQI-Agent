@@ -8,6 +8,7 @@ from engine import JobStore, PostgresCompatConnection, audit_company, execute, e
 from ai_provider import complete, status
 from research import discover_trends, _clean, match_keywords, is_excluded
 from tts_provider import synthesize_vipocket
+from piper_tts_provider import synthesize_piper, status as piper_status
 
 
 class FakeCursorConnection:
@@ -390,6 +391,7 @@ class TaskEngineTests(unittest.TestCase):
             report["vipocket_tts_ready"] or report["donglao_tts_ready"] or report["vieneu_tts_ready"],
         )
         self.assertIn("vieneu_prerequisites", report)
+        self.assertIn("piper_remote_tts_configured", report)
         self.assertIn("detected_but_unintegrated_voice_tools", report)
         self.assertIn("phonemizer_cli", report["vipocket_prerequisites"])
         self.assertIn("rust_toolchain", report["vipocket_prerequisites"])
@@ -397,6 +399,43 @@ class TaskEngineTests(unittest.TestCase):
         self.assertIn("không cần Node", report["note"])
         self.assertIn("không tải phần mềm", report["note"])
 
+
+    def test_piper_remote_status_never_exposes_token(self):
+        with patch.dict("os.environ", {"BQI_PIPER_TTS_URL": "https://bqi-tts.onrender.com", "BQI_PIPER_TTS_TOKEN": "secret-value"}, clear=True):
+            report = piper_status()
+            self.assertTrue(report["configured"])
+            self.assertEqual(report["endpoint_host"], "bqi-tts.onrender.com")
+            self.assertNotIn("secret-value", str(report))
+
+    def test_piper_remote_synthesis_validates_wav_and_saves_audio(self):
+        import io
+        import wave
+        from unittest.mock import patch
+        buffer = io.BytesIO()
+        with wave.open(buffer, "wb") as wav:
+            wav.setnchannels(1)
+            wav.setsampwidth(2)
+            wav.setframerate(22050)
+            wav.writeframes(bytes(44100))
+        class FakeResponse:
+            status = 200
+            headers = {"Content-Type": "audio/wav"}
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, size): return buffer.getvalue()
+        with tempfile.TemporaryDirectory() as tmp, patch.dict("os.environ", {
+            "BQI_PIPER_TTS_URL": "https://bqi-tts.onrender.com",
+            "BQI_PIPER_TTS_TOKEN": "test-secret"
+        }, clear=True), patch("piper_tts_provider.urllib.request.urlopen", return_value=FakeResponse()):
+            result = synthesize_piper("Xin chào BQI", "a" * 12, 4, tmp)
+            self.assertEqual(result["status"], "audio_generated_remote")
+            self.assertEqual(result["voice_name"], "Yến Nhi · Nam · Nữ")
+            self.assertTrue(Path(result["audio_path"]).is_file())
+            self.assertEqual(result["duration_seconds"], 2.0)
+
+    def test_piper_remote_rejects_unapproved_voice_before_network(self):
+        with self.assertRaisesRegex(ValueError, "piper_voice_not_allowed"):
+            synthesize_piper("Xin chào", "a" * 12, 99)
 
     def test_vieneu_task_is_registered_and_fails_closed_when_disabled(self):
         with tempfile.TemporaryDirectory() as tmp:
