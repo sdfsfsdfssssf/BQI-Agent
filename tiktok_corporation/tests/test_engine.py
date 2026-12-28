@@ -361,8 +361,9 @@ class TaskEngineTests(unittest.TestCase):
         self.assertIn("vipocket_tts_ready", report)
         self.assertEqual(
             report["voice_synthesis_ready"],
-            report["vipocket_tts_ready"] or report["donglao_tts_ready"],
+            report["vipocket_tts_ready"] or report["donglao_tts_ready"] or report["vieneu_tts_ready"],
         )
+        self.assertIn("vieneu_prerequisites", report)
         self.assertIn("detected_but_unintegrated_voice_tools", report)
         self.assertIn("phonemizer_cli", report["vipocket_prerequisites"])
         self.assertIn("rust_toolchain", report["vipocket_prerequisites"])
@@ -370,6 +371,14 @@ class TaskEngineTests(unittest.TestCase):
         self.assertIn("không cần Node", report["note"])
         self.assertIn("không tải phần mềm", report["note"])
 
+
+    def test_vieneu_task_is_registered_and_fails_closed_when_disabled(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
+            job = store.enqueue("tts_render_vieneu", {"text": "Xin chào BQI", "voice_id": "Kim Thanh"})
+            with patch.dict("os.environ", {"BQI_VIENEU_ENABLED": ""}, clear=False):
+                with self.assertRaisesRegex(RuntimeError, "vieneu_tts_disabled"):
+                    execute(job)
 
     def test_tts_provider_rejects_empty_text_before_loading_optional_runtime(self):
         with self.assertRaisesRegex(ValueError, "tts_text_required_or_too_long"):
