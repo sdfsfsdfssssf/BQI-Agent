@@ -300,9 +300,9 @@ class JobStore:
         for row in rows:
             item = self.serialize(row)
             if (item.get("payload") or {}).get("render_job_id") == render_job_id:
-                result = item.get("result") or {}
-                if item.get("status") in ("queued", "running") or result.get("publish_id"):
-                    return item
+                # Never create a second upload for the same render, even if the first
+                # attempt failed before its publish ID could be persisted.
+                return item
         return None
 
     def schedule_diagnostics(self, limit=10):
