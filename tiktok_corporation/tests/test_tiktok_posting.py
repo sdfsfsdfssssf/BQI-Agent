@@ -34,7 +34,7 @@ class TikTokDraftUploadTests(unittest.TestCase):
     def test_upload_video_as_draft_initializes_puts_file_and_fetches_status(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "draft.mp4"
-            path.write_bytes(b"\\x00\\x00\\x00\\x18ftypisom" + bytes(256))
+            path.write_bytes(bytes(4) + b"ftypisom" + bytes(256))
             responses = [
                 FakeResponse(payload={"data": {
                     "publish_id": "v_inbox_file~v2.123456789",
@@ -69,7 +69,7 @@ class TikTokDraftUploadTests(unittest.TestCase):
     def test_upload_rejects_untrusted_upload_url(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "draft.mp4"
-            path.write_bytes(b"\\x00\\x00\\x00\\x18ftypisom" + bytes(64))
+            path.write_bytes(bytes(4) + b"ftypisom" + bytes(64))
             fake = FakeResponse(payload={"data": {
                 "publish_id": "v_inbox_file~v2.123456789",
                 "upload_url": "https://attacker.example/upload?token=x",
