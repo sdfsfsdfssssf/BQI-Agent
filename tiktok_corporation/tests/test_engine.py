@@ -178,6 +178,16 @@ class TaskEngineTests(unittest.TestCase):
         self.assertEqual(result["draft_count"], 0)
         self.assertEqual(result["editorial_drafts"], [])
 
+    def test_finish_failed_preserves_partial_tiktok_publish_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = JobStore(str(Path(tmp) / "partial-upload.sqlite3"))
+            job = store.enqueue("tiktok_upload_draft", {"render_job_id": "render-1"})
+            result = {"status": "draft_upload_transfer_failed", "publish_id": "v_inbox_file~v2.1", "tiktok_status": "PROCESSING_UPLOAD"}
+            store.finish_failed(job["id"], result)
+            saved = store.get(job["id"])
+            self.assertEqual(saved["status"], "failed")
+            self.assertEqual(saved["result"]["publish_id"], "v_inbox_file~v2.1")
+
     def test_tiktok_upload_failure_does_not_schedule_automatic_retry(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = JobStore(str(Path(tmp) / "no-retry.sqlite3"))
