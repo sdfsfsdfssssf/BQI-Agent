@@ -178,7 +178,7 @@ class TaskEngineTests(unittest.TestCase):
         self.assertIn("00:00:00,000 --> 00:00:04,000", srt)
         self.assertIn("00:00:13,000 --> 00:00:39,000", srt)
         self.assertNotIn("Nêu dữ kiện", srt)
-        self.assertIn("2\\n00:00:13,000", srt)
+        self.assertIn("2\n00:00:13,000", srt)
         self.assertIn("Bản dài mở đầu.", export_content_srt(job, "long"))
 
     def test_export_content_srt_rejects_invalid_or_overlapping_scene_times(self):
