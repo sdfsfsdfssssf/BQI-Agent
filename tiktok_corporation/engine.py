@@ -924,16 +924,39 @@ def execute(job, store=None):
             raise ValueError("topic_required")
         brief = execute({"kind": "content_brief", "payload": {"topic": topic, "format": payload.get("format", "TikTok video"), "verified_facts": payload.get("verified_facts", [])}})
         rights = execute({"kind": "rights_review", "payload": payload.get("rights_evidence", {})})
+        has_video_assets = bool(payload.get("video_asset_ids") or payload.get("video_asset_id"))
+        has_audio_asset = bool(payload.get("audio_asset_id"))
+        if has_video_assets != has_audio_asset:
+            raise ValueError("video_and_audio_assets_must_be_provided_together")
+        render = None
+        quality = {"status": "pending_media", "publishable": False}
+        if has_video_assets and has_audio_asset:
+            render_payload = {
+                "video_asset_ids": payload.get("video_asset_ids"),
+                "video_asset_id": payload.get("video_asset_id"),
+                "audio_asset_id": payload.get("audio_asset_id"),
+            }
+            render = render_vertical_video(render_payload, job["id"])
+            quality = execute({"kind": "quality_review", "payload": {
+                "render_job_id": job["id"],
+                "script": brief.get("separate_formats", {}).get("short", {}).get("script", ""),
+                "fact_check_verified_by_reviewer": payload.get("fact_check_verified_by_reviewer") is True,
+                "fact_check_source_urls": payload.get("fact_check_source_urls", []),
+                "audio_checked": payload.get("audio_checked") is True,
+                "media_rights_cleared": payload.get("media_rights_cleared") is True,
+                "export_checked": payload.get("export_checked") is True,
+            }})
         return {
-            "status": "draft_ready_rights_blocked",
+            "status": "draft_ready_with_render" if render else "draft_ready_rights_blocked",
             "agent_id": "coo",
             "topic": topic,
             "editorial_brief": brief,
             "rights_gate": rights,
-            "quality_gate": "pending_media_and_audio",
+            "render": render,
+            "quality_gate": quality,
             "publishable": False,
             "publication_status": "blocked_not_scheduled",
-            "next_required_steps": ["Cung cấp và xác minh giấy phép sử dụng tư liệu hoặc dùng tư liệu tự sản xuất", "Hoàn thiện video và thuyết minh", "Chạy kiểm định chất lượng trước khi lên lịch"],
+            "next_required_steps": (["Người có thẩm quyền xác minh giấy phép tư liệu", "Người duyệt kiểm chứng dữ kiện, âm thanh và bản xuất"] if render else ["Cung cấp cả video asset và audio asset để dựng MP4", "Cung cấp và xác minh giấy phép sử dụng tư liệu hoặc dùng tư liệu tự sản xuất", "Chạy kiểm định chất lượng trước khi lên lịch"]),
         }
     if job["kind"] == "rights_review":
         payload = job["payload"]
