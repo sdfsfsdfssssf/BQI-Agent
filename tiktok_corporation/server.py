@@ -697,8 +697,8 @@ async function refreshStudioConfig(){
 }
 async function runAIContentBrief(){
  const topic=document.getElementById('ai-script-topic').value.trim();
- const facts=document.getElementById('ai-script-facts').value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
- const urls=document.getElementById('ai-script-sources').value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+ const facts=document.getElementById('ai-script-facts').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ const urls=document.getElementById('ai-script-sources').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const state=document.getElementById('ai-script-state'),button=document.getElementById('ai-script-run');
  if(!sessionToken){document.querySelector('details').open=true;state.textContent='Hãy kết nối quản trị trước khi tạo bản thảo.';return}
  if(!window.__bqiAiConfigured?.contentGenerationEnabled){state.textContent='Đang khóa an toàn: Free Tier chưa được xác nhận trong cấu hình máy chủ.';return}
