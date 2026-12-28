@@ -248,6 +248,12 @@ class TaskEngineTests(unittest.TestCase):
         self.assertEqual(formats["long"]["duration_minutes"], "3-5")
         self.assertTrue(any("Nhân vật chính trở về quê nhà." in line for line in formats["short"]["narration"]))
         self.assertTrue(formats["fact_check_required"])
+        self.assertEqual(formats["short"]["aspect_ratio"], "9:16")
+        self.assertEqual(formats["long"]["aspect_ratio"], "16:9")
+        self.assertTrue(formats["short"]["scenes"])
+        self.assertIn("on_screen_text", formats["short"]["scenes"][0])
+        self.assertFalse(formats["fact_check_verified_by_reviewer"])
+        self.assertFalse(formats["publishable"])
         empty = execute({"kind": "content_brief", "payload": {"topic": "một câu chuyện"}})
         self.assertIn("CHƯA CÓ DỮ KIỆN", " ".join(empty["separate_formats"]["short"]["narration"]))
 
@@ -260,6 +266,9 @@ class TaskEngineTests(unittest.TestCase):
         self.assertIn("Video dài (3–5 phút)", exported)
         self.assertIn("Nhân vật trở về nhà.", exported)
         self.assertIn("Chưa lên lịch", exported)
+        self.assertIn("Hình ảnh:", exported)
+        self.assertIn("Chữ màn hình:", exported)
+        self.assertIn("00:00-00:04", exported)
         self.assertGreater(exported.count("\n"), 10)
         self.assertNotIn("\\n", exported)
 
