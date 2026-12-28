@@ -333,6 +333,64 @@ class TaskEngineTests(unittest.TestCase):
         self.assertGreater(exported.count("\n"), 10)
         self.assertNotIn("\\n", exported)
 
+    def test_ai_content_brief_exports_markdown_and_both_subtitle_tracks(self):
+        brief = {
+            "status": "draft_ready", "topic": "AI script export",
+            "publication_status": "draft_only_not_scheduled",
+            "voiceover_direction": "Tiếng Việt tự nhiên.",
+            "separate_formats": {
+                "short": {"narration": ["Lời ngắn"], "scene_plan": ["Mở"],
+                          "scenes": [{"time": "00:00-00:40", "purpose": "Mở",
+                                      "visual": "Đồ họa", "voiceover": "Lời ngắn",
+                                      "on_screen_text": "Bản nháp"}]},
+                "long": {"narration": ["Lời dài"], "scene_plan": ["Mở rộng"],
+                         "scenes": [{"time": "00:00-03:20", "purpose": "Mở rộng",
+                                     "visual": "Đồ họa", "voiceover": "Lời dài",
+                                     "on_screen_text": "Bản nháp"}]},
+            },
+        }
+        job = {"id": "ai-export-test", "kind": "ai_content_brief",
+               "payload": {"topic": "AI script export"}, "result": brief}
+        markdown = export_content_markdown(job)
+        self.assertIn("AI script export", markdown)
+        self.assertIn("Lời ngắn", markdown)
+        self.assertIn("Lời dài", markdown)
+        self.assertIn("Chưa lên lịch", markdown)
+        self.assertIn("00:00-03:20", markdown)
+        self.assertIn("00:00:00,000 --> 00:00:40,000", export_content_srt(job, "short"))
+        self.assertIn("00:00:00,000 --> 00:03:20,000", export_content_srt(job, "long"))
+
+    def test_ai_content_brief_exports_complete_zip_bundle(self):
+        import io
+        import zipfile
+        brief = {
+            "status": "draft_ready", "topic": "AI script export",
+            "publication_status": "draft_only_not_scheduled",
+            "voiceover_direction": "Tiếng Việt tự nhiên.",
+            "separate_formats": {
+                "short": {"narration": ["Lời ngắn"], "scene_plan": ["Mở"],
+                          "scenes": [{"time": "00:00-00:40", "purpose": "Mở",
+                                      "visual": "Đồ họa", "voiceover": "Lời ngắn",
+                                      "on_screen_text": "Bản nháp"}]},
+                "long": {"narration": ["Lời dài"], "scene_plan": ["Mở rộng"],
+                         "scenes": [{"time": "00:00-03:20", "purpose": "Mở rộng",
+                                     "visual": "Đồ họa", "voiceover": "Lời dài",
+                                     "on_screen_text": "Bản nháp"}]},
+            },
+        }
+        job = {"id": "ai-export-test", "kind": "ai_content_brief",
+               "payload": {"topic": "AI script export"}, "result": brief}
+        filename, body = export_editorial_bundle(job)
+        with zipfile.ZipFile(io.BytesIO(body)) as archive:
+            names = set(archive.namelist())
+            self.assertIn("script.md", names)
+            self.assertIn("short.srt", names)
+            self.assertIn("long.srt", names)
+            self.assertIn("rights-review.md", names)
+            self.assertEqual(filename, "ai-script-export.zip")
+            self.assertIn("CHƯA ĐƯỢC CẤP", archive.read("rights-review.md").decode("utf-8"))
+            self.assertIn("Lời dài", archive.read("script.md").decode("utf-8"))
+
     def test_pipeline_exports_embedded_editorial_brief(self):
         result = execute({"kind": "content_pipeline", "payload": {"topic": "Tình huống phim"}})
         exported = export_content_markdown({"kind": "content_pipeline", "payload": {}, "result": result})
