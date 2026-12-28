@@ -368,6 +368,7 @@ footer{padding:22px 28px;font-size:10px;letter-spacing:.04em}
 <section class="exec media-panel">
  <h3>Ghép video từ tư liệu đầu vào</h3>
  <p class="muted">Chọn 1–8 video MP4, tối đa 120 MB tổng cộng, và một tệp thuyết minh WAV tối đa 15 MB. Hệ thống ghép thành MP4 dọc 1080×1920. Không yêu cầu giấy tờ quyền ở bước dựng; bản dựng vẫn là bản nháp riêng tư và không tự cấp quyền đăng lại.</p>
+ <label for="pipeline-topic">Chủ đề video</label><input id="pipeline-topic" type="text" maxlength="300" placeholder="Nhập chủ đề nội dung..." style="width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:inherit">
  <label for="media-videos">Các đoạn video MP4 (1–8 tệp)</label><input id="media-videos" type="file" accept="video/mp4" multiple>
  <label for="media-audio">Tệp thuyết minh WAV</label><input id="media-audio" type="file" accept="audio/wav">
  <progress id="media-upload-progress" class="upload-progress" max="100" value="0"></progress>
@@ -502,11 +503,13 @@ async function runMediaRender(){
   progress.value=0;message.textContent='Đang tải tệp thuyết minh…';
   const audioData=await uploadMediaAsset('/api/assets/audio',audio,'audio/wav','Thuyết minh đang tải');
   progress.value=100;
-  message.textContent='Đang đưa tác vụ ghép video vào hàng đợi…';
-  const jobResponse=await fetch('/api/jobs',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:JSON.stringify({kind:'video_render',payload:{video_asset_ids:ids,audio_asset_id:audioData.asset_id}})});
-  const job=await jobResponse.json();if(!jobResponse.ok)throw new Error(job.error||'render_job_enqueue_failed');
+  const topic=document.getElementById('pipeline-topic').value.trim();
+  if(!topic)throw new Error('Vui lòng nhập chủ đề video trước khi chạy dây chuyền.');
+  message.textContent='Đang đưa tác vụ sản xuất nội dung qua CCO → dựng MP4 → CQO vào hàng đợi…';
+  const jobResponse=await fetch('/api/jobs',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:JSON.stringify({kind:'content_pipeline',payload:{topic,video_asset_ids:ids,audio_asset_id:audioData.asset_id}})});
+  const job=await jobResponse.json();if(!jobResponse.ok)throw new Error(job.error||'content_pipeline_enqueue_failed');
   mediaJobId=job.id;sessionStorage.setItem('bqi_media_job_id',mediaJobId);
-  message.textContent='Đã nhận tác vụ '+mediaJobId+'. Trạng thái sẽ tự cập nhật.';
+  message.textContent='Đã nhận dây chuyền '+mediaJobId+'. Hệ thống đang tạo brief, dựng MP4 và chạy CQO; xuất bản vẫn bị khóa.';
   await refreshOps();
  }catch(e){message.textContent='Không thể tạo video: '+e.message}
  finally{button.disabled=false}
