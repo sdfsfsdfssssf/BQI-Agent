@@ -357,9 +357,27 @@ def build_narration_drafts(topic, source_facts=None):
         {"time":"03:30-04:30","purpose":"Summary","visual":"Tóm tắt các mốc đã xác nhận.","voiceover":"[Tóm tắt; nêu rõ thông tin còn chưa chắc chắn nếu có].","on_screen_text":"TỔNG KẾT"},
         {"time":"04:30-05:00","purpose":"CTA","visual":"End card của kênh.","voiceover":"Bạn muốn chúng tôi kiểm chứng thêm khía cạnh nào?","on_screen_text":"THEO DÕI ĐỂ XEM PHẦN TIẾP"}
     ]
+    short_narration = [
+        f"MỞ ĐẦU: Có điều gì đáng chú ý trong chủ đề {topic}?",
+        "BỐI CẢNH: [Nêu bối cảnh, tên riêng và nguồn đã kiểm chứng].",
+        f"DIỄN BIẾN: {fact_block}",
+        "KẾT: [Kết luận chỉ dựa trên dữ kiện đã xác minh]. Bạn chú ý nhất chi tiết nào?"
+    ]
+    long_narration = [
+        f"MỞ ĐẦU: Hôm nay cùng tìm hiểu {topic}, dựa trên thông tin có thể kiểm chứng.",
+        "BỐI CẢNH: [Nêu nguồn, thời điểm, nhân vật và hoàn cảnh đã xác minh].",
+        f"DIỄN BIẾN PHẦN 1: {fact_block}",
+        "DIỄN BIẾN PHẦN 2: [Bổ sung diễn biến tiếp theo từ nguồn đã kiểm chứng].",
+        "ĐIỂM NHẤN: [Phân tích có dẫn chứng; tách biệt nhận định khỏi sự thật].",
+        "KẾT: Tóm tắt những điểm đã xác minh và đặt câu hỏi mở."
+    ]
+    short_plan = ["Cảnh mở gây tò mò", "Cảnh thiết lập bối cảnh", "Cảnh diễn biến", "Cảnh kết và CTA"]
+    long_plan = ["Mở đầu", "Bối cảnh", "Diễn biến 1", "Diễn biến 2", "Điểm nhấn", "Kết"]
     return {
         "topic": topic,
         "editorial_status": "draft_ready",
+        "short": {"duration_seconds":"35-55","aspect_ratio":"9:16","narration":short_narration,"scene_plan":short_plan,"scenes":short_scenes},
+        "long": {"duration_minutes":"3-5","aspect_ratio":"16:9","narration":long_narration,"scene_plan":long_plan,"scenes":long_scenes},
         "formats": {
             "short": {"duration_seconds":"35-55","aspect_ratio":"9:16","scenes":short_scenes},
             "long": {"duration_minutes":"3-5","aspect_ratio":"16:9","scenes":long_scenes}
