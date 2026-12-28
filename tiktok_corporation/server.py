@@ -282,6 +282,57 @@ class Handler(BaseHTTPRequestHandler):
             state_hash = hashlib.sha256(state.encode("utf-8")).hexdigest()
             STORE.save_tiktok_oauth_state(state_hash, time.time() + 600)
             self.send_json(200, {"authorization_url": tiktok_authorization_url(state), "scopes": config["scopes"], "posting_mode": "draft_upload_only"}); return
+        if path == "/api/tiktok/upload-draft":
+            try:
+                length = min(int(self.headers.get("Content-Length", "0")), 8192)
+                payload = json.loads(self.rfile.read(length) or b"{}")
+                if payload.get("confirm_draft_upload") is not True:
+                    self.send_json(400, {"error": "explicit_draft_upload_confirmation_required"}); return
+                if not STORE.get_tiktok_oauth_tokens():
+                    self.send_json(409, {"error": "tiktok_account_not_connected"}); return
+                render_id = str(payload.get("render_job_id", ""))
+                quality_id = str(payload.get("quality_review_job_id", ""))
+                render_job = STORE.get(render_id)
+                quality_job = STORE.get(quality_id)
+                if not render_job or render_job.get("kind") != "video_render" or render_job.get("status") != "completed":
+                    self.send_json(409, {"error": "completed_video_render_required"}); return
+                if not quality_job or quality_job.get("kind") != "quality_review" or quality_job.get("status") != "completed":
+                    self.send_json(409, {"error": "completed_quality_review_required"}); return
+                if (quality_job.get("payload") or {}).get("render_job_id") != render_id or (quality_job.get("result") or {}).get("publishable") is not True:
+                    self.send_json(409, {"error": "cqo_quality_and_rights_gate_not_passed"}); return
+                video_path = Path(str((render_job.get("result") or {}).get("video_path", ""))).resolve()
+                if video_path.parent != OUTPUT_ROOT.resolve() or video_path.suffix.lower() != ".mp4" or not video_path.is_file():
+                    self.send_json(409, {"error": "rendered_video_file_not_available"}); return
+                if video_path.stat().st_size > 256 * 1024 * 1024:
+                    self.send_json(413, {"error": "tiktok_video_exceeds_256mb_limit"}); return
+                with video_path.open("rb") as handle:
+                    if handle.read(12)[4:8] != b"ftyp":
+                        self.send_json(409, {"error": "rendered_file_is_not_valid_mp4"}); return
+                job = STORE.enqueue("tiktok_upload_draft", {
+                    "video_path": str(video_path),
+                    "render_job_id": render_id,
+                    "quality_review_job_id": quality_id,
+                    "user_confirmed_draft_upload": True,
+                })
+                self.send_json(202, job); return
+            except (ValueError, json.JSONDecodeError) as exc:
+                self.send_json(400, {"error": str(exc)}); return
+        if path == "/api/tiktok/upload-status":
+            try:
+                length = min(int(self.headers.get("Content-Length", "0")), 4096)
+                payload = json.loads(self.rfile.read(length) or b"{}")
+                upload_job = STORE.get(str(payload.get("job_id", "")))
+                if not upload_job or upload_job.get("kind") != "tiktok_upload_draft" or upload_job.get("status") != "completed":
+                    self.send_json(409, {"error": "completed_tiktok_draft_upload_required"}); return
+                publish_id = (upload_job.get("result") or {}).get("publish_id")
+                if not publish_id:
+                    self.send_json(409, {"error": "tiktok_publish_id_missing"}); return
+                from tiktok_oauth import get_valid_access_token
+                from tiktok_posting import fetch_upload_status
+                status = fetch_upload_status(publish_id, get_valid_access_token(STORE))
+                self.send_json(200, {"publish_id": publish_id, **status}); return
+            except (ValueError, RuntimeError, json.JSONDecodeError) as exc:
+                self.send_json(409, {"error": str(exc)}); return
         if path.startswith("/api/assets/"):
             kind = path.rsplit("/", 1)[-1]
             limits = {"video": 50 * 1024 * 1024, "audio": 15 * 1024 * 1024}
