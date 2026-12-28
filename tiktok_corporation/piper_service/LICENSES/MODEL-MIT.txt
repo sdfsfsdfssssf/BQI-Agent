@@ -1,0 +1,12 @@
+MIT License
+
+Copyright (c) Cake by VPBank / CakeByVPBank
+
+The Vietnamese Piper v3 model weights and preset voice assets are released under the MIT License by the model publisher. Upstream model:
+https://huggingface.co/CakeByVPBank/piper-pgl-v4-vi_VN-version39_epoch39
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of the model and associated documentation files, to deal in the model without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the model, and to permit persons to whom the model is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the model.
+
+THE MODEL IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY.
