@@ -369,10 +369,10 @@ class JobStore:
             db.execute("UPDATE jobs SET status='failed',result=?,error=?,updated_at=? WHERE id=?",
                        (json.dumps(result, ensure_ascii=False), str(error)[:240], now(), job_id))
 
-    def update_result(self, job_id, result):
+    def update_result(self, job_id, result, status=None):
         with LOCK, self.connect() as db:
-            db.execute("UPDATE jobs SET result=?,updated_at=? WHERE id=?",
-                       (json.dumps(result, ensure_ascii=False), now(), job_id))
+            db.execute("UPDATE jobs SET result=?,status=COALESCE(?,status),updated_at=? WHERE id=?",
+                       (json.dumps(result, ensure_ascii=False), status, now(), job_id))
 
     def fail(self, job, allow_retry=True):
         """Retry transient provider/network failures unless an external side effect may have occurred."""
