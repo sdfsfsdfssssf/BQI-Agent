@@ -35,7 +35,7 @@ class TaskEngineTests(unittest.TestCase):
             self.assertIsNone(second)
             self.assertEqual(len(store.list()), 1)
 
-    def test_schedule_diagnostics_expose_status_counts_without_task_payloads(self):
+    def test_schedule_diagnostics_expose_safe_cro_outcome_without_draft_content(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
             job = store.enqueue_scheduled(
@@ -43,15 +43,28 @@ class TaskEngineTests(unittest.TestCase):
                 "trend_to_editorial",
                 {"schedule": "daily", "private_note": "must_not_be_exposed"},
             )
-            report = store.schedule_diagnostics()
-            self.assertEqual(report["job_counts_by_status"], {"queued": 1})
-            self.assertEqual(report["job_counts_by_kind"], [
-                {"kind": "trend_to_editorial", "status": "queued", "count": 1}
-            ])
-            self.assertEqual(report["recent_scheduled_runs"][0]["job_id"], job["id"])
-            self.assertNotIn("private_note", str(report))
+            self.assertEqual(store.schedule_diagnostics()["job_counts_by_status"], {"queued": 1})
             store.claim()
             self.assertEqual(store.schedule_diagnostics()["job_counts_by_status"], {"running": 1})
+            store.finish(job["id"], {
+                "status": "drafts_created",
+                "draft_count": 2,
+                "research_summary": {
+                    "status": "completed", "sources_checked": 4, "sources_available": 3,
+                    "candidate_count": 2, "source_errors": [{"source": "feed", "error": "TimeoutError"}],
+                },
+                "editorial_drafts": [{"script": "PRIVATE SCRIPT CONTENT"}],
+                "publishable": False,
+                "publication_status": "draft_only_not_scheduled",
+            })
+            report = store.schedule_diagnostics()
+            self.assertEqual(report["job_counts_by_status"], {"completed": 1})
+            summary = report["recent_scheduled_runs"][0]["result_summary"]
+            self.assertEqual(summary["draft_count"], 2)
+            self.assertEqual(summary["research"]["sources_checked"], 4)
+            self.assertFalse(summary["publishable"])
+            self.assertNotIn("PRIVATE SCRIPT CONTENT", str(report))
+            self.assertNotIn("private_note", str(report))
 
     def test_interrupted_running_job_is_recovered(self):
         with tempfile.TemporaryDirectory() as tmp:

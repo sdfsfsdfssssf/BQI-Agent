@@ -178,18 +178,39 @@ class JobStore:
             status_rows = db.execute("SELECT status, COUNT(*) AS total FROM jobs GROUP BY status").fetchall()
             kind_rows = db.execute("SELECT kind, status, COUNT(*) AS total FROM jobs GROUP BY kind, status").fetchall()
             recent = db.execute(
-                """SELECT s.schedule_key, s.job_id, s.created_at, j.kind, j.status
+                """SELECT s.schedule_key, s.job_id, s.created_at, j.kind, j.status, j.result
                    FROM scheduled_runs s LEFT JOIN jobs j ON j.id=s.job_id
                    ORDER BY s.created_at DESC LIMIT ?""",
                 (min(max(int(limit), 1), 25),)
             ).fetchall()
+        recent_runs = []
+        for row in recent:
+            item = {key: row[key] for key in ("schedule_key", "job_id", "created_at", "kind", "status")}
+            if row["kind"] == "trend_to_editorial" and row["result"]:
+                try:
+                    result = json.loads(row["result"])
+                except (TypeError, ValueError):
+                    result = {}
+                research = result.get("research_summary") or {}
+                item["result_summary"] = {
+                    "status": result.get("status"),
+                    "draft_count": result.get("draft_count", 0),
+                    "research": {
+                        key: research.get(key)
+                        for key in ("status", "sources_checked", "sources_available", "candidate_count", "source_errors")
+                        if key in research
+                    },
+                    "publishable": bool(result.get("publishable", False)),
+                    "publication_status": result.get("publication_status", "unknown"),
+                }
+            recent_runs.append(item)
         return {
             "job_counts_by_status": {row["status"]: row["total"] for row in status_rows},
             "job_counts_by_kind": [
                 {"kind": row["kind"], "status": row["status"], "count": row["total"]}
                 for row in kind_rows
             ],
-            "recent_scheduled_runs": [dict(row) for row in recent],
+            "recent_scheduled_runs": recent_runs,
         }
 
     @staticmethod
