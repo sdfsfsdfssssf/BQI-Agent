@@ -570,6 +570,29 @@ class TaskEngineTests(unittest.TestCase):
 
 
 
+
+    def test_ai_content_permanent_gate_failure_is_not_retried(self):
+        from engine import Worker
+        class FakeStore:
+            def __init__(self):
+                self.claimed = False
+                self.calls = []
+                self.worker = None
+            def claim(self):
+                if self.claimed:
+                    return None
+                self.claimed = True
+                return {"id": "ai-job", "kind": "ai_content_brief", "payload": {}, "attempts": 1}
+            def fail(self, job, allow_retry=True):
+                self.calls.append(allow_retry)
+                self.worker.stop_event.set()
+        store = FakeStore()
+        worker = Worker(store)
+        store.worker = worker
+        with patch("engine.execute", side_effect=RuntimeError("ai_free_tier_not_confirmed")):
+            worker.run()
+        self.assertEqual(store.calls, [False])
+
     def test_ai_content_brief_fails_closed_without_free_tier_confirmation(self):
         from engine import ai_content_brief
         with patch.dict("os.environ", {"BQI_AI_FREE_TIER_CONFIRMED": ""}, clear=False), patch("engine.ai_complete") as call:
