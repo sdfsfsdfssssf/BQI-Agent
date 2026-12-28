@@ -369,6 +369,7 @@ class Handler(BaseHTTPRequestHandler):
                     "video_path": str(video_path),
                     "render_job_id": render_id,
                     "quality_review_job_id": quality_id,
+                    "quality_review_passed": True,
                     "user_confirmed_draft_upload": True,
                 })
                 self.send_json(202, job); return
@@ -429,6 +430,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = min(int(self.headers.get("Content-Length", "0")), 16384)
             payload = json.loads(self.rfile.read(length) or b"{}")
+            if payload.get("kind") == "tiktok_upload_draft":
+                self.send_json(400, {"error": "use_cqo_gated_tiktok_upload_endpoint"}); return
             job = STORE.enqueue(payload.get("kind", ""), payload.get("payload") or {})
             self.send_json(202, job)
         except (ValueError, json.JSONDecodeError) as exc:
