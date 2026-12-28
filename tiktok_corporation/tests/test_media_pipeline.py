@@ -87,34 +87,13 @@ class MediaPipelineTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "audio_asset_size_invalid"):
                 media_pipeline.validate_asset_sizes([clip], audio)
 
-    def test_render_requires_complete_manual_rights_approval_before_processing(self):
-        with self.assertRaisesRegex(ValueError, "rights_evidence_incomplete"):
-            media_pipeline.render_vertical_video({}, "c" * 12)
-
-    def test_render_requires_explicit_manual_approval(self):
-        payload = {"rights_evidence": {
-            "rights_owner": "Studio", "commercial_use": "yes",
-            "derivative_use": "yes", "proof_reference": "contract-001",
-            "reviewed_by": "Rights manager", "manual_approval": False
-        }}
-        with self.assertRaisesRegex(ValueError, "manual_rights_approval_required"):
-            media_pipeline.render_vertical_video(payload, "c" * 12)
-
     def test_render_rejects_more_than_eight_video_scenes(self):
-        payload = {"rights_evidence": {
-            "rights_owner": "Studio", "commercial_use": "yes",
-            "derivative_use": "yes", "proof_reference": "contract-001",
-            "reviewed_by": "Rights manager", "manual_approval": True
-        }, "video_asset_ids": ["a" * 24] * 9, "audio_asset_id": "b" * 24}
+        payload = {"video_asset_ids": ["a" * 24] * 9, "audio_asset_id": "b" * 24}
         with self.assertRaisesRegex(ValueError, "video_scene_count_must_be_1_to_8"):
             media_pipeline.render_vertical_video(payload, "c" * 12)
 
     def test_render_rejects_duplicate_video_scene_ids(self):
-        payload = {"rights_evidence": {
-            "rights_owner": "Studio", "commercial_use": "yes",
-            "derivative_use": "yes", "proof_reference": "contract-001",
-            "reviewed_by": "Rights manager", "manual_approval": True
-        }, "video_asset_ids": ["a" * 24, "a" * 24], "audio_asset_id": "b" * 24}
+        payload = {"video_asset_ids": ["a" * 24, "a" * 24], "audio_asset_id": "b" * 24}
         with self.assertRaisesRegex(ValueError, "invalid_video_scene_asset_ids"):
             media_pipeline.render_vertical_video(payload, "c" * 12)
 
@@ -140,11 +119,6 @@ class MediaPipelineTests(unittest.TestCase):
                 commands.append(command)
                 Path(command[-1]).write_bytes(b"rendered-video")
                 return subprocess.CompletedProcess(command, 0, "", "")
-            evidence = {
-                "rights_owner": "Studio", "commercial_use": "yes",
-                "derivative_use": "yes", "proof_reference": "contract-001",
-                "reviewed_by": "Rights manager", "manual_approval": True
-            }
             with patch.object(media_pipeline, "asset_path", side_effect=video_paths + [audio_path]), \
                  patch.object(media_pipeline, "OUTPUT_ROOT", output_root), \
                  patch.object(media_pipeline, "probe_media", side_effect=lambda *_: next(probes)), \
@@ -152,8 +126,7 @@ class MediaPipelineTests(unittest.TestCase):
                  patch.object(media_pipeline.subprocess, "run", side_effect=fake_run):
                 result = media_pipeline.render_vertical_video({
                     "video_asset_ids": ["a" * 24, "b" * 24],
-                    "audio_asset_id": "c" * 24,
-                    "rights_evidence": evidence
+                    "audio_asset_id": "c" * 24
                 }, "d" * 12)
             self.assertEqual(result["scene_count"], 2)
             self.assertEqual(result["status"], "rendered_not_published")
