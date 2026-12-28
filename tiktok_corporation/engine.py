@@ -336,35 +336,49 @@ def department_report(payload):
              "teams":d["teams"],"kpis":d["kpis"],"execution_state":"structure_defined_agent_not_connected"} for d in departments]}
 
 def build_narration_drafts(topic, source_facts=None):
-    """Create original narration scaffolds; never invent plot details when facts are absent."""
+    """Build structured short/long original scripts without inventing unverified story facts."""
+    topic = str(topic or "").strip() or "[CHỦ ĐỀ CHƯA ĐƯỢC ĐẶT TÊN]"
     facts = [str(item).strip() for item in (source_facts or []) if str(item).strip()]
-    fact_block = " ".join(facts) if facts else "[CHƯA CÓ DỮ KIỆN ĐÃ KIỂM CHỨNG — BỔ SUNG TÌNH TIẾT TỪ NGUỒN ĐÁNG TIN CẬY]"
+    verified = bool(facts)
+    fact_block = " ".join(facts) if verified else "[CHƯA CÓ DỮ KIỆN ĐÃ KIỂM CHỨNG — KHÔNG TỰ BỔ SUNG TÌNH TIẾT]"
+    disclaimer = "Chỉ sử dụng dữ kiện có nguồn; đánh dấu nhận định riêng; không suy đoán diễn biến hoặc danh tính."
+    short_scenes = [
+        {"time":"00:00-00:04","purpose":"Hook","visual":"Hình ảnh mở đầu có quyền sử dụng; không dùng cảnh phim chưa được cấp phép.","voiceover":f"Có điều gì đáng chú ý trong chủ đề {topic}?","on_screen_text":"ĐIỀU GÌ ĐANG XẢY RA?"},
+        {"time":"00:04-00:13","purpose":"Context","visual":"Thẻ tiêu đề và bối cảnh đã xác minh.","voiceover":"[Nêu bối cảnh, tên riêng và nguồn đã kiểm chứng].","on_screen_text":"BỐI CẢNH"},
+        {"time":"00:13-00:39","purpose":"Key facts","visual":"Minh họa hoặc tư liệu được cấp phép, khớp từng dữ kiện.","voiceover":fact_block,"on_screen_text":"[TÓM TẮT DỮ KIỆN ĐÃ XÁC MINH]"},
+        {"time":"00:39-00:50","purpose":"Takeaway","visual":"Tóm tắt bằng đồ họa nguyên bản.","voiceover":"[Kết luận chỉ dựa trên dữ kiện đã xác minh].","on_screen_text":"ĐIỂM ĐÁNG NHỚ"},
+        {"time":"00:50-00:55","purpose":"CTA","visual":"Màn hình kết thúc và nhận diện kênh.","voiceover":"Bạn chú ý nhất chi tiết nào? Hãy chia sẻ ý kiến.","on_screen_text":"BẠN NGHĨ SAO?"}
+    ]
+    long_scenes = [
+        {"time":"00:00-00:20","purpose":"Opening","visual":"Montage tư liệu có quyền sử dụng hoặc đồ họa tự tạo.","voiceover":f"Hôm nay cùng tìm hiểu {topic}, dựa trên những thông tin có thể kiểm chứng.","on_screen_text":"CÂU CHUYỆN HÔM NAY"},
+        {"time":"00:20-01:00","purpose":"Context","visual":"Timeline, địa điểm hoặc hồ sơ nhân vật đã xác minh.","voiceover":"[Bối cảnh, nguồn, thời điểm và nhân vật đã xác minh].","on_screen_text":"BỐI CẢNH"},
+        {"time":"01:00-02:15","purpose":"Development","visual":"Tư liệu được cấp phép theo trình tự nguồn xác nhận.","voiceover":fact_block,"on_screen_text":"DIỄN BIẾN ĐÃ XÁC MINH"},
+        {"time":"02:15-03:30","purpose":"Analysis","visual":"Đồ họa so sánh; phân biệt dữ kiện và nhận định.","voiceover":"[Phân tích có dẫn chứng; ghi rõ đâu là nhận định].","on_screen_text":"PHÂN TÍCH"},
+        {"time":"03:30-04:30","purpose":"Summary","visual":"Tóm tắt các mốc đã xác nhận.","voiceover":"[Tóm tắt; nêu rõ thông tin còn chưa chắc chắn nếu có].","on_screen_text":"TỔNG KẾT"},
+        {"time":"04:30-05:00","purpose":"CTA","visual":"End card của kênh.","voiceover":"Bạn muốn chúng tôi kiểm chứng thêm khía cạnh nào?","on_screen_text":"THEO DÕI ĐỂ XEM PHẦN TIẾP"}
+    ]
     return {
-        "short": {
-            "duration_seconds": "35-55",
-            "narration": [
-                f"MỞ ĐẦU: Có một điểm khiến câu chuyện {topic} đáng chú ý — và đó không chỉ là điều bạn nhìn thấy ở bề mặt.",
-                "BỐI CẢNH: [Giới thiệu đúng tên nhân vật, bối cảnh và nguồn; không suy đoán].",
-                f"DIỄN BIẾN: {fact_block}",
-                "KẾT: [Nêu kết quả đã được nguồn xác nhận]. Theo bạn, chi tiết nào đáng chú ý nhất?"
-            ],
-            "scene_plan": ["Cảnh mở gây tò mò", "Cảnh thiết lập bối cảnh", "Cảnh diễn biến", "Cảnh kết và CTA"]
+        "topic": topic,
+        "editorial_status": "draft_ready",
+        "formats": {
+            "short": {"duration_seconds":"35-55","aspect_ratio":"9:16","scenes":short_scenes},
+            "long": {"duration_minutes":"3-5","aspect_ratio":"16:9","scenes":long_scenes}
         },
-        "long": {
-            "duration_minutes": "3-5",
-            "narration": [
-                f"MỞ ĐẦU: Hôm nay, chúng ta cùng nhìn lại {topic}. Điều đáng quan tâm là nguyên nhân, diễn biến và ý nghĩa của câu chuyện.",
-                "BỐI CẢNH: [Nêu nguồn, thời điểm, nhân vật và hoàn cảnh đã xác minh].",
-                f"DIỄN BIẾN PHẦN 1: {fact_block}",
-                "DIỄN BIẾN PHẦN 2: [Bổ sung diễn biến tiếp theo từ nguồn đã kiểm chứng; giải thích quan hệ nguyên nhân-kết quả].",
-                "ĐIỂM NHẤN: [Phân tích điều khán giả có thể quan sát trực tiếp; tách biệt nhận định khỏi sự thật].",
-                "KẾT: Tóm tắt những điểm đã xác minh và đặt câu hỏi mở để khán giả thảo luận."
-            ],
-            "scene_plan": ["Mở đầu", "Bối cảnh", "Diễn biến 1", "Diễn biến 2", "Điểm nhấn", "Kết"]
+        "production_notes": {
+            "language":"vi-VN",
+            "voice_direction":"Tiếng Việt tự nhiên, rõ chữ; nhịp vừa; không giả giọng diễn viên/người thật.",
+            "subtitle":"Phụ đề tiếng Việt đồng bộ theo lời dẫn đã duyệt.",
+            "music":"Chỉ dùng nhạc tự sáng tác hoặc có giấy phép phù hợp.",
+            "visual_rights":"Mỗi cảnh phải có asset_id và bằng chứng quyền sử dụng; nếu thiếu, thay bằng đồ họa nguyên bản.",
+            "editorial_safeguard":disclaimer
         },
         "source_facts_provided": len(facts),
         "fact_check_required": True,
-        "note": "Đây là bản thuyết minh nháp có chỗ chờ xác minh, không phải kịch bản sự kiện đã được xác thực."
+        "fact_check_verified_by_reviewer": False,
+        "fact_check_source_urls": [],
+        "publishable": False,
+        "publication_status":"draft_only_not_scheduled",
+        "note":"Bản thảo có cấu trúc để biên tập; chưa phải kịch bản được xác minh hoặc video hoàn chỉnh."
     }
 
 
