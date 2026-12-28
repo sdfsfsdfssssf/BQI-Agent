@@ -920,7 +920,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
         if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "bundle":
             job = STORE.get(parts[2])
-            if not job or job["kind"] not in ("content_brief", "content_pipeline", "trend_to_editorial"):
+            if not job or job["kind"] not in ("content_brief", "content_pipeline", "trend_to_editorial", "ai_content_brief"):
                 self.send_json(404, {"error": "editorial_bundle_not_found"}); return
             query = parse_qs(urlparse(self.path).query)
             try:
@@ -934,7 +934,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
         if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "subtitles":
             job = STORE.get(parts[2])
-            if not job or job["kind"] not in ("content_brief", "content_pipeline", "trend_to_editorial"):
+            if not job or job["kind"] not in ("content_brief", "content_pipeline", "trend_to_editorial", "ai_content_brief"):
                 self.send_json(404, {"error": "editorial_subtitle_export_not_found"}); return
             query = parse_qs(urlparse(self.path).query)
             format_key = (query.get("format") or ["short"])[0]
@@ -959,7 +959,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
         if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "export":
             job = STORE.get(parts[2])
-            if not job or job["kind"] not in ("content_brief", "content_pipeline", "trend_to_editorial"):
+            if not job or job["kind"] not in ("content_brief", "content_pipeline", "trend_to_editorial", "ai_content_brief"):
                 self.send_json(404, {"error": "editorial_export_not_found"}); return
             try:
                 exporter = export_trend_editorial_markdown if job["kind"] == "trend_to_editorial" else export_content_markdown
