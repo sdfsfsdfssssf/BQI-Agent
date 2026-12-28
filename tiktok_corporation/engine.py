@@ -424,6 +424,14 @@ def export_content_markdown(job):
         lines.extend(f"- {line}" for line in item.get("narration", []))
         lines.extend(["", "**Kế hoạch cảnh:**"])
         lines.extend(f"- {scene}" for scene in item.get("scene_plan", []))
+        for scene in item.get("scenes", []):
+            lines.extend([
+                "",
+                f"### {scene.get('time', 'Chưa đặt thời gian')} — {scene.get('purpose', 'Cảnh')}",
+                f"- Hình ảnh: {scene.get('visual', 'Chưa xác định')}",
+                f"- Lời dẫn: {scene.get('voiceover', 'Chưa có')}",
+                f"- Chữ màn hình: {scene.get('on_screen_text', 'Không có')}"
+            ])
         lines.append("")
     lines.extend([
         "## Hướng dẫn sản xuất",
