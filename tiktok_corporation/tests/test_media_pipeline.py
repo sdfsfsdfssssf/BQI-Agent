@@ -125,6 +125,9 @@ class MediaPipelineTests(unittest.TestCase):
             output_root = root / "exports"
             video_paths = [root / "scene1.mp4", root / "scene2.mp4"]
             audio_path = root / "voice.wav"
+            for video_path in video_paths:
+                video_path.write_bytes(b"video")
+            audio_path.write_bytes(b"audio")
             video_info = {"streams": [{"codec_type": "video"}]}
             audio_info = {"streams": [{"codec_type": "audio"}]}
             output_info = {"format": {"duration": "8.0"}, "streams": [
