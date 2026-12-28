@@ -364,10 +364,15 @@ class JobStore:
             db.execute("UPDATE jobs SET status='completed',result=?,error=NULL,updated_at=? WHERE id=?",
                        (json.dumps(result, ensure_ascii=False), now(), job_id))
 
-    def fail(self, job):
-        """Retry transient provider/network failures with enough time for recovery."""
+    def update_result(self, job_id, result):
+        with LOCK, self.connect() as db:
+            db.execute("UPDATE jobs SET result=?,updated_at=? WHERE id=?",
+                       (json.dumps(result, ensure_ascii=False), now(), job_id))
+
+    def fail(self, job, allow_retry=True):
+        """Retry transient provider/network failures unless an external side effect may have occurred."""
         attempts = job["attempts"]
-        status = "queued" if attempts < job["max_attempts"] else "failed"
+        status = "queued" if allow_retry and attempts < job["max_attempts"] else "failed"
         # AI provider 503s and short network interruptions are transient. The
         # previous 2s/4s delays retried too quickly while an upstream outage
         # was still active. Keep the existing three-attempt cap, but back off.
@@ -776,7 +781,7 @@ class Worker(threading.Thread):
             except Exception as exc:
                 # Log only sanitized exception text; never log prompts, API keys, or provider bodies.
                 logger.error("task_failed id=%s kind=%s attempt=%s reason=%s", job["id"], job["kind"], job["attempts"], str(exc)[:160])
-                self.store.fail(job)
+                self.store.fail(job, allow_retry=job["kind"] != "tiktok_upload_draft")
 
 
 class DailyScheduler(threading.Thread):
