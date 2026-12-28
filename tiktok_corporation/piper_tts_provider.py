@@ -62,7 +62,7 @@ def synthesize_piper(text, job_id, speaker_id=0, media_root="/tmp/bqi_media"):
     )
     try:
         with urllib.request.urlopen(request, timeout=240) as response:
-            if response.status != 200 or response.headers.get_content_type() != "audio/wav":
+            if response.status != 200 or response.headers.get("Content-Type", "").split(";")[0].strip().lower() != "audio/wav":
                 raise RuntimeError("piper_tts_service_unavailable")
             audio = response.read(MAX_AUDIO_BYTES + 1)
     except urllib.error.HTTPError as exc:
