@@ -9,6 +9,7 @@ from ai_provider import complete, status
 from research import discover_trends, _clean, match_keywords, is_excluded
 from tts_provider import synthesize_vipocket
 from piper_tts_provider import synthesize_piper, status as piper_status
+from media_pipeline import OUTPUT_ROOT
 
 
 class FakeCursorConnection:
