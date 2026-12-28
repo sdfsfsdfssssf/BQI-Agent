@@ -188,7 +188,7 @@ class JobStore:
         return db
 
     def enqueue(self, kind, payload):
-        if kind not in {"system_audit", "department_report", "ai_task", "trend_research", "trend_to_editorial", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report", "content_pipeline", "video_render", "tts_render", "tts_render_donglao", "tts_render_vieneu", "tts_render_piper", "tiktok_upload_draft"}:
+        if kind not in {"system_audit", "department_report", "ai_task", "ai_content_brief", "trend_research", "trend_to_editorial", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report", "content_pipeline", "video_render", "tts_render", "tts_render_donglao", "tts_render_vieneu", "tts_render_piper", "tiktok_upload_draft"}:
             raise ValueError("unsupported_task_type")
         job_id = uuid.uuid4().hex[:12]
         stamp = now()
@@ -707,6 +707,116 @@ def export_trend_editorial_markdown(job):
     return "\n".join(lines) + "\n"
 
 
+def ai_content_brief(payload):
+    """Generate a structured editorial draft only after explicit free-tier and per-run consent."""
+    enabled = os.environ.get("BQI_AI_FREE_TIER_CONFIRMED", "").strip().lower() in {"1", "true", "yes"}
+    if not enabled:
+        raise RuntimeError("ai_free_tier_not_confirmed")
+    if payload.get("confirm_free_ai_call") is not True:
+        raise ValueError("explicit_ai_generation_confirmation_required")
+    topic = str(payload.get("topic", "")).strip()
+    if not topic or len(topic) > 240:
+        raise ValueError("topic_required_or_too_long")
+    raw_facts = payload.get("verified_facts", [])
+    if not isinstance(raw_facts, list) or len(raw_facts) > 20:
+        raise ValueError("verified_facts_invalid")
+    facts = [str(item).strip()[:700] for item in raw_facts if str(item).strip()]
+    raw_urls = payload.get("fact_check_source_urls", [])
+    if isinstance(raw_urls, str):
+        raw_urls = [raw_urls]
+    if not isinstance(raw_urls, list) or len(raw_urls) > 20:
+        raise ValueError("fact_check_source_urls_invalid")
+    source_urls = []
+    for value in raw_urls:
+        parsed = urlparse(str(value).strip())
+        if parsed.scheme in {"http", "https"} and parsed.netloc:
+            source_urls.append(str(value).strip())
+    if facts and not source_urls:
+        raise ValueError("source_urls_required_for_verified_facts")
+    if not facts:
+        facts = ["Chưa có dữ kiện được người dùng cung cấp và xác minh."]
+    system_prompt = (
+        "Bạn là biên tập viên tiếng Việt của BQI.P11. Viết lời dẫn nguyên bản, không sao chép "
+        "lời thoại/kịch bản có bản quyền. CHỈ dùng dữ kiện được cung cấp; tuyệt đối không bịa "
+        "tên nhân vật, tình tiết, ngày tháng, số liệu hoặc kết cục. Nếu thiếu dữ kiện, ghi rõ "
+        "placeholder [CẦN KIỂM CHỨNG], không tự suy diễn. Không khẳng định đã xác minh nguồn. "
+        "Trả về duy nhất JSON hợp lệ với các khóa: hook (string), short_narration (array string), "
+        "long_narration (array string), short_scenes (array objects), long_scenes (array objects). "
+        "Mỗi scene có time dạng MM:SS-MM:SS, purpose, visual, voiceover, on_screen_text. "
+        "Video ngắn 4-6 cảnh khoảng 35-55 giây; video dài 5-8 cảnh khoảng 3-5 phút. "
+        "Phân biệt dữ kiện với bình luận, dùng tiếng Việt tự nhiên, không giả giọng người thật."
+    )
+    prompt = json.dumps({
+        "topic": topic, "audience": "Khán giả Việt Nam yêu thích giải trí Trung Quốc",
+        "verified_facts_supplied_by_user": facts, "source_urls_supplied_by_user": source_urls,
+        "required_output_language": "vi-VN",
+    }, ensure_ascii=False)
+    raw = ai_complete(prompt, system_prompt)
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        raise RuntimeError("ai_content_response_not_valid_json") from None
+    if not isinstance(data, dict):
+        raise RuntimeError("ai_content_response_invalid_shape")
+    short_narration = data.get("short_narration")
+    long_narration = data.get("long_narration")
+    short_scenes = data.get("short_scenes")
+    long_scenes = data.get("long_scenes")
+    if not all(isinstance(items, list) and items for items in
+               (short_narration, long_narration, short_scenes, long_scenes)):
+        raise RuntimeError("ai_content_response_missing_sections")
+    def validate_scenes(scenes, minimum, maximum):
+        if not minimum <= len(scenes) <= maximum:
+            raise RuntimeError("ai_content_scene_count_invalid")
+        previous_end = -1
+        for scene in scenes:
+            if not isinstance(scene, dict):
+                raise RuntimeError("ai_content_scene_invalid")
+            match = re.fullmatch(r"\s*(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})\s*", str(scene.get("time", "")))
+            if not match:
+                raise RuntimeError("ai_content_scene_timestamp_invalid")
+            def seconds(value):
+                minutes, secs = map(int, value.split(":"))
+                if secs > 59:
+                    raise RuntimeError("ai_content_scene_timestamp_invalid")
+                return minutes * 60 + secs
+            start, end = map(seconds, match.groups())
+            if start < previous_end or end <= start:
+                raise RuntimeError("ai_content_scene_timeline_invalid")
+            previous_end = end
+            for key in ("purpose", "visual", "voiceover", "on_screen_text"):
+                if not isinstance(scene.get(key), str) or not scene[key].strip():
+                    raise RuntimeError("ai_content_scene_field_missing")
+        return scenes
+    short_scenes = validate_scenes(short_scenes, 4, 6)
+    long_scenes = validate_scenes(long_scenes, 5, 8)
+    if not all(isinstance(x, str) and x.strip() for x in short_narration + long_narration):
+        raise RuntimeError("ai_content_narration_invalid")
+    return {
+        "status": "draft_ready", "agent_id": "cco_ai", "topic": topic,
+        "audience": "Khán giả Việt Nam yêu thích giải trí Trung Quốc",
+        "format": "TikTok video", "hook": str(data.get("hook") or ""),
+        "story_beats": ["Mở đầu", "Bối cảnh", "Nội dung có nguồn", "Tổng kết"],
+        "voiceover_direction": "Tiếng Việt tự nhiên; không mô phỏng giọng diễn viên hoặc người thật.",
+        "separate_formats": {
+            "short": {"duration_seconds": "35-55", "aspect_ratio": "9:16",
+                      "narration": short_narration, "scene_plan": [x["purpose"] for x in short_scenes], "scenes": short_scenes},
+            "long": {"duration_minutes": "3-5", "aspect_ratio": "16:9",
+                     "narration": long_narration, "scene_plan": [x["purpose"] for x in long_scenes], "scenes": long_scenes},
+            "source_facts_provided": len(facts) if facts != ["Chưa có dữ kiện được người dùng cung cấp và xác minh."] else 0,
+            "fact_check_required": True, "fact_check_verified_by_reviewer": False,
+            "fact_check_source_urls": source_urls, "publishable": False,
+            "publication_status": "draft_only_not_scheduled",
+            "note": "AI tạo bản thảo; chưa xác minh độc lập dữ kiện, nguồn, quyền tư liệu hoặc bản xuất.",
+        },
+        "fact_check_required": True, "fact_check_verified_by_reviewer": False,
+        "fact_check_source_urls": source_urls, "publishable": False,
+        "publication_status": "draft_only_not_scheduled",
+        "workflow_status": "ai_draft_needs_human_fact_and_rights_review",
+        "ai_generated": True,
+    }
+
+
 def execute(job, store=None):
     if job["kind"] == "video_render":
         return render_vertical_video(job["payload"], job["id"])
@@ -741,6 +851,8 @@ def execute(job, store=None):
                 "publicly_posted": False,
             })
         return upload_video_as_draft(video_path, access_token, on_initialized=persist_upload_init)
+    if job["kind"] == "ai_content_brief":
+        return ai_content_brief(job["payload"])
     if job["kind"] == "ai_task":
         payload = job["payload"]
         return {"agent_id": payload.get("agent_id", "ceo"), "text": ai_complete(
