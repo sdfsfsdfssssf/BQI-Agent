@@ -32,6 +32,7 @@ VOICE_LOCK = threading.Lock()
 SYNTHESIS_LOCK = threading.Lock()
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
 LOGGER = logging.getLogger("bqi.piper")
+SELFTEST_RESULT = "not_run"
 
 
 def memory_current_bytes():
@@ -141,6 +142,7 @@ class Handler(BaseHTTPRequestHandler):
             "auth_configured": bool(os.environ.get("BQI_PIPER_SERVICE_TOKEN")),
             "voices": [{"id": key, "name": value} for key, value in VOICE_NAMES.items()],
             "voice_cloning": False,
+            "selftest_result": SELFTEST_RESULT,
         })
 
     def do_POST(self):
@@ -188,4 +190,15 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    if os.environ.get("BQI_PIPER_SELFTEST_ON_START", "").strip().lower() in {"1", "true", "yes"}:
+        try:
+            sample, details = synthesize_wav("Xin chào, đây là kiểm tra giọng đọc tiếng Việt của BQI.P11.", 4)
+            SELFTEST_RESULT = "passed"
+            LOGGER.info(
+                "PIPER_SELFTEST_PASS voice=%s duration_seconds=%s output_bytes=%s memory_current_bytes=%s",
+                details["voice_name"], details["duration_seconds"], len(sample), memory_current_bytes()
+            )
+        except Exception as exc:
+            SELFTEST_RESULT = "failed"
+            LOGGER.exception("PIPER_SELFTEST_FAILED reason=%s", str(exc))
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
