@@ -387,7 +387,7 @@ class TaskEngineTests(unittest.TestCase):
             self.assertIn("short.srt", names)
             self.assertIn("long.srt", names)
             self.assertIn("rights-review.md", names)
-            self.assertIn("ai-export-test", filename)
+            self.assertEqual(filename, "ai-script-export.zip")
             self.assertIn("CHƯA ĐƯỢC CẤP", archive.read("rights-review.md").decode("utf-8"))
             self.assertIn("Lời dài", archive.read("script.md").decode("utf-8"))
 
