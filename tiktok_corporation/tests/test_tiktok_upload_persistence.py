@@ -14,7 +14,6 @@ class TikTokUploadPersistenceTests(unittest.TestCase):
             job = store.enqueue("tiktok_upload_draft", {"render_job_id": "render-1"})
             store.claim()
             store.update_result(job["id"], {"publish_id": "v_inbox_file~v2.1", "tiktok_status": "PROCESSING_UPLOAD"})
-            store.close() if hasattr(store, "close") else None
             recovered = store.recover_interrupted()
             saved = store.get(job["id"])
             self.assertEqual(recovered, 1)
@@ -30,4 +29,5 @@ class TikTokUploadPersistenceTests(unittest.TestCase):
             self.assertEqual(store.find_tiktok_upload_for_render("render-old")["id"], job["id"])
 
 
-if __tests__
+if __name__ == "__main__":
+    unittest.main()
