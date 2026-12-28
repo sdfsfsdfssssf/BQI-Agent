@@ -88,7 +88,7 @@ def inspect_rendered_video(job_id: str) -> dict:
 
 
 def render_vertical_video(payload: dict, job_id: str) -> dict:
-    """Combine an uploaded, rights-cleared video and narration audio into a clean 9:16 MP4."""
+    """Combine 1-8 uploaded, rights-cleared video scenes and narration into a clean 9:16 MP4."""
     evidence = payload.get("rights_evidence") or {}
     required = ("rights_owner", "commercial_use", "derivative_use", "proof_reference", "reviewed_by")
     missing = [key for key in required if not str(evidence.get(key, "")).strip()]
@@ -97,16 +97,24 @@ def render_vertical_video(payload: dict, job_id: str) -> dict:
     if evidence.get("manual_approval") is not True:
         raise ValueError("manual_rights_approval_required")
 
-    video = asset_path(payload.get("video_asset_id"), "video")
+    scene_ids = payload.get("video_asset_ids")
+    if scene_ids is None:
+        scene_ids = [payload.get("video_asset_id")]
+    if not isinstance(scene_ids, list) or not 1 <= len(scene_ids) <= 8:
+        raise ValueError("video_scene_count_must_be_1_to_8")
+    if any(not isinstance(item, str) for item in scene_ids) or len(set(scene_ids)) != len(scene_ids):
+        raise ValueError("invalid_video_scene_asset_ids")
+    videos = [asset_path(asset_id, "video") for asset_id in scene_ids]
     audio = asset_path(payload.get("audio_asset_id"), "audio")
     ffmpeg = shutil.which("ffmpeg")
     ffprobe = shutil.which("ffprobe")
     if not ffmpeg or not ffprobe:
         raise RuntimeError("ffmpeg_toolchain_unavailable")
 
-    input_video_info = probe_media(video, ffprobe)
-    if not any(item.get("codec_type") == "video" for item in input_video_info.get("streams", [])):
-        raise ValueError("uploaded_asset_is_not_valid_video")
+    for video in videos:
+        input_info = probe_media(video, ffprobe)
+        if not any(item.get("codec_type") == "video" for item in input_info.get("streams", [])):
+            raise ValueError("uploaded_asset_is_not_valid_video")
     input_audio_info = probe_media(audio, ffprobe)
     if not any(item.get("codec_type") == "audio" for item in input_audio_info.get("streams", [])):
         raise ValueError("uploaded_narration_is_not_valid_audio")
@@ -117,15 +125,27 @@ def render_vertical_video(payload: dict, job_id: str) -> dict:
     output = (OUTPUT_ROOT / (job_id + ".mp4")).resolve()
     if output.parent != OUTPUT_ROOT:
         raise ValueError("invalid_output_path")
-    command = [
-        ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
-        "-i", str(video), "-i", str(audio),
-        "-filter:v", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920",
-        "-map", "0:v:0", "-map", "1:a:0", "-shortest",
+
+    command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y"]
+    for video in videos:
+        command.extend(["-i", str(video)])
+    audio_index = len(videos)
+    command.extend(["-i", str(audio)])
+    filters = []
+    for index in range(len(videos)):
+        filters.append(
+            f"[{index}:v:0]scale=1080:1920:force_original_aspect_ratio=increase,"
+            f"crop=1080:1920,setsar=1,fps=30,format=yuv420p[v{index}]"
+        )
+    joined = "".join(f"[v{index}]" for index in range(len(videos)))
+    filters.append(f"{joined}concat=n={len(videos)}:v=1:a=0[vout]")
+    command.extend([
+        "-filter_complex", ";".join(filters),
+        "-map", "[vout]", "-map", f"{audio_index}:a:0", "-shortest",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
         "-movflags", "+faststart", "-sn", "-dn", str(output)
-    ]
+    ])
     run = subprocess.run(command, capture_output=True, text=True, timeout=900, check=False)
     if run.returncode != 0 or not output.is_file() or output.stat().st_size == 0:
         output.unlink(missing_ok=True)
@@ -141,6 +161,7 @@ def render_vertical_video(payload: dict, job_id: str) -> dict:
         "download_name": output.name,
         "format": "mp4",
         "resolution": "1080x1920",
+        "scene_count": len(videos),
         "audio_source": "uploaded_narration",
         "captions": False,
         "rights_review": "manual_evidence_supplied_not_independently_verified",

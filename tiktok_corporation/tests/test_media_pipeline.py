@@ -72,6 +72,64 @@ class MediaPipelineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "manual_rights_approval_required"):
             media_pipeline.render_vertical_video(payload, "c" * 12)
 
+    def test_render_rejects_more_than_eight_video_scenes(self):
+        payload = {"rights_evidence": {
+            "rights_owner": "Studio", "commercial_use": "yes",
+            "derivative_use": "yes", "proof_reference": "contract-001",
+            "reviewed_by": "Rights manager", "manual_approval": True
+        }, "video_asset_ids": ["a" * 24] * 9, "audio_asset_id": "b" * 24}
+        with self.assertRaisesRegex(ValueError, "video_scene_count_must_be_1_to_8"):
+            media_pipeline.render_vertical_video(payload, "c" * 12)
+
+    def test_render_rejects_duplicate_video_scene_ids(self):
+        payload = {"rights_evidence": {
+            "rights_owner": "Studio", "commercial_use": "yes",
+            "derivative_use": "yes", "proof_reference": "contract-001",
+            "reviewed_by": "Rights manager", "manual_approval": True
+        }, "video_asset_ids": ["a" * 24, "a" * 24], "audio_asset_id": "b" * 24}
+        with self.assertRaisesRegex(ValueError, "invalid_video_scene_asset_ids"):
+            media_pipeline.render_vertical_video(payload, "c" * 12)
+
+    def test_render_concatenates_multiple_video_scenes_with_one_voiceover(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            output_root = root / "exports"
+            video_paths = [root / "scene1.mp4", root / "scene2.mp4"]
+            audio_path = root / "voice.wav"
+            video_info = {"streams": [{"codec_type": "video"}]}
+            audio_info = {"streams": [{"codec_type": "audio"}]}
+            output_info = {"format": {"duration": "8.0"}, "streams": [
+                {"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920, "pix_fmt": "yuv420p"},
+                {"codec_type": "audio", "codec_name": "aac", "duration": "8.0"}
+            ]}
+            probes = iter([video_info, video_info, audio_info, output_info])
+            commands = []
+            def fake_run(command, **kwargs):
+                commands.append(command)
+                Path(command[-1]).write_bytes(b"rendered-video")
+                return subprocess.CompletedProcess(command, 0, "", "")
+            evidence = {
+                "rights_owner": "Studio", "commercial_use": "yes",
+                "derivative_use": "yes", "proof_reference": "contract-001",
+                "reviewed_by": "Rights manager", "manual_approval": True
+            }
+            with patch.object(media_pipeline, "asset_path", side_effect=video_paths + [audio_path]), \
+                 patch.object(media_pipeline, "OUTPUT_ROOT", output_root), \
+                 patch.object(media_pipeline, "probe_media", side_effect=lambda *_: next(probes)), \
+                 patch.object(media_pipeline.shutil, "which", return_value="/usr/bin/ffmpeg"), \
+                 patch.object(media_pipeline.subprocess, "run", side_effect=fake_run):
+                result = media_pipeline.render_vertical_video({
+                    "video_asset_ids": ["a" * 24, "b" * 24],
+                    "audio_asset_id": "c" * 24,
+                    "rights_evidence": evidence
+                }, "d" * 12)
+            self.assertEqual(result["scene_count"], 2)
+            self.assertEqual(result["status"], "rendered_not_published")
+            command = commands[0]
+            self.assertIn("concat=n=2:v=1:a=0", command[command.index("-filter_complex") + 1])
+            self.assertEqual(command.count("-i"), 3)
+
 
 if __name__ == "__main__":
     unittest.main()
