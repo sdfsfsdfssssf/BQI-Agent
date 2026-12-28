@@ -660,10 +660,10 @@ async function refreshOps(){try{await refreshTtsStatus();if(!sessionToken){docum
  if(mediaJob){
  const stage=mediaJob.status==='queued'?1:mediaJob.status==='running'?2:mediaJob.status==='completed'?4:0;
  const labels=['Tệp đầu vào','Đưa vào hàng đợi','Ghép cảnh + thuyết minh','Kiểm tra MP4 bằng FFprobe','Video hoàn thành'];
- document.getElementById('media-job-status').innerHTML='<p><b>'+safeText(taskNames[mediaJob.kind]||mediaJob.kind)+'</b> · '+safeText(statusNames[mediaJob.status]||mediaJob.status)+'</p><div class="progress-track" style="margin:10px 0"><div class="progress-fill" style="width:'+(stage===4?100:stage===2?55:stage===1?20:0)+'%"></div></div><ol>'+labels.map((label,i)=>'<li style="color:'+(i<stage?'#16865b':'#64748b')+'">'+safeText(label)+(i===stage&&mediaJob.status==='running'?' · đang xử lý':'')+'</li>').join('')+'</ol>'+(mediaJob.status==='completed'?'<p><b>Đã kiểm tra:</b> '+safeText(mediaJob.result?.technical_qa?.resolution||'1080x1920')+' · '+safeText(mediaJob.result?.technical_qa?.duration_seconds||'')+' giây</p><button onclick="downloadMediaVideo()">TẢI VIDEO MP4</button>':'')+(mediaJob.error?'<p style="color:#bd4141">'+safeText(mediaJob.error)+'</p>':'');
+ document.getElementById('media-job-status').innerHTML='<p><b>'+safeText(taskNames[mediaJob.kind]||mediaJob.kind)+'</b> · '+safeText(statusNames[mediaJob.status]||mediaJob.status)+'</p><div class="progress-track" style="margin:10px 0"><div class="progress-fill" style="width:'+(stage===4?100:stage===2?55:stage===1?20:0)+'%"></div></div><ol>'+labels.map((label,i)=>'<li style="color:'+(i<stage?'#16865b':'#64748b')+'">'+safeText(label)+(i===stage&&mediaJob.status==='running'?' · đang xử lý':'')+'</li>').join('')+'</ol>'+(mediaJob.status==='completed'?'<p><b>Đã kiểm tra:</b> '+safeText((mediaJob.result?.technical_qa||mediaJob.result?.render?.technical_qa)?.resolution||'1080x1920')+' · '+safeText((mediaJob.result?.technical_qa||mediaJob.result?.render?.technical_qa)?.duration_seconds||'')+' giây</p><button onclick="downloadMediaVideo()">TẢI VIDEO MP4</button>':'')+(mediaJob.error?'<p style="color:#bd4141">'+safeText(mediaJob.error)+'</p>':'');
  if(mediaJob.status==='completed'&&mediaPreviewJob!==mediaJob.id)previewMediaVideo(mediaJob.id);
  }else{document.getElementById('media-job-status').innerHTML='<p class="muted">Chưa có tác vụ ghép video.</p>'}
- const history=jobs.filter(j=>j.kind==='video_render').slice(0,10);
+ const history=jobs.filter(j=>['video_render','content_pipeline'].includes(j.kind)).slice(0,10);
  document.getElementById('media-history').innerHTML=history.length?'<h4>Lịch sử sản xuất video</h4>'+history.map(j=>'<div class="job-card">'+safeText(j.id)+' · '+safeText(statusNames[j.status]||j.status)+'</div>').join(''):'';
 const latestBatchId=activeBatchId||(jobs.find(j=>j.payload?.trigger==='one_click_company_run'&&j.payload?.batch_id)?.payload.batch_id)||'';const selected=activeBatch.length?activeBatch.map(id=>jobs.find(j=>j.id===id)).filter(Boolean):(latestBatchId?jobs.filter(j=>j.payload?.batch_id===latestBatchId):[]);const done=selected.filter(j=>j.status==='completed').length,running=selected.filter(j=>j.status==='running').length,failed=selected.filter(j=>j.status==='failed').length;const percent=selected.length?Math.round((done+running*.5)/selected.length*100):0;document.getElementById('progress-value').textContent=percent+'%';document.getElementById('progress-fill').style.width=percent+'%';document.getElementById('progress-label').textContent=selected.length?(done===selected.length?'Phiên chạy hoàn tất':failed?'Có tác vụ thất bại':running?'Đang thực hiện':'Đang chờ xử lý'):'Chưa có phiên chạy';document.getElementById('progress-detail').textContent=selected.length?done+'/'+selected.length+' tác vụ hoàn thành · '+running+' đang chạy · '+failed+' thất bại · Lịch nền: '+(scheduler.enabled?'đang bật':'không hoạt động'):'Ấn “Chạy toàn bộ” để bắt đầu.';const searchText=(document.getElementById('task-search')?.value||'').trim().toLowerCase();const statusFilter=document.getElementById('task-filter')?.value||'all';const visibleTasks=selected.filter(j=>(statusFilter==='all'||j.status===statusFilter)&&(!searchText||(taskNames[j.kind]||j.kind).toLowerCase().includes(searchText)||j.id.toLowerCase().includes(searchText)));document.getElementById('task-list').innerHTML=visibleTasks.map(j=>'<div class="job-card"><b>'+safeText(taskNames[j.kind]||j.kind)+'</b> · '+safeText(statusNames[j.status]||j.status)+(j.kind==='trend_to_editorial'&&j.result?'<div class="muted">Nguồn kiểm tra: '+safeText(j.result.research_summary?.sources_checked??'—')+' · Bản thảo: '+safeText(j.result.draft_count??0)+' · Chưa cho phép đăng tự động</div>'+(j.result.editorial_drafts||[]).map((d,i)=>editorialPreview(d,j.id,i)).join(''):'')+(j.error?'<div style="color:#bd4141">'+safeText(j.error)+'</div>':'')+'</div>').join('')||'<p class="muted">Chưa có tác vụ.</p>'}catch(e){document.getElementById('connection-status').textContent='CẦN KIỂM TRA';document.getElementById('progress-detail').textContent=e.message}}
 
@@ -792,13 +792,15 @@ class Handler(BaseHTTPRequestHandler):
                 quality_id = str(payload.get("quality_review_job_id", ""))
                 render_job = STORE.get(render_id)
                 quality_job = STORE.get(quality_id)
-                if not render_job or render_job.get("kind") != "video_render" or render_job.get("status") != "completed":
-                    self.send_json(409, {"error": "completed_video_render_required"}); return
+                if not render_job or render_job.get("kind") not in ("video_render", "content_pipeline") or render_job.get("status") != "completed":
+                    self.send_json(409, {"error": "completed_video_render_or_pipeline_required"}); return
                 if not quality_job or quality_job.get("kind") != "quality_review" or quality_job.get("status") != "completed":
                     self.send_json(409, {"error": "completed_quality_review_required"}); return
                 if (quality_job.get("payload") or {}).get("render_job_id") != render_id or (quality_job.get("result") or {}).get("publishable") is not True:
                     self.send_json(409, {"error": "cqo_quality_and_rights_gate_not_passed"}); return
-                video_path = Path(str((render_job.get("result") or {}).get("video_path", ""))).resolve()
+                render_result = render_job.get("result") or {}
+                video_path_value = render_result.get("video_path") or (render_result.get("render") or {}).get("video_path", "")
+                video_path = Path(str(video_path_value)).resolve()
                 if video_path.parent != OUTPUT_ROOT.resolve() or video_path.suffix.lower() != ".mp4" or not video_path.is_file():
                     self.send_json(409, {"error": "rendered_video_file_not_available"}); return
                 if video_path.stat().st_size > 256 * 1024 * 1024:
@@ -944,7 +946,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(401, {"error": "admin_token_invalid" if os.environ.get("BQI_ADMIN_TOKEN") else "admin_token_not_configured"}); return
         if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "video":
             job = STORE.get(parts[2])
-            if not job or job["kind"] != "video_render" or job["status"] != "completed":
+            if not job or job["kind"] not in ("video_render", "content_pipeline") or job["status"] != "completed":
                 self.send_json(404, {"error": "rendered_video_not_found"}); return
             if not re.fullmatch(r"[a-f0-9]{12}", parts[2]):
                 self.send_json(400, {"error": "invalid_job_id"}); return
