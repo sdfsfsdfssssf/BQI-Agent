@@ -96,7 +96,7 @@ def media_runtime_capabilities():
         "runtime_versions": runtime_versions,
         "memory": memory,
         "video_render_ready": ready,
-        "voice_synthesis_ready": bool(vipocket_ready or donglao_ready or vieneu_ready or piper_remote_status()["configured"]),
+        "voice_synthesis_ready": bool(vipocket_ready or donglao_ready or vieneu_ready),
         "voice_synthesis_adapters": {"vipocket": vipocket_ready, "donglao": donglao_ready, "vieneu": vieneu_ready, "piper_remote": piper_remote_status()["configured"]},
         "piper_remote_tts_configured": piper_remote_status()["configured"],
         "piper_remote_tts": piper_remote_status(),
