@@ -4,11 +4,12 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from engine import JobStore, PostgresCompatConnection, audit_company, execute, export_content_markdown, export_content_srt, export_editorial_bundle, export_trend_editorial_markdown, media_runtime_capabilities
+from engine import JobStore, PostgresCompatConnection, audit_company, execute, export_content_markdown, export_content_srt, export_trend_editorial_markdown, media_runtime_capabilities
 from ai_provider import complete, status
 from research import discover_trends, _clean, match_keywords, is_excluded
 from tts_provider import synthesize_vipocket
 from piper_tts_provider import synthesize_piper, status as piper_status
+from media_pipeline import OUTPUT_ROOT
 
 
 class FakeCursorConnection:
@@ -177,6 +178,43 @@ class TaskEngineTests(unittest.TestCase):
         self.assertEqual(result["draft_count"], 0)
         self.assertEqual(result["editorial_drafts"], [])
 
+    def test_finish_failed_preserves_partial_tiktok_publish_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = JobStore(str(Path(tmp) / "partial-upload.sqlite3"))
+            job = store.enqueue("tiktok_upload_draft", {"render_job_id": "render-1"})
+            result = {"status": "draft_upload_transfer_failed", "publish_id": "v_inbox_file~v2.1", "tiktok_status": "PROCESSING_UPLOAD"}
+            store.finish_failed(job["id"], result)
+            saved = store.get(job["id"])
+            self.assertEqual(saved["status"], "failed")
+            self.assertEqual(saved["result"]["publish_id"], "v_inbox_file~v2.1")
+
+    def test_tiktok_upload_failure_does_not_schedule_automatic_retry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = JobStore(str(Path(tmp) / "no-retry.sqlite3"))
+            job = store.enqueue("tiktok_upload_draft", {"video_path": "/tmp/draft.mp4"})
+            claimed = store.claim()
+            store.fail(claimed, allow_retry=False)
+            self.assertEqual(store.get(job["id"])["status"], "failed")
+
+    def test_tiktok_draft_upload_worker_requires_store_and_uses_encrypted_oauth_token(self):
+        with self.assertRaisesRegex(RuntimeError, "tiktok_upload_approval_required"):
+            execute({"kind": "tiktok_upload_draft", "payload": {"video_path": "/tmp/draft.mp4"}}, object())
+        job = {"kind": "tiktok_upload_draft", "payload": {
+            "video_path": str(Path(OUTPUT_ROOT) / "draft.mp4"),
+            "user_confirmed_draft_upload": True,
+            "quality_review_passed": True,
+        }}
+        with self.assertRaisesRegex(RuntimeError, "tiktok_store_required"):
+            execute(job)
+        store = object()
+        expected = {"status": "draft_upload_submitted", "publish_id": "v_inbox_file~v2.1", "publicly_posted": False}
+        with patch("tiktok_oauth.get_valid_access_token", return_value="access-token") as get_token, patch("tiktok_posting.upload_video_as_draft", return_value=expected) as upload, patch("pathlib.Path.is_file", return_value=True):
+            result = execute(job, store)
+        get_token.assert_called_once_with(store)
+        upload.assert_called_once_with(Path(OUTPUT_ROOT).resolve() / "draft.mp4", "access-token")
+        self.assertEqual(result, expected)
+
+
     def test_export_content_srt_exports_scene_voiceovers_with_valid_timestamps(self):
         job = {"result": {"status": "draft_ready", "topic": "Phim ngắn", "separate_formats": {
             "short": {"scenes": [
@@ -202,29 +240,6 @@ class TaskEngineTests(unittest.TestCase):
             export_content_srt(job, "short")
         with self.assertRaisesRegex(ValueError, "subtitle_format_invalid"):
             export_content_srt(job, "medium")
-
-    def test_export_editorial_bundle_contains_script_subtitles_and_rights_checklist(self):
-        import io
-        import zipfile
-        job = {"id": "job-123", "kind": "trend_to_editorial", "result": {"status": "drafts_created", "editorial_drafts": [{
-            "topic": "Phim thử nghiệm",
-            "trend_evidence": {"source": "Nguồn mẫu", "url": "https://example.com/source"},
-            "separate_formats": {
-                "short": {"narration": ["Mở đầu"], "scenes": [{"time": "00:00-00:05", "purpose": "Mở", "voiceover": "Xin chào.", "visual": "Cảnh mẫu", "on_screen_text": "Xin chào"}]},
-                "long": {"narration": ["Bản dài"], "scenes": [{"time": "00:00-00:10", "purpose": "Mở", "voiceover": "Bản dài mở đầu.", "visual": "Cảnh", "on_screen_text": ""}]}
-            }
-        }]}}
-        filename, payload = export_editorial_bundle(job, 0)
-        self.assertTrue(filename.endswith(".zip"))
-        with zipfile.ZipFile(io.BytesIO(payload)) as bundle:
-            names = set(bundle.namelist())
-            self.assertTrue({"README.md", "script.md", "rights-review.md", "short.srt", "long.srt"}.issubset(names))
-            self.assertIn("CHƯA ĐƯỢC CẤP", bundle.read("rights-review.md").decode("utf-8"))
-            self.assertIn("00:00:00,000", bundle.read("short.srt").decode("utf-8"))
-
-    def test_export_editorial_bundle_rejects_missing_draft(self):
-        with self.assertRaisesRegex(ValueError, "editorial_draft_not_found"):
-            export_editorial_bundle({"kind": "trend_to_editorial", "result": {"editorial_drafts": []}}, 0)
 
     def test_export_trend_editorial_markdown_keeps_sources_and_separate_formats(self):
         job = {"result": {"status": "drafts_created", "editorial_drafts": [{

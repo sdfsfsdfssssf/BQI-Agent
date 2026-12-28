@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from ai_provider import complete as ai_complete
 from research import discover_trends
-from media_pipeline import render_vertical_video, inspect_rendered_video
+from media_pipeline import OUTPUT_ROOT, render_vertical_video, inspect_rendered_video
 from tts_provider import synthesize_vipocket
 from donglao_tts_provider import synthesize_donglao
 from vieneu_tts_provider import synthesize_vieneu
@@ -188,7 +188,7 @@ class JobStore:
         return db
 
     def enqueue(self, kind, payload):
-        if kind not in {"system_audit", "department_report", "ai_task", "trend_research", "trend_to_editorial", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report", "content_pipeline", "video_render", "tts_render", "tts_render_donglao", "tts_render_vieneu", "tts_render_piper"}:
+        if kind not in {"system_audit", "department_report", "ai_task", "trend_research", "trend_to_editorial", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report", "content_pipeline", "video_render", "tts_render", "tts_render_donglao", "tts_render_vieneu", "tts_render_piper", "tiktok_upload_draft"}:
             raise ValueError("unsupported_task_type")
         job_id = uuid.uuid4().hex[:12]
         stamp = now()
@@ -364,10 +364,20 @@ class JobStore:
             db.execute("UPDATE jobs SET status='completed',result=?,error=NULL,updated_at=? WHERE id=?",
                        (json.dumps(result, ensure_ascii=False), now(), job_id))
 
-    def fail(self, job):
-        """Retry transient provider/network failures with enough time for recovery."""
+    def finish_failed(self, job_id, result, error="External upload interrupted; check remote status before retrying."):
+        with LOCK, self.connect() as db:
+            db.execute("UPDATE jobs SET status='failed',result=?,error=?,updated_at=? WHERE id=?",
+                       (json.dumps(result, ensure_ascii=False), str(error)[:240], now(), job_id))
+
+    def update_result(self, job_id, result):
+        with LOCK, self.connect() as db:
+            db.execute("UPDATE jobs SET result=?,updated_at=? WHERE id=?",
+                       (json.dumps(result, ensure_ascii=False), now(), job_id))
+
+    def fail(self, job, allow_retry=True):
+        """Retry transient provider/network failures unless an external side effect may have occurred."""
         attempts = job["attempts"]
-        status = "queued" if attempts < job["max_attempts"] else "failed"
+        status = "queued" if allow_retry and attempts < job["max_attempts"] else "failed"
         # AI provider 503s and short network interruptions are transient. The
         # previous 2s/4s delays retried too quickly while an upstream outage
         # was still active. Keep the existing three-attempt cap, but back off.
@@ -527,99 +537,6 @@ def export_content_srt(job, format_key="short"):
     return "\n\n".join(blocks) + "\n"
 
 
-
-def export_editorial_bundle(job, draft_index=0):
-    """Build a portable ZIP containing an editorial draft, subtitles and rights checklist."""
-    import io
-    import zipfile
-
-    if job.get("kind") == "trend_to_editorial":
-        drafts = (job.get("result") or {}).get("editorial_drafts") or []
-        if not isinstance(draft_index, int) or draft_index < 0 or draft_index >= len(drafts):
-            raise ValueError("editorial_draft_not_found")
-        draft = drafts[draft_index]
-        brief = {
-            "status": "draft_ready",
-            "topic": draft.get("topic", "Chưa đặt tên"),
-            "publication_status": draft.get("workflow_status", "draft_only_not_scheduled"),
-            "separate_formats": draft.get("separate_formats") or {},
-            "voiceover_direction": "Lồng tiếng tiếng Việt; cần người duyệt nội dung.",
-            "originality_rule": "Biên soạn nguyên bản; không sao chép lời thoại hoặc kịch bản có bản quyền.",
-            "media_rule": "Chỉ sử dụng tư liệu có giấy phép hoặc sự cho phép hợp lệ."
-        }
-        export_job = {"id": job.get("id", "draft"), "kind": "content_brief", "result": brief}
-        evidence = draft.get("trend_evidence") or {}
-    else:
-        brief = (job.get("result") or {}).get("editorial_brief", job.get("result") or {})
-        if not isinstance(brief, dict) or brief.get("status") != "draft_ready":
-            raise ValueError("editorial_draft_not_available")
-        export_job = job
-        evidence = brief.get("trend_evidence") or {}
-
-    title = str(brief.get("topic") or "bqi-editorial-draft")
-    safe_name = re.sub(r"[^a-zA-Z0-9_-]+", "-", title).strip("-_").lower()[:48] or "editorial-draft"
-    readme = [
-        "# BQI.P11 — Gói hồ sơ biên tập",
-        "",
-        f"Chủ đề: {title}",
-        f"Mã công việc: {job.get('id', 'không có')}",
-        f"Nguồn tham khảo: {evidence.get('source', 'Chưa ghi nhận')}",
-        f"URL nguồn: {evidence.get('url', 'Chưa ghi nhận')}",
-        "",
-        "## Trạng thái và giới hạn",
-        "- Đây là bản nháp nội dung, không phải xác nhận sự thật.",
-        "- Quyền sử dụng video, hình ảnh, âm thanh và nhân vật CHƯA ĐƯỢC CẤP.",
-        "- Không đăng tải hoặc thương mại hóa trước khi người có thẩm quyền xác minh quyền.",
-        "- Các dữ kiện, tên nhân vật và diễn biến cần được kiểm chứng độc lập.",
-        "- Không có nội dung nào trong gói này tự động được lên lịch hoặc đăng TikTok.",
-        "",
-        "## Danh mục tệp",
-        "- script.md: kịch bản và hướng dẫn cảnh.",
-        "- short.srt / long.srt: phụ đề theo mốc cảnh, nếu lời dẫn đã sẵn sàng.",
-        "- rights-review.md: phiếu rà soát quyền và kiểm chứng."
-    ]
-    rights = """# Phiếu rà soát quyền và kiểm chứng — BQI.P11
-
-> Không được coi việc tìm thấy nội dung công khai trên mạng là giấy phép sử dụng.
-
-## Quyền tư liệu
-- [ ] Xác định chủ sở hữu quyền của từng video/ảnh/nhạc/âm thanh.
-- [ ] Có văn bản cấp phép hoặc chấp thuận lưu trữ được.
-- [ ] Giấy phép cho phép sử dụng thương mại (nếu có kiếm tiền).
-- [ ] Giấy phép cho phép chỉnh sửa, cắt ghép và lồng tiếng (nếu cần).
-- [ ] Đã kiểm tra phạm vi lãnh thổ, thời hạn và nền tảng.
-- [ ] Đã kiểm tra quyền hình ảnh/giọng nói của người xuất hiện.
-- [ ] Lưu bằng chứng, URL, ngày cấp và người xác minh.
-
-## Kiểm chứng nội dung
-- [ ] Xác minh tên phim/chương trình và nguồn gốc.
-- [ ] Xác minh nhân vật, sự kiện và diễn biến được nêu.
-- [ ] Mỗi dữ kiện có URL nguồn đáng tin cậy.
-- [ ] Người rà soát đã ký xác nhận.
-
-## Phê duyệt
-- Người rà soát quyền: ____________________
-- Người rà soát dữ kiện: ____________________
-- Ngày kiểm tra: ____________________
-- Mã/đường dẫn bằng chứng giấy phép: ____________________
-- Quyết định: [ ] Chưa đạt  [ ] Đạt có điều kiện
-
-**Mặc định của hệ thống: CHƯA ĐƯỢC CẤP QUYỀN — CHƯA ĐƯỢC PHÉP XUẤT BẢN.**
-"""
-    archive = io.BytesIO()
-    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
-        bundle.writestr("README.md", "\n".join(readme) + "\n")
-        bundle.writestr("script.md", export_content_markdown(export_job))
-        bundle.writestr("rights-review.md", rights)
-        for format_key in ("short", "long"):
-            try:
-                subtitles = export_content_srt(export_job, format_key)
-            except ValueError:
-                continue
-            bundle.writestr(f"{format_key}.srt", subtitles)
-    return safe_name + ".zip", archive.getvalue()
-
-
 def export_content_markdown(job):
     """Render completed editorial drafts as a portable UTF-8 Markdown file."""
     result = job.get("result") or {}
@@ -684,7 +601,7 @@ def export_trend_editorial_markdown(job):
     return "\n".join(lines) + "\n"
 
 
-def execute(job):
+def execute(job, store=None):
     if job["kind"] == "video_render":
         return render_vertical_video(job["payload"], job["id"])
     if job["kind"] == "tts_render":
@@ -695,6 +612,19 @@ def execute(job):
         return synthesize_vieneu(job["payload"].get("text", ""), job["id"], job["payload"].get("voice_id", "Kim Thanh"))
     if job["kind"] == "tts_render_piper":
         return synthesize_piper(job["payload"].get("text", ""), job["id"], job["payload"].get("speaker_id", 0))
+    if job["kind"] == "tiktok_upload_draft":
+        payload = job["payload"]
+        if store is None:
+            raise RuntimeError("tiktok_store_required")
+        if payload.get("user_confirmed_draft_upload") is not True or payload.get("quality_review_passed") is not True:
+            raise RuntimeError("tiktok_upload_approval_required")
+        video_path = Path(str(payload.get("video_path", ""))).resolve()
+        if video_path.parent != OUTPUT_ROOT.resolve() or video_path.suffix.lower() != ".mp4" or not video_path.is_file():
+            raise ValueError("tiktok_rendered_mp4_required")
+        from tiktok_oauth import get_valid_access_token
+        from tiktok_posting import upload_video_as_draft
+        access_token = get_valid_access_token(store)
+        return upload_video_as_draft(video_path, access_token)
     if job["kind"] == "ai_task":
         payload = job["payload"]
         return {"agent_id": payload.get("agent_id", "ceo"), "text": ai_complete(
@@ -850,13 +780,17 @@ class Worker(threading.Thread):
                 self.stop_event.wait(2)
                 continue
             try:
-                result = execute(job)
-                self.store.finish(job["id"], result)
-                logger.info("task_completed id=%s kind=%s attempt=%s", job["id"], job["kind"], job["attempts"])
+                result = execute(job, self.store)
+                if job["kind"] == "tiktok_upload_draft" and isinstance(result, dict) and result.get("status") == "draft_upload_transfer_failed":
+                    self.store.finish_failed(job["id"], result, "TikTok upload transfer interrupted; check remote status before retrying.")
+                    logger.warning("task_partial_failure id=%s kind=%s publish_id=%s", job["id"], job["kind"], result.get("publish_id"))
+                else:
+                    self.store.finish(job["id"], result)
+                    logger.info("task_completed id=%s kind=%s attempt=%s", job["id"], job["kind"], job["attempts"])
             except Exception as exc:
                 # Log only sanitized exception text; never log prompts, API keys, or provider bodies.
                 logger.error("task_failed id=%s kind=%s attempt=%s reason=%s", job["id"], job["kind"], job["attempts"], str(exc)[:160])
-                self.store.fail(job)
+                self.store.fail(job, allow_retry=job["kind"] != "tiktok_upload_draft")
 
 
 class DailyScheduler(threading.Thread):
