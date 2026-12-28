@@ -431,6 +431,9 @@ class TaskEngineTests(unittest.TestCase):
                     "script": "Lời dẫn", "fact_check_verified_by_reviewer": True,
                     "fact_check_source_urls": ["https://example.org/official-source"],
                     "audio_checked": True, "media_rights_cleared": True,
+                    "rights_evidence": {"rights_owner": "Studio", "license_scope": "TikTok Vietnam",
+                        "commercial_use": "Allowed", "derivative_use": "Voiceover and editing allowed",
+                        "territory": "Vietnam", "proof_reference": "https://example.org/license"},
                     "export_checked": True, "render_job_id": "a" * 12
                 }})
             self.assertTrue(passed["publishable"])
@@ -446,6 +449,7 @@ class TaskEngineTests(unittest.TestCase):
             }})
         self.assertFalse(result["publishable"])
         self.assertIn("actual_render_file_technical_qa", result["failed_checks"])
+        self.assertIn("documented_media_license_evidence_complete", result["failed_checks"])
 
     def test_quality_review_requires_fact_check_confirmation_and_source_urls(self):
         with patch("engine.inspect_rendered_video", return_value={
