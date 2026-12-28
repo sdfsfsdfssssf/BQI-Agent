@@ -178,7 +178,7 @@ class JobStore:
             status_rows = db.execute("SELECT status, COUNT(*) AS total FROM jobs GROUP BY status").fetchall()
             kind_rows = db.execute("SELECT kind, status, COUNT(*) AS total FROM jobs GROUP BY kind, status").fetchall()
             recent = db.execute(
-                """SELECT s.schedule_key, s.created_at, j.kind, j.status
+                """SELECT s.schedule_key, s.job_id, s.created_at, j.kind, j.status
                    FROM scheduled_runs s LEFT JOIN jobs j ON j.id=s.job_id
                    ORDER BY s.created_at DESC LIMIT ?""",
                 (min(max(int(limit), 1), 25),)
