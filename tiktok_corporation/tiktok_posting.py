@@ -72,34 +72,50 @@ def upload_video_as_draft(video_path, access_token):
         raise RuntimeError("tiktok_upload_init_missing_publish_id")
     parsed = urlparse(upload_url)
     if parsed.scheme != "https" or parsed.hostname != UPLOAD_HOST or not parsed.query:
-        raise RuntimeError("tiktok_upload_url_invalid")
+        return {
+            "status": "draft_upload_transfer_failed",
+            "publish_id": publish_id,
+            "tiktok_status": "PROCESSING_UPLOAD",
+            "fail_reason": "upload_url_invalid",
+            "video_size_bytes": video_size,
+            "chunk_count": total_chunks,
+            "posting_mode": "draft_upload_only",
+            "publicly_posted": False,
+        }
 
-    with path.open("rb") as handle:
-        for index in range(total_chunks):
-            start = handle.tell()
-            chunk = handle.read() if index == total_chunks - 1 else handle.read(chunk_size)
-            if not chunk:
-                raise RuntimeError("tiktok_upload_chunk_empty")
-            end = start + len(chunk) - 1
-            request = urllib.request.Request(
-                upload_url,
-                data=chunk,
-                headers={
-                    "Content-Type": "video/mp4",
-                    "Content-Length": str(len(chunk)),
-                    "Content-Range": f"bytes {start}-{end}/{video_size}",
-                },
-                method="PUT",
-            )
-            try:
+    try:
+        with path.open("rb") as handle:
+            for index in range(total_chunks):
+                start = handle.tell()
+                chunk = handle.read() if index == total_chunks - 1 else handle.read(chunk_size)
+                if not chunk:
+                    raise RuntimeError("tiktok_upload_chunk_empty")
+                end = start + len(chunk) - 1
+                request = urllib.request.Request(
+                    upload_url,
+                    data=chunk,
+                    headers={
+                        "Content-Type": "video/mp4",
+                        "Content-Length": str(len(chunk)),
+                        "Content-Range": f"bytes {start}-{end}/{video_size}",
+                    },
+                    method="PUT",
+                )
                 with urllib.request.urlopen(request, timeout=120) as response:
                     expected_status = 201 if index == total_chunks - 1 else 206
                     if response.status != expected_status:
                         raise RuntimeError("tiktok_upload_chunk_status_unexpected")
-            except urllib.error.HTTPError as exc:
-                raise RuntimeError("tiktok_upload_http_" + str(exc.code)) from exc
-            except (urllib.error.URLError, TimeoutError, OSError) as exc:
-                raise RuntimeError("tiktok_upload_transfer_failed") from exc
+    except Exception as exc:
+        return {
+            "status": "draft_upload_transfer_failed",
+            "publish_id": publish_id,
+            "tiktok_status": "PROCESSING_UPLOAD",
+            "fail_reason": type(exc).__name__,
+            "video_size_bytes": video_size,
+            "chunk_count": total_chunks,
+            "posting_mode": "draft_upload_only",
+            "publicly_posted": False,
+        }
 
     return {
         "status": "draft_upload_submitted",
