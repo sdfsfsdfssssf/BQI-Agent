@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from engine import JobStore, PostgresCompatConnection, audit_company, execute, export_content_markdown, export_trend_editorial_markdown, media_runtime_capabilities
+from engine import JobStore, PostgresCompatConnection, audit_company, execute, export_content_markdown, export_content_srt, export_trend_editorial_markdown, media_runtime_capabilities
 from ai_provider import complete, status
 from research import discover_trends, _clean, match_keywords, is_excluded
 from tts_provider import synthesize_vipocket
@@ -164,6 +164,32 @@ class TaskEngineTests(unittest.TestCase):
         self.assertEqual(result["status"], "no_eligible_trends")
         self.assertEqual(result["draft_count"], 0)
         self.assertEqual(result["editorial_drafts"], [])
+
+    def test_export_content_srt_exports_scene_voiceovers_with_valid_timestamps(self):
+        job = {"result": {"status": "draft_ready", "topic": "Phim ngắn", "separate_formats": {
+            "short": {"scenes": [
+                {"time": "00:00-00:04", "voiceover": "Xin chào BQI"},
+                {"time": "00:04-00:13", "voiceover": "[Nêu dữ kiện đã xác minh]"},
+                {"time": "00:13-00:39", "voiceover": "Đây là phần nội dung."}
+            ]},
+            "long": {"scenes": [{"time": "00:00-00:20", "voiceover": "Bản dài mở đầu."}]}
+        }}}
+        srt = export_content_srt(job, "short")
+        self.assertIn("00:00:00,000 --> 00:00:04,000", srt)
+        self.assertIn("00:00:13,000 --> 00:00:39,000", srt)
+        self.assertNotIn("Nêu dữ kiện", srt)
+        self.assertIn("2\\n00:00:13,000", srt)
+        self.assertIn("Bản dài mở đầu.", export_content_srt(job, "long"))
+
+    def test_export_content_srt_rejects_invalid_or_overlapping_scene_times(self):
+        job = {"result": {"status": "draft_ready", "separate_formats": {"short": {"scenes": [
+            {"time": "00:00-00:05", "voiceover": "Một"},
+            {"time": "00:04-00:08", "voiceover": "Hai"}
+        ]}}}}
+        with self.assertRaisesRegex(ValueError, "subtitle_timeline_invalid"):
+            export_content_srt(job, "short")
+        with self.assertRaisesRegex(ValueError, "subtitle_format_invalid"):
+            export_content_srt(job, "medium")
 
     def test_export_trend_editorial_markdown_keeps_sources_and_separate_formats(self):
         job = {"result": {"status": "drafts_created", "editorial_drafts": [{
