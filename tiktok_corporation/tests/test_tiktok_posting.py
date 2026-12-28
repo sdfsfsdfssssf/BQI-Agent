@@ -75,8 +75,25 @@ class TikTokDraftUploadTests(unittest.TestCase):
                 "upload_url": "https://attacker.example/upload?token=x",
             }, "error": {"code": "ok"}})
             with patch("tiktok_posting.urllib.request.urlopen", return_value=fake):
-                with self.assertRaisesRegex(RuntimeError, "tiktok_upload_url_invalid"):
-                    upload_video_as_draft(path, "token")
+                result = upload_video_as_draft(path, "token")
+            self.assertEqual(result["status"], "draft_upload_transfer_failed")
+            self.assertEqual(result["publish_id"], "v_inbox_file~v2.123456789")
+            self.assertEqual(result["fail_reason"], "upload_url_invalid")
+
+    def test_partial_upload_failure_preserves_publish_id_for_status_check(self):
+        import urllib.error
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "draft.mp4"
+            path.write_bytes(bytes(4) + b"ftypisom" + bytes(256))
+            initialized = FakeResponse(payload={"data": {
+                "publish_id": "v_inbox_file~v2.123456789",
+                "upload_url": "https://open-upload.tiktokapis.com/video/?upload_id=123&upload_token=abc",
+            }, "error": {"code": "ok"}})
+            with patch("tiktok_posting.urllib.request.urlopen", side_effect=[initialized, urllib.error.URLError("offline")]):
+                result = upload_video_as_draft(path, "token")
+            self.assertEqual(result["status"], "draft_upload_transfer_failed")
+            self.assertEqual(result["publish_id"], "v_inbox_file~v2.123456789")
+            self.assertEqual(result["tiktok_status"], "PROCESSING_UPLOAD")
 
     def test_upload_rejects_non_mp4_file(self):
         with tempfile.TemporaryDirectory() as tmp:
