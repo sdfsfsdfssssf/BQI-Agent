@@ -371,6 +371,15 @@ footer{padding:22px 28px;font-size:10px;letter-spacing:.04em}
  <label for="pipeline-topic">Chủ đề video</label><input id="pipeline-topic" type="text" maxlength="300" placeholder="Nhập chủ đề nội dung..." style="width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:inherit">
  <label for="media-videos">Các đoạn video MP4 (1–8 tệp)</label><input id="media-videos" type="file" accept="video/mp4" multiple>
  <label for="media-audio">Tệp thuyết minh WAV (nếu không dùng Piper)</label><input id="media-audio" type="file" accept="audio/wav" onchange="generatedAudioAssetId='';sessionStorage.removeItem('bqi_generated_audio_asset_id')">
+ <details class="notice" style="margin:12px 0"><summary><b>Hồ sơ quyền sử dụng tư liệu (bắt buộc trước khi CQO duyệt)</b></summary>
+ <p class="muted">Ghi thông tin từ giấy phép/hợp đồng thực tế. Việc điền biểu mẫu không tự cấp quyền; người có thẩm quyền vẫn phải xác minh.</p>
+ <label>Chủ sở hữu quyền <input id="rights-owner" maxlength="300" placeholder="Tên chủ sở hữu / đơn vị cấp phép"></label>
+ <label>Phạm vi giấy phép <input id="rights-scope" maxlength="500" placeholder="Nội dung, nền tảng, thời hạn được phép"></label>
+ <label>Quyền sử dụng thương mại <input id="rights-commercial" maxlength="500" placeholder="Điều khoản / mục được cấp phép"></label>
+ <label>Quyền biên tập, lồng tiếng, phái sinh <input id="rights-derivative" maxlength="500" placeholder="Điều khoản cho phép chỉnh sửa / lồng tiếng"></label>
+ <label>Lãnh thổ được phép <input id="rights-territory" maxlength="200" placeholder="Ví dụ: Việt Nam / toàn cầu"></label>
+ <label>Bằng chứng giấy phép / hợp đồng <input id="rights-proof" maxlength="1000" placeholder="URL HTTPS hoặc mã hồ sơ có thể đối chiếu"></label>
+ </details>
  <progress id="media-upload-progress" class="upload-progress" max="100" value="0"></progress>
  <button id="render-media" onclick="runMediaRender()">▶ GHÉP VIDEO</button>
  <p id="media-message" class="muted">Chưa có tác vụ sản xuất video.</p>
@@ -518,7 +527,7 @@ async function runMediaRender(){
   const topic=document.getElementById('pipeline-topic').value.trim();
   if(!topic)throw new Error('Vui lòng nhập chủ đề video trước khi chạy dây chuyền.');
   message.textContent='Đang đưa tác vụ sản xuất nội dung qua CCO → dựng MP4 → CQO vào hàng đợi…';
-  const jobResponse=await fetch('/api/jobs',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:JSON.stringify({kind:'content_pipeline',payload:{topic,video_asset_ids:ids,audio_asset_id:audioData.asset_id}})});
+  const jobResponse=await fetch('/api/jobs',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:JSON.stringify({kind:'content_pipeline',payload:{topic,video_asset_ids:ids,audio_asset_id:audioData.asset_id,rights_evidence:{rights_owner:document.getElementById('rights-owner').value.trim(),license_scope:document.getElementById('rights-scope').value.trim(),commercial_use:document.getElementById('rights-commercial').value.trim(),derivative_use:document.getElementById('rights-derivative').value.trim(),territory:document.getElementById('rights-territory').value.trim(),proof_reference:document.getElementById('rights-proof').value.trim()}}})});
   const job=await jobResponse.json();if(!jobResponse.ok)throw new Error(job.error||'content_pipeline_enqueue_failed');
   mediaJobId=job.id;sessionStorage.setItem('bqi_media_job_id',mediaJobId);
   message.textContent='Đã nhận dây chuyền '+mediaJobId+'. Hệ thống đang tạo brief, dựng MP4 và chạy CQO; xuất bản vẫn bị khóa.';
@@ -620,12 +629,16 @@ async function createCQOReview(){
  const sources=document.getElementById('cqo-sources').value.split(/[\s,]+/).map(x=>x.trim()).filter(Boolean);
  const render=latestJobs.find(j=>j.id===renderId);
  const brief=render?.result?.editorial_brief?.separate_formats?.short?.script||'';
+ const rightsEvidence=render?.payload?.rights_evidence||{};
+ const requiredRights=['rights_owner','license_scope','commercial_use','derivative_use','territory','proof_reference'];
+ const missingRights=requiredRights.filter(key=>!String(rightsEvidence[key]||'').trim());
  if(!facts||!audio||!rights||!exported||!sources.length){status.textContent='Chưa đủ điều kiện: cần xác nhận đủ 4 bước và cung cấp URL nguồn đã kiểm chứng.';return}
+ if(missingRights.length){status.textContent='Thiếu hồ sơ quyền sử dụng: '+missingRights.join(', ')+'. Hãy bổ sung thông tin giấy phép và chạy lại dây chuyền.';return}
  if(!brief){status.textContent='Không tìm thấy kịch bản gốc trong tác vụ. Không thể tạo phiếu CQO tự động.';return}
  if(!confirm('Bạn xác nhận đã tự kiểm tra thực tế toàn bộ các mục, bao gồm quyền thương mại của mọi tư liệu? Chỉ tiếp tục nếu đúng.'))return;
  status.textContent='Đang gửi phiếu CQO…';
  try{
-  const response=await fetch('/api/jobs',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:JSON.stringify({kind:'quality_review',payload:{render_job_id:renderId,script:brief,fact_check_verified_by_reviewer:true,fact_check_source_urls:sources,audio_checked:true,media_rights_cleared:true,export_checked:true}})});
+  const response=await fetch('/api/jobs',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:JSON.stringify({kind:'quality_review',payload:{render_job_id:renderId,script:brief,fact_check_verified_by_reviewer:true,fact_check_source_urls:sources,audio_checked:true,media_rights_cleared:true,rights_evidence:rightsEvidence,export_checked:true}})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||'cqo_review_enqueue_failed');
   status.textContent='Đã tạo phiếu '+data.id+'. Chờ CQO kiểm tra tệp MP4 và cập nhật kết quả.';
   await refreshOps();
