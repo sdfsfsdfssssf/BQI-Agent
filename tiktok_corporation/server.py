@@ -895,6 +895,40 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "text/markdown; charset=utf-8")
             self.send_header("Content-Disposition", 'attachment; filename="bqi-editorial-' + job["id"] + '.md"')
             self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
+        if path == "/api/readiness":
+            if not self.authorized():
+                self.send_json(401, {"error": "admin_token_invalid" if os.environ.get("BQI_ADMIN_TOKEN") else "admin_token_not_configured"}); return
+            media = media_runtime_capabilities()
+            ai = ai_status()
+            tiktok_config = tiktok_oauth_configuration()
+            tiktok_tokens = STORE.get_tiktok_oauth_tokens()
+            tiktok_scopes = {scope.strip() for scope in str((tiktok_tokens or {}).get("scope", "")).replace(" ", ",").split(",") if scope.strip()}
+            jobs = STORE.list(100)
+            queue = {}
+            for item in jobs:
+                state = item.get("status", "unknown")
+                queue[state] = queue.get(state, 0) + 1
+            checks = [
+                {"id": "database", "label": "Cơ sở dữ liệu", "status": "ready" if STORE.backend == "postgresql" else "warning", "detail": "PostgreSQL" if STORE.backend == "postgresql" else "SQLite — không phù hợp lưu trữ production"},
+                {"id": "scheduler", "label": "Bộ lập lịch", "status": "ready" if SCHEDULER.is_alive() else "blocked", "detail": "Đang chạy trong tiến trình; Render Free có thể tạm dừng khi ngủ." if SCHEDULER.is_alive() else "Bộ lập lịch chưa chạy"},
+                {"id": "video", "label": "Dựng video", "status": "ready" if media.get("video_render_ready") else "blocked", "detail": "FFmpeg và FFprobe sẵn sàng" if media.get("video_render_ready") else "Thiếu FFmpeg hoặc FFprobe"},
+                {"id": "voice", "label": "Tạo giọng đọc", "status": "ready" if media.get("voice_synthesis_ready") else "blocked", "detail": "Có ít nhất một bộ máy giọng đọc khả dụng" if media.get("voice_synthesis_ready") else "Chưa có bộ máy giọng đọc khả dụng trên máy chủ"},
+                {"id": "ai", "label": "AI tạo nội dung", "status": "warning" if ai.get("configured") else "blocked", "detail": "Đã cấu hình; chưa kiểm tra kết nối hoặc hạn mức miễn phí" if ai.get("configured") else "Chưa cấu hình nhà cung cấp AI"},
+                {"id": "tiktok_app", "label": "TikTok Developer App", "status": "ready" if tiktok_config.get("configured") else "blocked", "detail": "Đã có cấu hình OAuth" if tiktok_config.get("configured") else "Thiếu cấu hình OAuth cần thiết"},
+                {"id": "tiktok_account", "label": "Tài khoản TikTok", "status": "ready" if tiktok_tokens and "video.upload" in tiktok_scopes else "blocked", "detail": "Đã liên kết quyền tải bản nháp" if tiktok_tokens and "video.upload" in tiktok_scopes else "Chưa liên kết tài khoản có quyền video.upload"},
+                {"id": "media_storage", "label": "Lưu trữ video lâu dài", "status": "warning", "detail": "Tệp media đang lưu trên ổ tạm của Render; cần kho lưu trữ bền vững."},
+                {"id": "analytics", "label": "Phân tích và doanh thu", "status": "blocked", "detail": "Chưa có kết nối dữ liệu phân tích TikTok."},
+            ]
+            self.send_json(200, {
+                "status": "ready" if all(item["status"] == "ready" for item in checks) else "incomplete",
+                "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                "checks": checks,
+                "queue_last_100": queue,
+                "queue_scope": "last_100_jobs_only",
+                "ai_connection_tested": False,
+                "tiktok_public_posting_enabled": False,
+                "scheduler_mode": "in_process_best_effort",
+            }); return
         if path == "/api/scheduler-status":
             self.send_json(200, {"enabled": SCHEDULER.is_alive(), "scheduler_mode": "in_process_best_effort", "timezone": "Asia/Ho_Chi_Minh", "daily_run_after_hour": SCHEDULER.hour, "tasks": ["system_audit", "department_report", "trend_to_editorial"], "ai_usage": "not_scheduled", "recovered_jobs_on_startup": RECOVERED_JOBS, "execution": STORE.schedule_diagnostics(), "database": {"backend": STORE.backend, "path": str(STORE.path), "durability": "managed_postgresql" if STORE.backend == "postgresql" else ("ephemeral_filesystem" if str(STORE.path).startswith("/tmp/") else "path_configured_check_host_storage"), "warning": "PostgreSQL connection established at startup." if STORE.backend == "postgresql" else "Render Free may sleep; in-process scheduler stops while asleep and /tmp data is not durable across restarts or deploys."}}); return
         if path == "/api/agents":
