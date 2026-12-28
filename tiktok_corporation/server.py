@@ -323,12 +323,23 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
         if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "subtitles":
             job = STORE.get(parts[2])
-            if not job or job["kind"] not in ("content_brief", "content_pipeline"):
+            if not job or job["kind"] not in ("content_brief", "content_pipeline", "trend_to_editorial"):
                 self.send_json(404, {"error": "editorial_subtitle_export_not_found"}); return
             query = parse_qs(urlparse(self.path).query)
             format_key = (query.get("format") or ["short"])[0]
+            export_job = job
+            if job["kind"] == "trend_to_editorial":
+                drafts = (job.get("result") or {}).get("editorial_drafts") or []
+                try:
+                    draft_index = int((query.get("draft") or ["0"])[0])
+                except (TypeError, ValueError):
+                    self.send_json(400, {"error": "subtitle_draft_index_invalid"}); return
+                if draft_index < 0 or draft_index >= len(drafts):
+                    self.send_json(404, {"error": "editorial_draft_not_found"}); return
+                draft = drafts[draft_index]
+                export_job = {"result": {"status": "draft_ready", "topic": draft.get("topic"), "separate_formats": draft.get("separate_formats")}}
             try:
-                body = export_content_srt(job, format_key).encode("utf-8")
+                body = export_content_srt(export_job, format_key).encode("utf-8")
             except ValueError as exc:
                 self.send_json(409, {"error": str(exc)}); return
             self.send_response(200)
