@@ -370,7 +370,7 @@ footer{padding:22px 28px;font-size:10px;letter-spacing:.04em}
  <p class="muted">Chọn 1–8 video MP4, tối đa 120 MB tổng cộng, và một tệp thuyết minh WAV tối đa 15 MB. Hệ thống ghép thành MP4 dọc 1080×1920. Không yêu cầu giấy tờ quyền ở bước dựng; bản dựng vẫn là bản nháp riêng tư và không tự cấp quyền đăng lại.</p>
  <label for="pipeline-topic">Chủ đề video</label><input id="pipeline-topic" type="text" maxlength="300" placeholder="Nhập chủ đề nội dung..." style="width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:inherit">
  <label for="media-videos">Các đoạn video MP4 (1–8 tệp)</label><input id="media-videos" type="file" accept="video/mp4" multiple>
- <label for="media-audio">Tệp thuyết minh WAV (nếu không dùng Piper)</label><input id="media-audio" type="file" accept="audio/wav" onchange="generatedAudioAssetId=''">
+ <label for="media-audio">Tệp thuyết minh WAV (nếu không dùng Piper)</label><input id="media-audio" type="file" accept="audio/wav" onchange="generatedAudioAssetId='';sessionStorage.removeItem('bqi_generated_audio_asset_id')">
  <progress id="media-upload-progress" class="upload-progress" max="100" value="0"></progress>
  <button id="render-media" onclick="runMediaRender()">▶ GHÉP VIDEO</button>
  <p id="media-message" class="muted">Chưa có tác vụ sản xuất video.</p>
@@ -455,7 +455,7 @@ let activeBatch=JSON.parse(sessionStorage.getItem('bqi_active_batch')||'[]');
 let activeBatchId=sessionStorage.getItem('bqi_active_batch_id')||'';
 let mediaJobId=sessionStorage.getItem('bqi_media_job_id')||'';
 let ttsJobId=sessionStorage.getItem('bqi_tts_job_id')||'';
-let generatedAudioAssetId='';
+let generatedAudioAssetId=sessionStorage.getItem('bqi_generated_audio_asset_id')||'';
 let tiktokUploadJobId=sessionStorage.getItem('bqi_tiktok_upload_job_id')||'';
 let latestJobs=[];let tiktokConnected=false;
 let mediaPreviewUrl='';let mediaPreviewJob='';
@@ -557,7 +557,7 @@ async function runVietnameseTTS(){
  const message=document.getElementById('tts-message'),button=document.getElementById('tts-generate');
  if(!sessionToken){document.querySelector('details').open=true;message.textContent='Hãy kết nối quản trị trước khi tạo giọng đọc.';return}
  if(!text||text.length>4000){message.textContent='Nhập lời dẫn từ 1 đến 4.000 ký tự.';return}
- generatedAudioAssetId='';
+ generatedAudioAssetId='';sessionStorage.removeItem('bqi_generated_audio_asset_id');
  button.disabled=true;message.textContent='Đang gửi tác vụ tổng hợp giọng đọc…';
  try{
   const response=await fetch('/api/jobs',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:JSON.stringify({kind:'tts_render_piper',payload:{text,speaker_id:Number(voice)}})});
@@ -573,7 +573,7 @@ async function useTTSAudioForPipeline(){
  try{
   const response=await fetch('/api/assets/audio/from-tts',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:JSON.stringify({job_id:ttsJobId})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||'tts_audio_transfer_failed');
-  generatedAudioAssetId=data.asset_id;
+  generatedAudioAssetId=data.asset_id;sessionStorage.setItem('bqi_generated_audio_asset_id',generatedAudioAssetId);
   document.getElementById('media-audio').value='';
   message.textContent='Đã nối giọng đọc vào Studio. Chọn các video MP4, nhập chủ đề và bấm GHÉP VIDEO.';
   document.getElementById('media-message').textContent='Đã nhận WAV từ Piper; không cần tải tệp WAV về điện thoại.';
