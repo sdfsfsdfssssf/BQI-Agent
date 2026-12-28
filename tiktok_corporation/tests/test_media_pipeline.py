@@ -59,6 +59,34 @@ class MediaPipelineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid_render_job_id"):
             media_pipeline.inspect_rendered_video("../secret")
 
+    def test_upload_size_limits_are_enforced_server_side(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            clips = [root / f"clip-{i}.mp4" for i in range(3)]
+            for clip in clips:
+                with clip.open("wb") as handle:
+                    handle.truncate(41 * 1024 * 1024)
+            audio = root / "voice.wav"
+            audio.write_bytes(b"wav")
+            with self.assertRaisesRegex(ValueError, "video_assets_total_size_exceeded"):
+                media_pipeline.validate_asset_sizes(clips, audio)
+
+    def test_single_video_and_audio_size_limits_are_enforced(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            clip = root / "oversized.mp4"
+            with clip.open("wb") as handle:
+                handle.truncate(51 * 1024 * 1024)
+            audio = root / "voice.wav"
+            audio.write_bytes(b"wav")
+            with self.assertRaisesRegex(ValueError, "video_asset_size_invalid"):
+                media_pipeline.validate_asset_sizes([clip], audio)
+            clip.write_bytes(b"mp4")
+            with audio.open("wb") as handle:
+                handle.truncate(16 * 1024 * 1024)
+            with self.assertRaisesRegex(ValueError, "audio_asset_size_invalid"):
+                media_pipeline.validate_asset_sizes([clip], audio)
+
     def test_render_requires_complete_manual_rights_approval_before_processing(self):
         with self.assertRaisesRegex(ValueError, "rights_evidence_incomplete"):
             media_pipeline.render_vertical_video({}, "c" * 12)
