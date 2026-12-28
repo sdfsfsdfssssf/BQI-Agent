@@ -37,6 +37,17 @@ class PostgresCompatibilityTests(unittest.TestCase):
         self.assertEqual(fake.params, ("daily:2026-12-28", "job-1"))
 
 
+class TikTokOAuthStateStoreTests(unittest.TestCase):
+    def test_oauth_state_is_single_use_and_expires(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = JobStore(str(Path(tmp) / "oauth.sqlite3"))
+            store.save_tiktok_oauth_state("state-hash", __import__("time").time() + 60)
+            self.assertTrue(store.consume_tiktok_oauth_state("state-hash"))
+            self.assertFalse(store.consume_tiktok_oauth_state("state-hash"))
+            store.save_tiktok_oauth_state("expired-hash", __import__("time").time() - 1)
+            self.assertFalse(store.consume_tiktok_oauth_state("expired-hash"))
+
+
 class TaskEngineTests(unittest.TestCase):
     def test_system_audit_checks_real_company_charter(self):
         report = audit_company()
