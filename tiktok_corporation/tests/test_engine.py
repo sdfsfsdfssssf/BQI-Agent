@@ -392,6 +392,37 @@ class TaskEngineTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "vieneu_memory_below_safe_minimum"):
                 synthesize_vieneu("Xin chào", "a" * 12, "Kim Thanh")
 
+    def test_vieneu_adapter_generates_valid_48khz_wav_with_preset_voice(self):
+        import wave
+        from vieneu_tts_provider import synthesize_vieneu
+        class FakeEngine:
+            def infer(self, text, voice):
+                self.last_voice = voice
+                return b"audio"
+            def save(self, audio, output_path):
+                with wave.open(output_path, "wb") as wav:
+                    wav.setnchannels(1)
+                    wav.setsampwidth(2)
+                    wav.setframerate(48000)
+                    wav.writeframes(b"\\x00\\x00" * 4800)
+        fake = FakeEngine()
+        with tempfile.TemporaryDirectory() as tmp, \\
+             patch.dict("os.environ", {"BQI_VIENEU_ENABLED": "1"}, clear=False), \\
+             patch("vieneu_tts_provider._memory_limit_bytes", return_value=3 * 1024 * 1024 * 1024), \\
+             patch("vieneu_tts_provider._engine", return_value=fake):
+            result = synthesize_vieneu("Xin chào BQI", "a" * 12, "Kim Thanh", tmp)
+            self.assertEqual(result["status"], "audio_generated_local")
+            self.assertEqual(result["sample_rate"], 48000)
+            self.assertEqual(result["voice_id"], "Kim Thanh")
+            self.assertFalse(result["publishable"])
+            self.assertTrue(Path(result["audio_path"]).is_file())
+
+    def test_vieneu_adapter_fails_closed_when_memory_is_unknown(self):
+        from vieneu_tts_provider import synthesize_vieneu
+        with patch.dict("os.environ", {"BQI_VIENEU_ENABLED": "1"}, clear=False), patch("vieneu_tts_provider._memory_limit_bytes", return_value=None):
+            with self.assertRaisesRegex(RuntimeError, "vieneu_memory_below_safe_minimum"):
+                synthesize_vieneu("Xin chào", "a" * 12, "Kim Thanh")
+
     def test_tts_provider_rejects_empty_text_before_loading_optional_runtime(self):
         with self.assertRaisesRegex(ValueError, "tts_text_required_or_too_long"):
             synthesize_vipocket("", "test123")
