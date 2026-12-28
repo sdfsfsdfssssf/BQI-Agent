@@ -41,14 +41,13 @@ class TikTokDraftUploadTests(unittest.TestCase):
                     "upload_url": "https://open-upload.tiktokapis.com/video/?upload_id=123&upload_token=abc",
                 }, "error": {"code": "ok"}}),
                 FakeResponse(status=201),
-                FakeResponse(payload={"data": {"status": "SEND_TO_USER_INBOX"}, "error": {"code": "ok"}}),
             ]
             with patch("tiktok_posting.urllib.request.urlopen", side_effect=responses) as request:
                 result = upload_video_as_draft(path, "test-access-token")
             self.assertEqual(result["status"], "draft_upload_submitted")
             self.assertEqual(result["tiktok_status"], "SEND_TO_USER_INBOX")
             self.assertFalse(result["publicly_posted"])
-            self.assertEqual(request.call_count, 3)
+            self.assertEqual(request.call_count, 2)
             init_request = request.call_args_list[0].args[0]
             init_payload = json.loads(init_request.data)
             self.assertEqual(init_payload["source_info"]["source"], "FILE_UPLOAD")
@@ -56,8 +55,16 @@ class TikTokDraftUploadTests(unittest.TestCase):
             self.assertEqual(put_request.get_method(), "PUT")
             self.assertEqual(put_request.get_header("Content-range"), f"bytes 0-{path.stat().st_size - 1}/{path.stat().st_size}")
             self.assertEqual(put_request.data, path.read_bytes())
-            status_request = request.call_args_list[2].args[0]
-            self.assertIn(b"v_inbox_file~v2.123456789", status_request.data)
+
+    def test_fetch_upload_status_reads_tiktok_inbox_state(self):
+        from tiktok_posting import fetch_upload_status
+        response = FakeResponse(payload={"data": {"status": "SEND_TO_USER_INBOX", "fail_reason": None, "uploaded_bytes": 512}, "error": {"code": "ok"}})
+        with patch("tiktok_posting.urllib.request.urlopen", return_value=response) as request:
+            result = fetch_upload_status("v_inbox_file~v2.123456789", "access-token")
+        self.assertEqual(result["status"], "SEND_TO_USER_INBOX")
+        self.assertEqual(result["uploaded_bytes"], 512)
+        sent = request.call_args.args[0]
+        self.assertIn(b"v_inbox_file~v2.123456789", sent.data)
 
     def test_upload_rejects_untrusted_upload_url(self):
         with tempfile.TemporaryDirectory() as tmp:
