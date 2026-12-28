@@ -423,6 +423,7 @@ footer{padding:22px 28px;font-size:10px;letter-spacing:.04em}
  <div class="ai-writer">
   <h3>CCO AI SCRIPT STUDIO · KỊCH BẢN NGẮN & DÀI</h3>
   <p>Tạo bản thảo tiếng Việt có cấu trúc cảnh, lời dẫn và nguồn. Chỉ dùng dữ kiện bạn cung cấp; mọi bản thảo vẫn phải được người duyệt kiểm chứng và duyệt quyền tư liệu.</p>
+  <p class="readiness-foot">Kiểm tra quyền Free Tier của đúng dự án AI Studio trước khi bật: <a href="https://aistudio.google.com/rate-limit?timeRange=last-28-days" target="_blank" rel="noopener noreferrer">Xem hạn mức & trạng thái dự án</a> · <a href="https://aistudio.google.com/docs/pricing" target="_blank" rel="noopener noreferrer">Bảng giá chính thức</a>. Gemini 3.8 Flash có mức Standard miễn phí theo bảng giá, nhưng quyền Free Tier vẫn phụ thuộc trạng thái tài khoản/dự án; không bật nếu trang Rate Limits báo unavailable hoặc cần Billing.</p>
   <label for="ai-script-topic">Chủ đề</label><input id="ai-script-topic" maxlength="240" placeholder="Ví dụ: chủ đề phim / tiểu phẩm cần biên tập">
   <div class="ai-writer-grid">
    <div><label for="ai-script-facts">Dữ kiện đã kiểm chứng · mỗi dòng một ý</label><textarea id="ai-script-facts" placeholder="Chỉ nhập thông tin đã kiểm chứng..."></textarea></div>
