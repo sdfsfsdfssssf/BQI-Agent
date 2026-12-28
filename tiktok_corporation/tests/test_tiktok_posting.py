@@ -31,7 +31,7 @@ class TikTokDraftUploadTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "tiktok_video_size_invalid"):
             chunk_plan(300 * 1024 * 1024)
 
-    def test_upload_video_as_draft_initializes_puts_file_and_fetches_status(self):
+    def test_upload_video_as_draft_initializes_and_transfers_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "draft.mp4"
             path.write_bytes(bytes(4) + b"ftypisom" + bytes(256))
@@ -45,7 +45,7 @@ class TikTokDraftUploadTests(unittest.TestCase):
             with patch("tiktok_posting.urllib.request.urlopen", side_effect=responses) as request:
                 result = upload_video_as_draft(path, "test-access-token")
             self.assertEqual(result["status"], "draft_upload_submitted")
-            self.assertEqual(result["tiktok_status"], "SEND_TO_USER_INBOX")
+            self.assertEqual(result["tiktok_status"], "PROCESSING_UPLOAD")
             self.assertFalse(result["publicly_posted"])
             self.assertEqual(request.call_count, 2)
             init_request = request.call_args_list[0].args[0]
