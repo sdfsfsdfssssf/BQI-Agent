@@ -188,7 +188,7 @@ class JobStore:
         return db
 
     def enqueue(self, kind, payload):
-        if kind not in {"system_audit", "department_report", "ai_task", "trend_research", "trend_to_editorial", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report", "content_pipeline", "video_render", "tts_render", "tts_render_donglao", "tts_render_vieneu", "tts_render_piper"}:
+        if kind not in {"system_audit", "department_report", "ai_task", "trend_research", "trend_to_editorial", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report", "content_pipeline", "video_render", "tts_render", "tts_render_donglao", "tts_render_vieneu", "tts_render_piper", "tiktok_upload_draft"}:
             raise ValueError("unsupported_task_type")
         job_id = uuid.uuid4().hex[:12]
         stamp = now()
@@ -591,7 +591,7 @@ def export_trend_editorial_markdown(job):
     return "\n".join(lines) + "\n"
 
 
-def execute(job):
+def execute(job, store=None):
     if job["kind"] == "video_render":
         return render_vertical_video(job["payload"], job["id"])
     if job["kind"] == "tts_render":
@@ -602,6 +602,13 @@ def execute(job):
         return synthesize_vieneu(job["payload"].get("text", ""), job["id"], job["payload"].get("voice_id", "Kim Thanh"))
     if job["kind"] == "tts_render_piper":
         return synthesize_piper(job["payload"].get("text", ""), job["id"], job["payload"].get("speaker_id", 0))
+    if job["kind"] == "tiktok_upload_draft":
+        if store is None:
+            raise RuntimeError("tiktok_store_required")
+        from tiktok_oauth import get_valid_access_token
+        from tiktok_posting import upload_video_as_draft
+        access_token = get_valid_access_token(store)
+        return upload_video_as_draft(job["payload"].get("video_path", ""), access_token)
     if job["kind"] == "ai_task":
         payload = job["payload"]
         return {"agent_id": payload.get("agent_id", "ceo"), "text": ai_complete(
@@ -757,7 +764,7 @@ class Worker(threading.Thread):
                 self.stop_event.wait(2)
                 continue
             try:
-                result = execute(job)
+                result = execute(job, self.store)
                 self.store.finish(job["id"], result)
                 logger.info("task_completed id=%s kind=%s attempt=%s", job["id"], job["kind"], job["attempts"])
             except Exception as exc:
