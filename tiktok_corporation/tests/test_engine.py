@@ -66,7 +66,7 @@ class TaskEngineTests(unittest.TestCase):
             "rights_status": "research_only_no_media_rights_granted"
         }]
         with patch("engine.discover_trends", return_value={
-            "status": "completed", "sources_checked": 1, "sources_available": 1,
+            "status": "completed", "sources_checked": 2, "sources_available": 2,
             "candidate_count": 1, "candidates": candidates, "source_errors": [],
             "retrieved_at": "2026-12-22T00:00:00+00:00", "market": "VN"
         }):
@@ -124,7 +124,7 @@ class TaskEngineTests(unittest.TestCase):
         with patch("research._read_feed", return_value=first):
             result = discover_trends()
         self.assertEqual(result["status"], "completed")
-        self.assertEqual(result["sources_available"], 1)
+        self.assertEqual(result["sources_available"], 2)
         self.assertEqual(result["candidate_count"], 1)
         self.assertEqual(result["candidates"][0]["source"], FEEDS[0][0])
         self.assertEqual(result["candidates"][0]["rights_status"], "research_only_no_media_rights_granted")
@@ -134,7 +134,7 @@ class TaskEngineTests(unittest.TestCase):
             result = discover_trends()
         self.assertEqual(result["status"], "source_unavailable")
         self.assertEqual(result["candidate_count"], 0)
-        self.assertEqual(len(result["source_errors"]), 1)
+        self.assertEqual(len(result["source_errors"]), 2)
 
     def test_cro_normalizes_feed_whitespace_and_vietnamese_diacritics(self):
         self.assertEqual(_clean("  phim" + chr(10) + "  Trung" + chr(9) + "Quốc  "), "phim Trung Quốc")
