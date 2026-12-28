@@ -1,4 +1,5 @@
 name: BQI TikTok Daily Wake
+# Runtime diagnostics are read-only; secrets are never printed.
 on:
   schedule:
     # 02:05 UTC = 09:05 Asia/Ho_Chi_Minh. GitHub cron is best-effort.
