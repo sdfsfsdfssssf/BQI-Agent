@@ -44,7 +44,17 @@ def _engine():
     return _ENGINE
 
 
+def _memory_limit_bytes():
+    try:
+        raw_limit = Path("/sys/fs/cgroup/memory.max").read_text().strip()
+        return int(raw_limit) if raw_limit.isdigit() else None
+    except OSError:
+        return None
+
+
 def synthesize_vieneu(text, job_id, voice_id=DEFAULT_VOICE, media_root="/tmp/bqi_media"):
+    if os.environ.get("BQI_VIENEU_ENABLED", "").strip().lower() not in {"1", "true", "yes"}:
+        raise RuntimeError("vieneu_tts_disabled")
     text = str(text or "").strip()
     if not text or len(text) > 5000:
         raise ValueError("tts_text_required_or_too_long")
@@ -54,12 +64,7 @@ def synthesize_vieneu(text, job_id, voice_id=DEFAULT_VOICE, media_root="/tmp/bqi
     if voice not in ALLOWED_VOICES:
         raise ValueError("vieneu_voice_not_allowed")
     minimum_memory = int(os.environ.get("BQI_VIENEU_MIN_MEMORY_BYTES", str(2 * 1024 * 1024 * 1024)))
-    memory_path = Path("/sys/fs/cgroup/memory.max")
-    try:
-        raw_limit = memory_path.read_text().strip()
-        memory_limit = int(raw_limit) if raw_limit.isdigit() else None
-    except OSError:
-        memory_limit = None
+    memory_limit = _memory_limit_bytes()
     if memory_limit is not None and memory_limit < minimum_memory:
         raise RuntimeError("vieneu_memory_below_safe_minimum")
 
