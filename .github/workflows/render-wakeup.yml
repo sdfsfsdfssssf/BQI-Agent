@@ -1,5 +1,10 @@
 name: BQI TikTok Daily Wake
 on:
+  push:
+    branches: [feature/bqi-tiktok-autonomous-corporation]
+    paths:
+      - "tiktok_corporation/**"
+      - ".github/workflows/render-wakeup.yml"
   schedule:
     # 02:05 UTC = 09:05 Asia/Ho_Chi_Minh. GitHub cron is best-effort.
     - cron: "5 2 * * *"
@@ -15,6 +20,8 @@ jobs:
         env:
           BQI_HEALTH_URL: https://bqi-p11-tiktok-corporation.onrender.com/health
           BQI_STATUS_URL: https://bqi-p11-tiktok-corporation.onrender.com/api/scheduler-status
+          BQI_AI_URL: https://bqi-p11-tiktok-corporation.onrender.com/api/ai-status
+          BQI_MEDIA_URL: https://bqi-p11-tiktok-corporation.onrender.com/api/media-capabilities
         run: |
           set -eu
           echo "Waking BQI.P11 Render service"
@@ -22,4 +29,10 @@ jobs:
           echo
           echo "Reading scheduler status"
           curl --fail --show-error --silent --retry 3 --retry-delay 10 --retry-all-errors "$BQI_STATUS_URL"
+          echo
+          echo "Checking AI provider configuration (no secrets printed)"
+          curl --fail --show-error --silent --retry 3 --retry-delay 10 --retry-all-errors "$BQI_AI_URL"
+          echo
+          echo "Checking media runtime capabilities"
+          curl --fail --show-error --silent --retry 3 --retry-delay 10 --retry-all-errors "$BQI_MEDIA_URL"
           echo
