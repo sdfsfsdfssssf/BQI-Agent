@@ -451,6 +451,21 @@ class TaskEngineTests(unittest.TestCase):
         self.assertIn("actual_render_file_technical_qa", result["failed_checks"])
         self.assertIn("documented_media_license_evidence_complete", result["failed_checks"])
 
+    def test_quality_review_requires_documented_media_license_evidence(self):
+        with patch("engine.inspect_rendered_video", return_value={
+            "passed": True, "resolution": "1080x1920", "audio_stream_present": True,
+            "subtitle_streams": 0, "video_codec": "h264", "audio_codec": "aac"
+        }):
+            result = execute({"kind": "quality_review", "payload": {
+                "script": "Lời dẫn", "fact_check_verified_by_reviewer": True,
+                "fact_check_source_urls": ["https://example.org/official-source"],
+                "audio_checked": True, "media_rights_cleared": True,
+                "export_checked": True, "render_job_id": "d" * 12
+            }})
+        self.assertFalse(result["publishable"])
+        self.assertEqual(len(result["rights_evidence_missing"]), 6)
+        self.assertIn("documented_media_license_evidence_complete", result["failed_checks"])
+
     def test_quality_review_requires_fact_check_confirmation_and_source_urls(self):
         with patch("engine.inspect_rendered_video", return_value={
             "passed": True, "resolution": "1080x1920", "audio_stream_present": True,
