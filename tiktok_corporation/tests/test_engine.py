@@ -304,6 +304,11 @@ class TaskEngineTests(unittest.TestCase):
         self.assertIn("ffmpeg", report["binaries"])
         self.assertIn("edge_tts", report["python_modules"])
         self.assertIn("vipocket_tts_ready", report)
+        self.assertEqual(
+            report["voice_synthesis_ready"],
+            report["vipocket_tts_ready"] or report["donglao_tts_ready"],
+        )
+        self.assertIn("detected_but_unintegrated_voice_tools", report)
         self.assertIn("phonemizer_cli", report["vipocket_prerequisites"])
         self.assertIn("rust_toolchain", report["vipocket_prerequisites"])
         self.assertIn("onnxruntime", report["vipocket_prerequisites"])
