@@ -370,7 +370,7 @@ footer{padding:22px 28px;font-size:10px;letter-spacing:.04em}
  <p class="muted">Chọn 1–8 video MP4, tối đa 120 MB tổng cộng, và một tệp thuyết minh WAV tối đa 15 MB. Hệ thống ghép thành MP4 dọc 1080×1920. Không yêu cầu giấy tờ quyền ở bước dựng; bản dựng vẫn là bản nháp riêng tư và không tự cấp quyền đăng lại.</p>
  <label for="pipeline-topic">Chủ đề video</label><input id="pipeline-topic" type="text" maxlength="300" placeholder="Nhập chủ đề nội dung..." style="width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:inherit">
  <label for="media-videos">Các đoạn video MP4 (1–8 tệp)</label><input id="media-videos" type="file" accept="video/mp4" multiple>
- <label for="media-audio">Tệp thuyết minh WAV</label><input id="media-audio" type="file" accept="audio/wav">
+ <label for="media-audio">Tệp thuyết minh WAV (nếu không dùng Piper)</label><input id="media-audio" type="file" accept="audio/wav" onchange="generatedAudioAssetId='';sessionStorage.removeItem('bqi_generated_audio_asset_id')">
  <progress id="media-upload-progress" class="upload-progress" max="100" value="0"></progress>
  <button id="render-media" onclick="runMediaRender()">▶ GHÉP VIDEO</button>
  <p id="media-message" class="muted">Chưa có tác vụ sản xuất video.</p>
@@ -394,6 +394,7 @@ footer{padding:22px 28px;font-size:10px;letter-spacing:.04em}
  <button id="tts-generate" onclick="runVietnameseTTS()">▶ TẠO GIỌNG ĐỌC</button>
  <p id="tts-message" class="muted">Chưa có tác vụ TTS.</p>
  <div id="tts-job-status"></div>
+ <p class="muted">Khi WAV tạo xong, có thể chuyển thẳng sang dây chuyền dựng video mà không cần tải tệp về máy.</p>
 </section>
 <div class="section-title" id="account">06 / Kết nối TikTok</div>
 <section class="exec media-panel">
@@ -454,6 +455,7 @@ let activeBatch=JSON.parse(sessionStorage.getItem('bqi_active_batch')||'[]');
 let activeBatchId=sessionStorage.getItem('bqi_active_batch_id')||'';
 let mediaJobId=sessionStorage.getItem('bqi_media_job_id')||'';
 let ttsJobId=sessionStorage.getItem('bqi_tts_job_id')||'';
+let generatedAudioAssetId=sessionStorage.getItem('bqi_generated_audio_asset_id')||'';
 let tiktokUploadJobId=sessionStorage.getItem('bqi_tiktok_upload_job_id')||'';
 let latestJobs=[];let tiktokConnected=false;
 let mediaPreviewUrl='';let mediaPreviewJob='';
@@ -489,9 +491,10 @@ async function runMediaRender(){
  if(!sessionToken){document.querySelector('details').open=true;message.textContent='Hãy kết nối quản trị trước khi tải tệp.';return}
  const clips=[...document.getElementById('media-videos').files],audio=document.getElementById('media-audio').files[0];
  if(clips.length<1||clips.length>8){message.textContent='Cần chọn từ 1 đến 8 video MP4.';return}
- if(!audio||audio.type!=='audio/wav'){message.textContent='Cần chọn một tệp thuyết minh WAV.';return}
+ if(!audio&&!generatedAudioAssetId){message.textContent='Hãy tạo giọng đọc Piper hoặc chọn một tệp WAV.';return}
+ if(audio&&audio.type!=='audio/wav'){message.textContent='Chỉ chấp nhận tệp thuyết minh WAV.';return}
  if(clips.some(x=>x.type!=='video/mp4')){message.textContent='Chỉ chấp nhận video MP4.';return}
- if(clips.reduce((sum,x)=>sum+x.size,0)>120*1024*1024||clips.some(x=>x.size>50*1024*1024)||audio.size>15*1024*1024){message.textContent='Vượt giới hạn dung lượng: video tổng 120 MB, mỗi clip 50 MB, WAV 15 MB.';return}
+ if(clips.reduce((sum,x)=>sum+x.size,0)>120*1024*1024||clips.some(x=>x.size>50*1024*1024)||(audio&&audio.size>15*1024*1024)){message.textContent='Vượt giới hạn dung lượng: video tổng 120 MB, mỗi clip 50 MB, WAV 15 MB.';return}
  button.disabled=true;
  try{
   const progress=document.getElementById('media-upload-progress');progress.value=0;
@@ -500,8 +503,10 @@ async function runMediaRender(){
    message.textContent='Đang tải video '+(i+1)+'/'+clips.length+'…';
    const data=await uploadMediaAsset('/api/assets/video',clips[i],'video/mp4','Video '+(i+1)+'/'+clips.length+' đang tải');ids.push(data.asset_id);
   }
-  progress.value=0;message.textContent='Đang tải tệp thuyết minh…';
-  const audioData=await uploadMediaAsset('/api/assets/audio',audio,'audio/wav','Thuyết minh đang tải');
+  progress.value=0;
+  let audioData;
+  if(generatedAudioAssetId){message.textContent='Đang sử dụng giọng đọc Piper đã tạo…';audioData={asset_id:generatedAudioAssetId};}
+  else{message.textContent='Đang tải tệp thuyết minh…';audioData=await uploadMediaAsset('/api/assets/audio',audio,'audio/wav','Thuyết minh đang tải');}
   progress.value=100;
   const topic=document.getElementById('pipeline-topic').value.trim();
   if(!topic)throw new Error('Vui lòng nhập chủ đề video trước khi chạy dây chuyền.');
@@ -552,6 +557,7 @@ async function runVietnameseTTS(){
  const message=document.getElementById('tts-message'),button=document.getElementById('tts-generate');
  if(!sessionToken){document.querySelector('details').open=true;message.textContent='Hãy kết nối quản trị trước khi tạo giọng đọc.';return}
  if(!text||text.length>4000){message.textContent='Nhập lời dẫn từ 1 đến 4.000 ký tự.';return}
+ generatedAudioAssetId='';sessionStorage.removeItem('bqi_generated_audio_asset_id');
  button.disabled=true;message.textContent='Đang gửi tác vụ tổng hợp giọng đọc…';
  try{
   const response=await fetch('/api/jobs',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:JSON.stringify({kind:'tts_render_piper',payload:{text,speaker_id:Number(voice)}})});
@@ -559,6 +565,20 @@ async function runVietnameseTTS(){
   ttsJobId=job.id;sessionStorage.setItem('bqi_tts_job_id',ttsJobId);message.textContent='Đã nhận tác vụ '+ttsJobId+'. Đang xử lý.';await refreshOps();
  }catch(e){message.textContent='Không thể tạo giọng đọc: '+e.message}
  finally{button.disabled=false}
+}
+async function useTTSAudioForPipeline(){
+ if(!ttsJobId||!sessionToken)return;
+ const message=document.getElementById('tts-message');
+ message.textContent='Đang chuyển WAV từ Piper sang dây chuyền dựng video…';
+ try{
+  const response=await fetch('/api/assets/audio/from-tts',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:JSON.stringify({job_id:ttsJobId})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||'tts_audio_transfer_failed');
+  generatedAudioAssetId=data.asset_id;sessionStorage.setItem('bqi_generated_audio_asset_id',generatedAudioAssetId);
+  document.getElementById('media-audio').value='';
+  message.textContent='Đã nối giọng đọc vào Studio. Chọn các video MP4, nhập chủ đề và bấm GHÉP VIDEO.';
+  document.getElementById('media-message').textContent='Đã nhận WAV từ Piper; không cần tải tệp WAV về điện thoại.';
+  document.getElementById('voice').scrollIntoView({behavior:'smooth',block:'center'});
+ }catch(e){message.textContent='Không thể chuyển WAV: '+e.message;}
 }
 async function downloadTTSAudio(){
  if(!ttsJobId||!sessionToken)return;
@@ -635,7 +655,7 @@ async function connectTikTok(){
  finally{button.disabled=false}
 }
 async function refreshOps(){try{await refreshTtsStatus();if(!sessionToken){document.getElementById('connection-status').textContent='CHƯA KẾT NỐI';return}const authHeaders={'Authorization':'Bearer '+sessionToken};const [jobsResponse,schedulerResponse,tiktokResponse]=await Promise.all([fetch('/api/jobs',{headers:authHeaders}),fetch('/api/scheduler-status'),fetch('/api/tiktok/status',{headers:authHeaders})]);if(!jobsResponse.ok)throw new Error('Mã quản trị không hợp lệ');const jobs=await jobsResponse.json(),scheduler=await schedulerResponse.json(),tiktok=await tiktokResponse.json();latestJobs=jobs;tiktokConnected=!!tiktok.connected;refreshTikTokUploadOptions();const recentUpload=tiktokUploadJobId?jobs.find(j=>j.id===tiktokUploadJobId):jobs.find(j=>j.kind==='tiktok_upload_draft');if(recentUpload){if(!tiktokUploadJobId){tiktokUploadJobId=recentUpload.id;sessionStorage.setItem('bqi_tiktok_upload_job_id',tiktokUploadJobId)}const r=recentUpload.result||{};document.getElementById('tiktok-upload-job-status').textContent=recentUpload.status==='failed'?(r.publish_id?'Upload đã gián đoạn; kiểm tra trạng thái TikTok trước khi thử lại.':'Tác vụ thất bại: '+(recentUpload.error||'Không rõ nguyên nhân')):recentUpload.status==='completed'?'TikTok: '+(r.tiktok_status||r.status||'Đã xử lý')+' · '+(r.next_step||'Kiểm tra Hộp thư TikTok.'):'Tác vụ '+recentUpload.id+' · '+(statusNames[recentUpload.status]||recentUpload.status);document.getElementById('tiktok-upload-refresh').disabled=!(recentUpload.result?.publish_id&&['failed','completed'].includes(recentUpload.status))}else{document.getElementById('tiktok-upload-refresh').disabled=true}document.getElementById('connection-status').textContent='ĐÃ KẾT NỐI';document.getElementById('tiktok-status').textContent=tiktok.connected?'ĐÃ KẾT NỐI · open_id '+safeText(tiktok.open_id||'')+' · Quyền: '+safeText(tiktok.granted_scopes.join(', ')):'CHƯA KẾT NỐI TÀI KHOẢN TIKTOK';document.getElementById('tiktok-connect').disabled=!tiktok.configured||tiktok.connected;document.getElementById('tiktok-setup-note').textContent=tiktok.configured?(tiktok.connected?'Tài khoản đã liên kết. Quy trình hiện chỉ cho phép tải bản nháp.':'Sẵn sàng mở TikTok để cấp quyền.'):'Thiếu cấu hình Developer App: '+tiktok.missing.join(', ')+' · Đăng ký Redirect URI: '+tiktok.redirect_uri;renderStudioPanels(jobs,scheduler,tiktok);await refreshReadiness();const ttsJob=ttsJobId?jobs.find(j=>j.id===ttsJobId):null;
- document.getElementById('tts-job-status').innerHTML=ttsJob?'<p><b>'+safeText(taskNames[ttsJob.kind]||ttsJob.kind)+'</b> · '+safeText(statusNames[ttsJob.status]||ttsJob.status)+'</p>'+(ttsJob.status==='completed'?'<button onclick="downloadTTSAudio()">TẢI THUYẾT MINH WAV</button>':'')+(ttsJob.error?'<p class="muted">'+safeText(ttsJob.error)+'</p>':''):'<p class="muted">Chưa có tác vụ tạo giọng đọc.</p>';
+ document.getElementById('tts-job-status').innerHTML=ttsJob?'<p><b>'+safeText(taskNames[ttsJob.kind]||ttsJob.kind)+'</b> · '+safeText(statusNames[ttsJob.status]||ttsJob.status)+'</p>'+(ttsJob.status==='completed'?'<button onclick="useTTSAudioForPipeline()">DÙNG GIỌNG ĐỌC CHO VIDEO</button> <button onclick="downloadTTSAudio()">TẢI WAV</button>':'')+(ttsJob.error?'<p class="muted">'+safeText(ttsJob.error)+'</p>':''):'<p class="muted">Chưa có tác vụ tạo giọng đọc.</p>';
  const mediaJob=mediaJobId?jobs.find(j=>j.id===mediaJobId):null;
  if(mediaJob){
  const stage=mediaJob.status==='queued'?1:mediaJob.status==='running'?2:mediaJob.status==='completed'?4:0;
@@ -820,6 +840,33 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"publish_id": publish_id, **status}); return
             except (ValueError, RuntimeError, json.JSONDecodeError) as exc:
                 self.send_json(409, {"error": str(exc)}); return
+        if path == "/api/assets/audio/from-tts":
+            try:
+                length = min(int(self.headers.get("Content-Length", "0")), 4096)
+                payload = json.loads(self.rfile.read(length) or b"{}")
+                job_id = str(payload.get("job_id", ""))
+                if not re.fullmatch(r"[a-f0-9]{12}", job_id):
+                    self.send_json(400, {"error": "invalid_tts_job_id"}); return
+                job = STORE.get(job_id)
+                if not job or job.get("kind") != "tts_render_piper" or job.get("status") != "completed":
+                    self.send_json(409, {"error": "completed_piper_tts_job_required"}); return
+                source_root = (MEDIA_ROOT / "tts").resolve()
+                source = (source_root / (job_id + ".wav")).resolve()
+                if source.parent != source_root or not source.is_file() or source.stat().st_size <= 44 or source.stat().st_size > 15 * 1024 * 1024:
+                    self.send_json(409, {"error": "generated_wav_unavailable_or_invalid_size"}); return
+                with source.open("rb") as handle:
+                    header = handle.read(12)
+                if header[:4] != b"RIFF" or header[8:12] != b"WAVE":
+                    self.send_json(409, {"error": "generated_file_is_not_wav"}); return
+                asset_id = uuid.uuid4().hex[:24]
+                target = (MEDIA_ROOT / (asset_id + ".wav")).resolve()
+                if target.parent != MEDIA_ROOT.resolve():
+                    self.send_json(400, {"error": "invalid_audio_asset_path"}); return
+                from shutil import copyfile
+                copyfile(source, target)
+                self.send_json(201, {"asset_id": asset_id, "kind": "audio", "size_bytes": target.stat().st_size, "source": "completed_piper_tts", "temporary_storage": True}); return
+            except (ValueError, json.JSONDecodeError) as exc:
+                self.send_json(400, {"error": str(exc)}); return
         if path.startswith("/api/assets/"):
             kind = path.rsplit("/", 1)[-1]
             limits = {"video": 50 * 1024 * 1024, "audio": 15 * 1024 * 1024}
