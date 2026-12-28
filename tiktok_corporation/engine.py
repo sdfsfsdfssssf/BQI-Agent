@@ -19,6 +19,7 @@ from media_pipeline import render_vertical_video, inspect_rendered_video
 from tts_provider import synthesize_vipocket
 from donglao_tts_provider import synthesize_donglao
 from vieneu_tts_provider import synthesize_vieneu
+from piper_tts_provider import status as piper_remote_status, synthesize_piper
 
 ROOT = Path(__file__).resolve().parent
 logger = logging.getLogger("bqi.worker")
@@ -95,8 +96,10 @@ def media_runtime_capabilities():
         "runtime_versions": runtime_versions,
         "memory": memory,
         "video_render_ready": ready,
-        "voice_synthesis_ready": bool(vipocket_ready or donglao_ready or vieneu_ready),
-        "voice_synthesis_adapters": {"vipocket": vipocket_ready, "donglao": donglao_ready, "vieneu": vieneu_ready},
+        "voice_synthesis_ready": bool(vipocket_ready or donglao_ready or vieneu_ready or piper_remote_status()["configured"]),
+        "voice_synthesis_adapters": {"vipocket": vipocket_ready, "donglao": donglao_ready, "vieneu": vieneu_ready, "piper_remote": piper_remote_status()["configured"]},
+        "piper_remote_tts_configured": piper_remote_status()["configured"],
+        "piper_remote_tts": piper_remote_status(),
         "vieneu_tts_ready": vieneu_ready,
         "vieneu_prerequisites": vieneu_prerequisites,
         "vieneu_min_memory_bytes": vieneu_min_memory,
@@ -176,7 +179,7 @@ class JobStore:
         return db
 
     def enqueue(self, kind, payload):
-        if kind not in {"system_audit", "department_report", "ai_task", "trend_research", "trend_to_editorial", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report", "content_pipeline", "video_render", "tts_render", "tts_render_donglao", "tts_render_vieneu"}:
+        if kind not in {"system_audit", "department_report", "ai_task", "trend_research", "trend_to_editorial", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report", "content_pipeline", "video_render", "tts_render", "tts_render_donglao", "tts_render_vieneu", "tts_render_piper"}:
             raise ValueError("unsupported_task_type")
         job_id = uuid.uuid4().hex[:12]
         stamp = now()
@@ -541,6 +544,8 @@ def execute(job):
         return synthesize_donglao(job["payload"].get("text", ""), job["id"], job["payload"].get("voice_id"))
     if job["kind"] == "tts_render_vieneu":
         return synthesize_vieneu(job["payload"].get("text", ""), job["id"], job["payload"].get("voice_id", "Kim Thanh"))
+    if job["kind"] == "tts_render_piper":
+        return synthesize_piper(job["payload"].get("text", ""), job["id"], job["payload"].get("speaker_id", 0))
     if job["kind"] == "ai_task":
         payload = job["payload"]
         return {"agent_id": payload.get("agent_id", "ceo"), "text": ai_complete(
