@@ -1,6 +1,7 @@
 from __future__ import annotations
 import json
 import os
+import re
 import logging
 import shutil
 import subprocess
@@ -411,6 +412,60 @@ def build_narration_drafts(topic, source_facts=None):
         "publication_status":"draft_only_not_scheduled",
         "note":"Bản thảo có cấu trúc để biên tập; chưa phải kịch bản được xác minh hoặc video hoàn chỉnh."
     }
+
+
+def export_content_srt(job, format_key="short"):
+    """Export scene voiceovers as a UTF-8 SubRip subtitle draft."""
+    if format_key not in ("short", "long"):
+        raise ValueError("subtitle_format_invalid")
+    result = job.get("result") or {}
+    brief = result.get("editorial_brief", result)
+    if not isinstance(brief, dict) or brief.get("status") != "draft_ready":
+        raise ValueError("editorial_draft_not_available")
+    item = (brief.get("separate_formats") or {}).get(format_key) or {}
+    scenes = item.get("scenes") or []
+    if not scenes:
+        raise ValueError("subtitle_scenes_not_available")
+
+    def to_milliseconds(value):
+        parts = value.strip().split(":")
+        if len(parts) != 2 or not all(part.isdigit() for part in parts):
+            raise ValueError("subtitle_timestamp_invalid")
+        minutes, seconds = (int(part) for part in parts)
+        if seconds > 59:
+            raise ValueError("subtitle_timestamp_invalid")
+        return (minutes * 60 + seconds) * 1000
+
+    cues = []
+    previous_end = 0
+    for scene in scenes:
+        raw_time = str(scene.get("time", ""))
+        match = re.fullmatch(r"\s*(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})\s*", raw_time)
+        if not match:
+            raise ValueError("subtitle_timestamp_invalid")
+        start_ms, end_ms = map(to_milliseconds, match.groups())
+        if start_ms < previous_end or end_ms <= start_ms:
+            raise ValueError("subtitle_timeline_invalid")
+        previous_end = end_ms
+        narration = str(scene.get("voiceover", "")).strip()
+        if not narration or (narration.startswith("[") and narration.endswith("]")):
+            continue
+        cues.append((start_ms, end_ms, narration))
+
+    if not cues:
+        raise ValueError("subtitle_narration_not_available")
+
+    def stamp(milliseconds):
+        hours, remainder = divmod(milliseconds, 3_600_000)
+        minutes, remainder = divmod(remainder, 60_000)
+        seconds, millis = divmod(remainder, 1000)
+        return f"{hours:02d}:{minutes:02d}:{seconds:02d},{millis:03d}"
+
+    blocks = [
+        f"{index}\n{stamp(start)} --> {stamp(end)}\n{text}"
+        for index, (start, end, text) in enumerate(cues, 1)
+    ]
+    return "\n\n".join(blocks) + "\n"
 
 
 def export_content_markdown(job):
