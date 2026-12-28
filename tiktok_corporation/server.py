@@ -10,6 +10,7 @@ from ai_provider import status as ai_status
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from media_pipeline import MEDIA_ROOT, OUTPUT_ROOT
+from piper_tts_provider import synthesize_piper
 
 ROOT = Path(__file__).resolve().parent
 CHARTER = json.loads((ROOT / "company.json").read_text(encoding="utf-8"))
@@ -382,7 +383,38 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         print("http", self.address_string(), fmt % args, flush=True)
 
+def run_optional_piper_remote_selftest():
+    """Perform one opt-in server-to-server WAV check without blocking app availability."""
+    if os.environ.get("BQI_PIPER_REMOTE_SELFTEST_ON_START", "").strip().lower() not in {"1", "true", "yes"}:
+        return
+    job_id = uuid.uuid4().hex[:12]
+    output_path = None
+    try:
+        result = synthesize_piper(
+            "Xin chào, đây là kiểm tra kết nối giọng đọc BQI.P11.",
+            job_id,
+            4,
+        )
+        output_path = Path(result["audio_path"])
+        size = output_path.stat().st_size
+        print(
+            "PIPER_REMOTE_SELFTEST_PASS "
+            f"voice={result.get('voice_name')} duration_seconds={result.get('duration_seconds')} "
+            f"output_bytes={size}",
+            flush=True,
+        )
+    except Exception as exc:
+        print(f"PIPER_REMOTE_SELFTEST_FAILED error={type(exc).__name__}:{str(exc)[:120]}", flush=True)
+    finally:
+        if output_path is not None:
+            try:
+                output_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
 if __name__ == "__main__":
+    run_optional_piper_remote_selftest()
     WORKER.start()
     SCHEDULER.start()
     print(f"BQI.P11 TikTok task orchestrator listening on 0.0.0.0:{PORT}", flush=True)
