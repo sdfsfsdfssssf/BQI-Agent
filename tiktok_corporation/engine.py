@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from ai_provider import complete as ai_complete
 from research import discover_trends
-from media_pipeline import render_vertical_video, inspect_rendered_video
+from media_pipeline import OUTPUT_ROOT, render_vertical_video, inspect_rendered_video
 from tts_provider import synthesize_vipocket
 from donglao_tts_provider import synthesize_donglao
 from vieneu_tts_provider import synthesize_vieneu
@@ -188,7 +188,7 @@ class JobStore:
         return db
 
     def enqueue(self, kind, payload):
-        if kind not in {"system_audit", "department_report", "ai_task", "trend_research", "trend_to_editorial", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report", "content_pipeline", "video_render", "tts_render", "tts_render_donglao", "tts_render_vieneu", "tts_render_piper"}:
+        if kind not in {"system_audit", "department_report", "ai_task", "trend_research", "trend_to_editorial", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report", "content_pipeline", "video_render", "tts_render", "tts_render_donglao", "tts_render_vieneu", "tts_render_piper", "tiktok_upload_draft"}:
             raise ValueError("unsupported_task_type")
         job_id = uuid.uuid4().hex[:12]
         stamp = now()
@@ -201,10 +201,14 @@ class JobStore:
         """Requeue jobs left running after a process restart, preserving retry limits."""
         stamp = now()
         with LOCK, self.connect() as db:
-            rows = db.execute("SELECT id,attempts,max_attempts FROM jobs WHERE status='running'").fetchall()
+            rows = db.execute("SELECT id,kind,attempts,max_attempts FROM jobs WHERE status='running'").fetchall()
             recovered = 0
             for row in rows:
-                if row["attempts"] < row["max_attempts"]:
+                if row["kind"] == "tiktok_upload_draft":
+                    # An external upload may already have reached TikTok. Never replay it blindly.
+                    db.execute("UPDATE jobs SET status='failed',error=?,updated_at=? WHERE id=?",
+                               ("Upload interrupted; check the saved TikTok publish ID before any retry.", stamp, row["id"]))
+                elif row["attempts"] < row["max_attempts"]:
                     db.execute("UPDATE jobs SET status='queued',error=?,updated_at=? WHERE id=?",
                                ("Recovered after worker restart; retry pending.", stamp, row["id"]))
                 else:
@@ -289,6 +293,18 @@ class JobStore:
             rows = db.execute("SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?", (min(max(int(limit),1),100),)).fetchall()
         return [self.serialize(row) for row in rows]
 
+    def find_tiktok_upload_for_render(self, render_job_id):
+        # Inspect the complete upload history, not just the dashboard's latest 100 jobs.
+        with self.connect() as db:
+            rows = db.execute("SELECT * FROM jobs WHERE kind='tiktok_upload_draft' ORDER BY created_at DESC").fetchall()
+        for row in rows:
+            item = self.serialize(row)
+            if (item.get("payload") or {}).get("render_job_id") == render_job_id:
+                # Never create a second upload for the same render, even if the first
+                # attempt failed before its publish ID could be persisted.
+                return item
+        return None
+
     def schedule_diagnostics(self, limit=10):
         """Return safe aggregate queue and schedule metadata; never expose task payloads."""
         with self.connect() as db:
@@ -364,13 +380,20 @@ class JobStore:
             db.execute("UPDATE jobs SET status='completed',result=?,error=NULL,updated_at=? WHERE id=?",
                        (json.dumps(result, ensure_ascii=False), now(), job_id))
 
-    def fail(self, job):
-        """Retry transient provider/network failures with enough time for recovery."""
+    def finish_failed(self, job_id, result, error="External upload interrupted; check remote status before retrying."):
+        with LOCK, self.connect() as db:
+            db.execute("UPDATE jobs SET status='failed',result=?,error=?,updated_at=? WHERE id=?",
+                       (json.dumps(result, ensure_ascii=False), str(error)[:240], now(), job_id))
+
+    def update_result(self, job_id, result, status=None):
+        with LOCK, self.connect() as db:
+            db.execute("UPDATE jobs SET result=?,status=COALESCE(?,status),updated_at=? WHERE id=?",
+                       (json.dumps(result, ensure_ascii=False), status, now(), job_id))
+
+    def fail(self, job, allow_retry=True):
+        """Retry transient failures, but never blindly retry external TikTok uploads."""
         attempts = job["attempts"]
-        status = "queued" if attempts < job["max_attempts"] else "failed"
-        # AI provider 503s and short network interruptions are transient. The
-        # previous 2s/4s delays retried too quickly while an upstream outage
-        # was still active. Keep the existing three-attempt cap, but back off.
+        status = "queued" if allow_retry and attempts < job["max_attempts"] else "failed"
         retry_delays = (10, 30, 60)
         delay = retry_delays[min(max(attempts - 1, 0), len(retry_delays) - 1)]
         with LOCK, self.connect() as db:
@@ -684,7 +707,7 @@ def export_trend_editorial_markdown(job):
     return "\n".join(lines) + "\n"
 
 
-def execute(job):
+def execute(job, store=None):
     if job["kind"] == "video_render":
         return render_vertical_video(job["payload"], job["id"])
     if job["kind"] == "tts_render":
@@ -695,6 +718,29 @@ def execute(job):
         return synthesize_vieneu(job["payload"].get("text", ""), job["id"], job["payload"].get("voice_id", "Kim Thanh"))
     if job["kind"] == "tts_render_piper":
         return synthesize_piper(job["payload"].get("text", ""), job["id"], job["payload"].get("speaker_id", 0))
+    if job["kind"] == "tiktok_upload_draft":
+        payload = job["payload"]
+        if store is None:
+            raise RuntimeError("tiktok_store_required")
+        if payload.get("user_confirmed_draft_upload") is not True or payload.get("quality_review_passed") is not True:
+            raise RuntimeError("tiktok_upload_approval_required")
+        video_path = Path(str(payload.get("video_path", ""))).resolve()
+        if video_path.parent != OUTPUT_ROOT.resolve() or video_path.suffix.lower() != ".mp4" or not video_path.is_file():
+            raise ValueError("tiktok_rendered_mp4_required")
+        from tiktok_oauth import get_valid_access_token
+        from tiktok_posting import upload_video_as_draft
+        access_token = get_valid_access_token(store)
+        def persist_upload_init(publish_id, video_size, chunk_count):
+            store.update_result(job["id"], {
+                "status": "upload_initialized",
+                "publish_id": publish_id,
+                "tiktok_status": "PROCESSING_UPLOAD",
+                "video_size_bytes": video_size,
+                "chunk_count": chunk_count,
+                "posting_mode": "draft_upload_only",
+                "publicly_posted": False,
+            })
+        return upload_video_as_draft(video_path, access_token, on_initialized=persist_upload_init)
     if job["kind"] == "ai_task":
         payload = job["payload"]
         return {"agent_id": payload.get("agent_id", "ceo"), "text": ai_complete(
@@ -850,13 +896,17 @@ class Worker(threading.Thread):
                 self.stop_event.wait(2)
                 continue
             try:
-                result = execute(job)
-                self.store.finish(job["id"], result)
-                logger.info("task_completed id=%s kind=%s attempt=%s", job["id"], job["kind"], job["attempts"])
+                result = execute(job, self.store)
+                if job["kind"] == "tiktok_upload_draft" and isinstance(result, dict) and result.get("status") == "draft_upload_transfer_failed":
+                    self.store.finish_failed(job["id"], result, "TikTok upload transfer interrupted; check remote status before retrying.")
+                    logger.warning("task_partial_failure id=%s kind=%s publish_id=%s", job["id"], job["kind"], result.get("publish_id"))
+                else:
+                    self.store.finish(job["id"], result)
+                    logger.info("task_completed id=%s kind=%s attempt=%s", job["id"], job["kind"], job["attempts"])
             except Exception as exc:
                 # Log only sanitized exception text; never log prompts, API keys, or provider bodies.
                 logger.error("task_failed id=%s kind=%s attempt=%s reason=%s", job["id"], job["kind"], job["attempts"], str(exc)[:160])
-                self.store.fail(job)
+                self.store.fail(job, allow_retry=job["kind"] != "tiktok_upload_draft")
 
 
 class DailyScheduler(threading.Thread):

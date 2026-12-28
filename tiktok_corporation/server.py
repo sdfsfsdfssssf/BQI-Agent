@@ -380,6 +380,15 @@ footer{padding:22px 28px;font-size:10px;letter-spacing:.04em}
  <button id="tiktok-connect" onclick="connectTikTok()" disabled>↗ KẾT NỐI TIKTOK</button>
  <p class="muted">Chế độ ban đầu chỉ tải video lên hộp thư TikTok dưới dạng bản nháp. Không tự đăng công khai. Quyền đăng trực tiếp cần được TikTok phê duyệt riêng.</p>
  <p><a href="https://developers.tiktok.com/" target="_blank" rel="noopener noreferrer">Mở TikTok for Developers</a> · Thêm sản phẩm Content Posting API và đăng ký đúng Redirect URI hiển thị ở trên.</p>
+ <hr><h4>Gửi video đã qua CQO lên TikTok dưới dạng bản nháp</h4>
+ <label for="tiktok-render-job">Video MP4 đã dựng</label>
+ <select id="tiktok-render-job" onchange="refreshTikTokUploadOptions()" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:inherit"><option value="">Chọn video MP4 đã dựng…</option></select>
+ <label for="tiktok-quality-job">Kết quả kiểm định CQO</label>
+ <select id="tiktok-quality-job" onchange="updateTikTokUploadButton()" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:inherit"><option value="">Chọn kiểm định CQO đạt…</option></select>
+ <button id="tiktok-upload" onclick="uploadTikTokDraft()" disabled>↗ GỬI LÊN TIKTOK DẠNG BẢN NHÁP</button>
+ <p id="tiktok-upload-job-status" class="muted">Chỉ gửi sau khi xác nhận. Không tự đăng công khai.</p>
+ <button id="tiktok-upload-refresh" onclick="refreshTikTokUploadStatus()" disabled>CẬP NHẬT TRẠNG THÁI UPLOAD</button>
+ <p class="muted">Yêu cầu video MP4 đã render, CQO đạt, tài khoản được cấp quyền video.upload và xác nhận riêng cho từng lần gửi. Sau đó mở Hộp thư TikTok để tự hoàn tất bản nháp.</p>
 </section><div class="section-title" id="research">07 / Trung tâm nghiên cứu xu hướng</div>
 <section class="workspace-panel" id="research-panel">
  <div class="panel-heading"><div><span class="eyebrow">CRO · MARKET INTELLIGENCE</span><h2>Trend Intelligence</h2><p class="muted">Theo dõi tín hiệu nghiên cứu, nguồn tham khảo và trạng thái kiểm chứng.</p></div><span class="panel-icon">⌁</span></div>
@@ -408,8 +417,10 @@ let activeBatch=JSON.parse(sessionStorage.getItem('bqi_active_batch')||'[]');
 let activeBatchId=sessionStorage.getItem('bqi_active_batch_id')||'';
 let mediaJobId=sessionStorage.getItem('bqi_media_job_id')||'';
 let ttsJobId=sessionStorage.getItem('bqi_tts_job_id')||'';
+let tiktokUploadJobId=sessionStorage.getItem('bqi_tiktok_upload_job_id')||'';
+let latestJobs=[];let tiktokConnected=false;
 let mediaPreviewUrl='';let mediaPreviewJob='';
-const taskNames={tts_render_piper:'Tạo thuyết minh Piper',tts_render_vieneu:'Tạo thuyết minh VieNeu',system_audit:'Kiểm tra hệ thống',trend_to_editorial:'Nghiên cứu xu hướng và tạo bản thảo',department_report:'Báo cáo phòng ban',video_render:'Ghép video và thuyết minh'};
+const taskNames={tiktok_upload_draft:'Gửi bản nháp TikTok',tts_render_piper:'Tạo thuyết minh Piper',tts_render_vieneu:'Tạo thuyết minh VieNeu',system_audit:'Kiểm tra hệ thống',trend_to_editorial:'Nghiên cứu xu hướng và tạo bản thảo',department_report:'Báo cáo phòng ban',video_render:'Ghép video và thuyết minh'};
 const statusNames={queued:'Đang chờ',running:'Đang xử lý',completed:'Hoàn thành',failed:'Thất bại'};
 function safeText(v){const n=document.createElement('span');n.textContent=String(v??'');return n.innerHTML}
 function saveAccess(){const value=document.getElementById('admin-token').value.trim();if(!value){document.getElementById('setup-message').textContent='Vui lòng nhập mã quản trị.';return}sessionToken=value;sessionStorage.setItem('bqi_admin_token',value);document.getElementById('admin-token').value='';document.getElementById('setup-message').textContent='Đã lưu kết nối trong phiên này.';refreshOps()}
@@ -527,6 +538,51 @@ async function refreshTtsStatus(){
  document.getElementById('tts-runtime-status').textContent=(capability.piper_remote_tts_configured?'Piper v3 đã cấu hình trên dịch vụ riêng. Lần đầu có thể cần chờ máy chủ thức dậy.':ready?'VieNeu đã sẵn sàng để tạo WAV.':'TTS đang khóa an toàn: '+blockers.join(' · '))+' · RAM ứng dụng chính: '+memoryLabel;
  document.getElementById('tts-generate').disabled=!ready;
 }
+function updateTikTokUploadButton(){
+ const renderId=document.getElementById('tiktok-render-job').value;
+ const qualityId=document.getElementById('tiktok-quality-job').value;
+ document.getElementById('tiktok-upload').disabled=!(tiktokConnected&&renderId&&qualityId);
+}
+function refreshTikTokUploadOptions(){
+ const render=document.getElementById('tiktok-render-job'),quality=document.getElementById('tiktok-quality-job');
+ const oldRender=render.value,oldQuality=quality.value;
+ const renderJobs=latestJobs.filter(j=>j.kind==='video_render'&&j.status==='completed'&&j.result?.video_path);
+ render.innerHTML='<option value="">Chọn video MP4 đã dựng…</option>'+renderJobs.map(j=>'<option value="'+safeText(j.id)+'">'+safeText(j.id)+' · '+safeText(j.result?.file_size_bytes||'')+' bytes</option>').join('');
+ if(renderJobs.some(j=>j.id===oldRender))render.value=oldRender;
+ const qualityJobs=latestJobs.filter(j=>j.kind==='quality_review'&&j.status==='completed'&&j.result?.publishable===true&&j.payload?.render_job_id===render.value);
+ quality.innerHTML='<option value="">Chọn kiểm định CQO đạt…</option>'+qualityJobs.map(j=>'<option value="'+safeText(j.id)+'">'+safeText(j.id)+' · CQO PASS</option>').join('');
+ if(qualityJobs.some(j=>j.id===oldQuality))quality.value=oldQuality;
+ updateTikTokUploadButton();
+}
+async function uploadTikTokDraft(){
+ const renderId=document.getElementById('tiktok-render-job').value,qualityId=document.getElementById('tiktok-quality-job').value;
+ if(!renderId||!qualityId||!tiktokConnected||!sessionToken)return;
+ if(!window.confirm('Xác nhận gửi video đã qua CQO lên TikTok dưới dạng BẢN NHÁP? Video chưa được đăng công khai.'))return;
+ const status=document.getElementById('tiktok-upload-job-status'),button=document.getElementById('tiktok-upload');
+ button.disabled=true;status.textContent='Đang xác minh điều kiện và xếp hàng…';
+ try{
+  const response=await fetch('/api/tiktok/upload-draft',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:JSON.stringify({render_job_id:renderId,quality_review_job_id:qualityId,confirm_draft_upload:true})});
+  const data=await response.json();
+  if(!response.ok){status.textContent='Chưa gửi được: '+(data.error||response.status);return}
+  tiktokUploadJobId=data.id;sessionStorage.setItem('bqi_tiktok_upload_job_id',tiktokUploadJobId);
+  status.textContent='Đã xếp hàng tác vụ '+data.id+'. Đang tải bản nháp…';
+  await refreshOps();
+ }catch(e){status.textContent='Lỗi gửi bản nháp: '+e.message}
+ finally{updateTikTokUploadButton()}
+}
+async function refreshTikTokUploadStatus(){
+ if(!tiktokUploadJobId||!sessionToken)return;
+ const status=document.getElementById('tiktok-upload-job-status'),button=document.getElementById('tiktok-upload-refresh');
+ button.disabled=true;status.textContent='Đang hỏi trạng thái từ TikTok…';
+ try{
+  const response=await fetch('/api/tiktok/upload-status',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:JSON.stringify({job_id:tiktokUploadJobId})});
+  const data=await response.json();
+  if(!response.ok){status.textContent='Chưa lấy được trạng thái: '+(data.error||response.status);return}
+  status.textContent='TikTok: '+data.status+(data.fail_reason?' · '+data.fail_reason:'')+(data.status==='SEND_TO_USER_INBOX'?' · Mở Hộp thư TikTok để hoàn tất bản nháp.':'');
+  await refreshOps();
+ }catch(e){status.textContent='Lỗi kiểm tra trạng thái: '+e.message}
+ finally{button.disabled=false}
+}
 async function connectTikTok(){
  const button=document.getElementById('tiktok-connect'),note=document.getElementById('tiktok-setup-note');
  if(!sessionToken){note.textContent='Hãy đăng nhập quản trị trước khi kết nối TikTok.';return}
@@ -539,7 +595,7 @@ async function connectTikTok(){
  }catch(e){note.textContent='Lỗi khởi tạo OAuth: '+e.message}
  finally{button.disabled=false}
 }
-async function refreshOps(){try{await refreshTtsStatus();if(!sessionToken){document.getElementById('connection-status').textContent='CHƯA KẾT NỐI';return}const authHeaders={'Authorization':'Bearer '+sessionToken};const [jobsResponse,schedulerResponse,tiktokResponse]=await Promise.all([fetch('/api/jobs',{headers:authHeaders}),fetch('/api/scheduler-status'),fetch('/api/tiktok/status',{headers:authHeaders})]);if(!jobsResponse.ok)throw new Error('Mã quản trị không hợp lệ');const jobs=await jobsResponse.json(),scheduler=await schedulerResponse.json(),tiktok=await tiktokResponse.json();document.getElementById('connection-status').textContent='ĐÃ KẾT NỐI';document.getElementById('tiktok-status').textContent=tiktok.connected?'ĐÃ KẾT NỐI · open_id '+safeText(tiktok.open_id||'')+' · Quyền: '+safeText(tiktok.granted_scopes.join(', ')):'CHƯA KẾT NỐI TÀI KHOẢN TIKTOK';document.getElementById('tiktok-connect').disabled=!tiktok.configured||tiktok.connected;document.getElementById('tiktok-setup-note').textContent=tiktok.configured?(tiktok.connected?'Tài khoản đã liên kết. Quy trình hiện chỉ cho phép tải bản nháp.':'Sẵn sàng mở TikTok để cấp quyền.'):'Thiếu cấu hình Developer App: '+tiktok.missing.join(', ')+' · Đăng ký Redirect URI: '+tiktok.redirect_uri;renderStudioPanels(jobs,scheduler,tiktok);const ttsJob=ttsJobId?jobs.find(j=>j.id===ttsJobId):null;
+async function refreshOps(){try{await refreshTtsStatus();if(!sessionToken){document.getElementById('connection-status').textContent='CHƯA KẾT NỐI';return}const authHeaders={'Authorization':'Bearer '+sessionToken};const [jobsResponse,schedulerResponse,tiktokResponse]=await Promise.all([fetch('/api/jobs',{headers:authHeaders}),fetch('/api/scheduler-status'),fetch('/api/tiktok/status',{headers:authHeaders})]);if(!jobsResponse.ok)throw new Error('Mã quản trị không hợp lệ');const jobs=await jobsResponse.json(),scheduler=await schedulerResponse.json(),tiktok=await tiktokResponse.json();latestJobs=jobs;tiktokConnected=!!tiktok.connected;refreshTikTokUploadOptions();const recentUpload=tiktokUploadJobId?jobs.find(j=>j.id===tiktokUploadJobId):jobs.find(j=>j.kind==='tiktok_upload_draft');if(recentUpload){if(!tiktokUploadJobId){tiktokUploadJobId=recentUpload.id;sessionStorage.setItem('bqi_tiktok_upload_job_id',tiktokUploadJobId)}const r=recentUpload.result||{};document.getElementById('tiktok-upload-job-status').textContent=recentUpload.status==='failed'?(r.publish_id?'Upload đã gián đoạn; kiểm tra trạng thái TikTok trước khi thử lại.':'Tác vụ thất bại: '+(recentUpload.error||'Không rõ nguyên nhân')):recentUpload.status==='completed'?'TikTok: '+(r.tiktok_status||r.status||'Đã xử lý')+' · '+(r.next_step||'Kiểm tra Hộp thư TikTok.'):'Tác vụ '+recentUpload.id+' · '+(statusNames[recentUpload.status]||recentUpload.status);document.getElementById('tiktok-upload-refresh').disabled=!(recentUpload.result?.publish_id&&['failed','completed'].includes(recentUpload.status))}else{document.getElementById('tiktok-upload-refresh').disabled=true}document.getElementById('connection-status').textContent='ĐÃ KẾT NỐI';document.getElementById('tiktok-status').textContent=tiktok.connected?'ĐÃ KẾT NỐI · open_id '+safeText(tiktok.open_id||'')+' · Quyền: '+safeText(tiktok.granted_scopes.join(', ')):'CHƯA KẾT NỐI TÀI KHOẢN TIKTOK';document.getElementById('tiktok-connect').disabled=!tiktok.configured||tiktok.connected;document.getElementById('tiktok-setup-note').textContent=tiktok.configured?(tiktok.connected?'Tài khoản đã liên kết. Quy trình hiện chỉ cho phép tải bản nháp.':'Sẵn sàng mở TikTok để cấp quyền.'):'Thiếu cấu hình Developer App: '+tiktok.missing.join(', ')+' · Đăng ký Redirect URI: '+tiktok.redirect_uri;renderStudioPanels(jobs,scheduler,tiktok);const ttsJob=ttsJobId?jobs.find(j=>j.id===ttsJobId):null;
  document.getElementById('tts-job-status').innerHTML=ttsJob?'<p><b>'+safeText(taskNames[ttsJob.kind]||ttsJob.kind)+'</b> · '+safeText(statusNames[ttsJob.status]||ttsJob.status)+'</p>'+(ttsJob.status==='completed'?'<button onclick="downloadTTSAudio()">TẢI THUYẾT MINH WAV</button>':'')+(ttsJob.error?'<p class="muted">'+safeText(ttsJob.error)+'</p>':''):'<p class="muted">Chưa có tác vụ tạo giọng đọc.</p>';
  const mediaJob=mediaJobId?jobs.find(j=>j.id===mediaJobId):null;
  if(mediaJob){
@@ -625,6 +681,66 @@ class Handler(BaseHTTPRequestHandler):
             state_hash = hashlib.sha256(state.encode("utf-8")).hexdigest()
             STORE.save_tiktok_oauth_state(state_hash, time.time() + 600)
             self.send_json(200, {"authorization_url": tiktok_authorization_url(state), "scopes": config["scopes"], "posting_mode": "draft_upload_only"}); return
+        if path == "/api/tiktok/upload-draft":
+            try:
+                length = min(int(self.headers.get("Content-Length", "0")), 8192)
+                payload = json.loads(self.rfile.read(length) or b"{}")
+                if payload.get("confirm_draft_upload") is not True:
+                    self.send_json(400, {"error": "explicit_draft_upload_confirmation_required"}); return
+                if not STORE.get_tiktok_oauth_tokens():
+                    self.send_json(409, {"error": "tiktok_account_not_connected"}); return
+                render_id = str(payload.get("render_job_id", ""))
+                quality_id = str(payload.get("quality_review_job_id", ""))
+                render_job = STORE.get(render_id)
+                quality_job = STORE.get(quality_id)
+                if not render_job or render_job.get("kind") != "video_render" or render_job.get("status") != "completed":
+                    self.send_json(409, {"error": "completed_video_render_required"}); return
+                if not quality_job or quality_job.get("kind") != "quality_review" or quality_job.get("status") != "completed":
+                    self.send_json(409, {"error": "completed_quality_review_required"}); return
+                if (quality_job.get("payload") or {}).get("render_job_id") != render_id or (quality_job.get("result") or {}).get("publishable") is not True:
+                    self.send_json(409, {"error": "cqo_quality_and_rights_gate_not_passed"}); return
+                video_path = Path(str((render_job.get("result") or {}).get("video_path", ""))).resolve()
+                if video_path.parent != OUTPUT_ROOT.resolve() or video_path.suffix.lower() != ".mp4" or not video_path.is_file():
+                    self.send_json(409, {"error": "rendered_video_file_not_available"}); return
+                if video_path.stat().st_size > 256 * 1024 * 1024:
+                    self.send_json(413, {"error": "tiktok_video_exceeds_256mb_limit"}); return
+                with video_path.open("rb") as handle:
+                    if handle.read(12)[4:8] != b"ftyp":
+                        self.send_json(409, {"error": "rendered_file_is_not_valid_mp4"}); return
+                existing_upload = STORE.find_tiktok_upload_for_render(render_id)
+                if existing_upload:
+                    self.send_json(409, {"error": "tiktok_draft_upload_already_started", "job_id": existing_upload["id"]}); return
+                job = STORE.enqueue("tiktok_upload_draft", {
+                    "video_path": str(video_path),
+                    "render_job_id": render_id,
+                    "quality_review_job_id": quality_id,
+                    "quality_review_passed": True,
+                    "user_confirmed_draft_upload": True,
+                })
+                self.send_json(202, job); return
+            except (ValueError, json.JSONDecodeError) as exc:
+                self.send_json(400, {"error": str(exc)}); return
+        if path == "/api/tiktok/upload-status":
+            try:
+                length = min(int(self.headers.get("Content-Length", "0")), 4096)
+                payload = json.loads(self.rfile.read(length) or b"{}")
+                upload_job = STORE.get(str(payload.get("job_id", "")))
+                if not upload_job or upload_job.get("kind") != "tiktok_upload_draft" or upload_job.get("status") not in ("completed", "failed"):
+                    self.send_json(409, {"error": "completed_tiktok_draft_upload_required"}); return
+                publish_id = (upload_job.get("result") or {}).get("publish_id")
+                if not publish_id:
+                    self.send_json(409, {"error": "tiktok_publish_id_missing"}); return
+                from tiktok_oauth import get_valid_access_token
+                from tiktok_posting import fetch_upload_status
+                status = fetch_upload_status(publish_id, get_valid_access_token(STORE))
+                updated_result = dict(upload_job.get("result") or {})
+                updated_result.update(status)
+                remote_status = status.get("status")
+                job_status = "completed" if remote_status in ("SEND_TO_USER_INBOX", "PUBLISH_COMPLETE") else "failed" if remote_status == "FAILED" else None
+                STORE.update_result(upload_job["id"], updated_result, job_status)
+                self.send_json(200, {"publish_id": publish_id, **status}); return
+            except (ValueError, RuntimeError, json.JSONDecodeError) as exc:
+                self.send_json(409, {"error": str(exc)}); return
         if path.startswith("/api/assets/"):
             kind = path.rsplit("/", 1)[-1]
             limits = {"video": 50 * 1024 * 1024, "audio": 15 * 1024 * 1024}
@@ -664,6 +780,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = min(int(self.headers.get("Content-Length", "0")), 16384)
             payload = json.loads(self.rfile.read(length) or b"{}")
+            if payload.get("kind") == "tiktok_upload_draft":
+                self.send_json(400, {"error": "use_cqo_gated_tiktok_upload_endpoint"}); return
             job = STORE.enqueue(payload.get("kind", ""), payload.get("payload") or {})
             self.send_json(202, job)
         except (ValueError, json.JSONDecodeError) as exc:
