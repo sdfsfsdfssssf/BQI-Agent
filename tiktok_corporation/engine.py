@@ -186,15 +186,24 @@ class JobStore:
         recent_runs = []
         for row in recent:
             item = {key: row[key] for key in ("schedule_key", "job_id", "created_at", "kind", "status")}
-            if row["kind"] == "trend_to_editorial" and row["result"]:
-                try:
-                    result = json.loads(row["result"])
-                except (TypeError, ValueError):
-                    result = {}
+            if row["kind"] == "trend_to_editorial":
+                result_available = bool(row["result"])
+                result_parse_ok = False
+                result = {}
+                if result_available:
+                    try:
+                        parsed = json.loads(row["result"])
+                        if isinstance(parsed, dict):
+                            result = parsed
+                            result_parse_ok = True
+                    except (TypeError, ValueError):
+                        pass
                 research = result.get("research_summary") or {}
                 item["result_summary"] = {
-                    "status": result.get("status"),
-                    "draft_count": result.get("draft_count", 0),
+                    "result_available": result_available,
+                    "result_parse_ok": result_parse_ok,
+                    "status": result.get("status", "result_unavailable"),
+                    "draft_count": result.get("draft_count"),
                     "research": {
                         key: research.get(key)
                         for key in ("status", "sources_checked", "sources_available", "candidate_count", "source_errors")

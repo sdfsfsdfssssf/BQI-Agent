@@ -66,6 +66,23 @@ class TaskEngineTests(unittest.TestCase):
             self.assertNotIn("PRIVATE SCRIPT CONTENT", str(report))
             self.assertNotIn("private_note", str(report))
 
+    def test_schedule_diagnostics_flag_completed_cro_job_without_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
+            job = store.enqueue_scheduled(
+                "daily:2026-12-29:trend_to_editorial",
+                "trend_to_editorial",
+                {"schedule": "daily"},
+            )
+            store.claim()
+            with store.connect() as db:
+                db.execute("UPDATE jobs SET status='completed',result=NULL WHERE id=?", (job["id"],))
+            summary = store.schedule_diagnostics()["recent_scheduled_runs"][0]["result_summary"]
+            self.assertFalse(summary["result_available"])
+            self.assertFalse(summary["result_parse_ok"])
+            self.assertEqual(summary["status"], "result_unavailable")
+            self.assertIsNone(summary["draft_count"])
+
     def test_interrupted_running_job_is_recovered(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
