@@ -319,6 +319,17 @@ footer{padding:22px 28px;font-size:10px;letter-spacing:.04em}
 .readiness-state{display:inline-flex;border-radius:20px;padding:4px 8px;font-size:9px;font-weight:900;letter-spacing:.08em}
 .readiness-state.ready{color:#8cf0bd;background:#103427;border:1px solid #24694c}.readiness-state.warning{color:#ffdc91;background:#382b13;border:1px solid #765a25}.readiness-state.blocked{color:#ffaaa9;background:#391d24;border:1px solid #77343c}
 .readiness-foot{color:#8299b5;font-size:10px;margin-top:10px;line-height:1.6}
+.ai-writer{margin-top:14px;padding:16px;border:1px solid #29445f;border-radius:14px;background:linear-gradient(145deg,#101c2b,#0b1420)}
+.ai-writer h3{margin:0 0 6px;color:#8cecf0;font-size:14px}
+.ai-writer p{color:#91a6c2;font-size:11px;line-height:1.6}
+.ai-writer label{display:block;margin:10px 0 5px;color:#b9cbe0;font-size:11px;font-weight:750}
+.ai-writer input,.ai-writer textarea{width:100%;padding:11px;border:1px solid #29445f;border-radius:10px;background:#091321;color:#edf5ff}
+.ai-writer textarea{min-height:90px;resize:vertical}
+.ai-writer .ai-writer-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ai-writer .ai-state{margin-top:10px;padding:10px;border-radius:9px;background:#0b1928;color:#a9c2dc;font-size:11px}
+.ai-writer button{margin-top:12px}
+@media(max-width:560px){.ai-writer .ai-writer-grid{grid-template-columns:1fr}}
+
 @media(max-width:760px){.readiness-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.readiness-grid{grid-template-columns:1fr}}
 </style></head><body>
@@ -409,6 +420,17 @@ footer{padding:22px 28px;font-size:10px;letter-spacing:.04em}
 <section class="workspace-panel">
  <div class="panel-heading"><div><span class="eyebrow">CCO · CONTENT STRATEGY</span><h2>Editorial Pipeline</h2><p class="muted">Bản thảo video ngắn và dài, nguồn, trạng thái fact-check và hồ sơ xuất.</p></div><span class="panel-icon">▤</span></div>
  <div id="editorial-content" class="editorial-list"><p class="muted">Chưa có bản thảo trong dữ liệu tác vụ.</p></div>
+ <div class="ai-writer">
+  <h3>CCO AI SCRIPT STUDIO · KỊCH BẢN NGẮN & DÀI</h3>
+  <p>Tạo bản thảo tiếng Việt có cấu trúc cảnh, lời dẫn và nguồn. Chỉ dùng dữ kiện bạn cung cấp; mọi bản thảo vẫn phải được người duyệt kiểm chứng và duyệt quyền tư liệu.</p>
+  <label for="ai-script-topic">Chủ đề</label><input id="ai-script-topic" maxlength="240" placeholder="Ví dụ: chủ đề phim / tiểu phẩm cần biên tập">
+  <div class="ai-writer-grid">
+   <div><label for="ai-script-facts">Dữ kiện đã kiểm chứng · mỗi dòng một ý</label><textarea id="ai-script-facts" placeholder="Chỉ nhập thông tin đã kiểm chứng..."></textarea></div>
+   <div><label for="ai-script-sources">URL nguồn · mỗi dòng một URL</label><textarea id="ai-script-sources" placeholder="https://nguon-chinh-thuc.example/..."></textarea></div>
+  </div>
+  <button id="ai-script-run" onclick="runAIContentBrief()" disabled>✦ TẠO BẢN THẢO BẰNG AI</button>
+  <div id="ai-script-state" class="ai-state">Đang kiểm tra trạng thái AI và xác nhận Free Tier…</div>
+ </div>
 </section>
 <div class="section-title" id="analytics">09 / Analytics & Finance</div>
 <section class="workspace-panel">
@@ -433,7 +455,7 @@ let ttsJobId=sessionStorage.getItem('bqi_tts_job_id')||'';
 let tiktokUploadJobId=sessionStorage.getItem('bqi_tiktok_upload_job_id')||'';
 let latestJobs=[];let tiktokConnected=false;
 let mediaPreviewUrl='';let mediaPreviewJob='';
-const taskNames={tiktok_upload_draft:'Gửi bản nháp TikTok',tts_render_piper:'Tạo thuyết minh Piper',tts_render_vieneu:'Tạo thuyết minh VieNeu',system_audit:'Kiểm tra hệ thống',trend_to_editorial:'Nghiên cứu xu hướng và tạo bản thảo',department_report:'Báo cáo phòng ban',video_render:'Ghép video và thuyết minh'};
+const taskNames={ai_content_brief:'AI viết kịch bản ngắn & dài',tiktok_upload_draft:'Gửi bản nháp TikTok',tts_render_piper:'Tạo thuyết minh Piper',tts_render_vieneu:'Tạo thuyết minh VieNeu',system_audit:'Kiểm tra hệ thống',trend_to_editorial:'Nghiên cứu xu hướng và tạo bản thảo',department_report:'Báo cáo phòng ban',video_render:'Ghép video và thuyết minh'};
 const statusNames={queued:'Đang chờ',running:'Đang xử lý',completed:'Hoàn thành',failed:'Thất bại'};
 function safeText(v){const n=document.createElement('span');n.textContent=String(v??'');return n.innerHTML}
 function saveAccess(){const value=document.getElementById('admin-token').value.trim();if(!value){document.getElementById('setup-message').textContent='Vui lòng nhập mã quản trị.';return}sessionToken=value;sessionStorage.setItem('bqi_admin_token',value);document.getElementById('admin-token').value='';document.getElementById('setup-message').textContent='Đã lưu kết nối trong phiên này.';refreshOps()}
@@ -653,7 +675,7 @@ function renderStudioPanels(jobs,scheduler,tiktok){
  ].map(x=>'<article class="data-card"><span class="data-label">'+safeText(x[0])+'</span><b>'+safeText(x[1])+'</b><small>'+safeText(x[2])+'</small></article>').join('')+
  '<article class="data-card"><span class="data-label">ĐIỀU KIỆN PHÁT HÀNH</span><b>Chưa được phép tự động</b><small>Nguồn, quyền sử dụng và nội dung cần được kiểm chứng trước khi xuất bản.</small></article>';
  const editorial=document.getElementById('editorial-content');
- const allDrafts=trendJobs.flatMap(j=>(j.result?.editorial_drafts||[]).map((d,i)=>({job:j,d,index:i})));
+ const aiJobs=jobs.filter(j=>j.kind==='ai_content_brief'&&j.status==='completed'&&j.result);const allDrafts=[...trendJobs.flatMap(j=>(j.result?.editorial_drafts||[]).map((d,i)=>({job:j,d,index:i}))),...aiJobs.map(j=>({job:j,d:j.result,index:0}))].sort((a,b)=>(b.job.created_at||'').localeCompare(a.job.created_at||''));
  editorial.innerHTML=allDrafts.length?allDrafts.slice(0,12).map(x=>editorialPreview(x.d,x.job.id,x.index)).join(''):'<p class="muted">Chưa có bản thảo. Chạy quy trình nghiên cứu để tạo hồ sơ biên tập.</p>';
  const analytics=document.getElementById('analytics-content');
  analytics.innerHTML=[
@@ -671,7 +693,26 @@ function renderStudioPanels(jobs,scheduler,tiktok){
  ].map(x=>'<article class="data-card"><span class="data-label">'+safeText(x[0])+'</span><b>'+safeText(x[1])+'</b><small>'+safeText(x[2])+'</small></article>').join('');
 }
 async function refreshStudioConfig(){
- try{const r=await fetch('/api/ai-status');if(r.ok){const j=await r.json();window.__bqiAiConfigured={configured:!!j.configured,provider:j.provider||'—',model:j.model||'—'};}}catch(_e){}
+ try{const r=await fetch('/api/ai-status');if(r.ok){const j=await r.json();window.__bqiAiConfigured={configured:!!j.configured,provider:j.provider||'—',model:j.model||'—',freeTierConfirmed:!!j.free_tier_confirmed,contentGenerationEnabled:!!j.ai_content_generation_enabled};const button=document.getElementById('ai-script-run');const state=document.getElementById('ai-script-state');button.disabled=!window.__bqiAiConfigured.contentGenerationEnabled;state.textContent=window.__bqiAiConfigured.contentGenerationEnabled?'AI đã bật theo xác nhận Free Tier. Mỗi lần tạo kịch bản cần xác nhận riêng.':'AI chưa được bật: cần cấu hình nhà cung cấp và xác nhận rõ Free Tier; hệ thống không tự gọi API hoặc phát sinh chi phí.';}}catch(_e){}
+}
+async function runAIContentBrief(){
+ const topic=document.getElementById('ai-script-topic').value.trim();
+ const facts=document.getElementById('ai-script-facts').value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+ const urls=document.getElementById('ai-script-sources').value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+ const state=document.getElementById('ai-script-state'),button=document.getElementById('ai-script-run');
+ if(!sessionToken){document.querySelector('details').open=true;state.textContent='Hãy kết nối quản trị trước khi tạo bản thảo.';return}
+ if(!window.__bqiAiConfigured?.contentGenerationEnabled){state.textContent='Đang khóa an toàn: Free Tier chưa được xác nhận trong cấu hình máy chủ.';return}
+ if(!topic){state.textContent='Hãy nhập chủ đề.';return}
+ if(facts.length&&!urls.length){state.textContent='Cần thêm URL nguồn cho dữ kiện đã kiểm chứng.';return}
+ if(!confirm('Xác nhận tạo một bản thảo bằng AI. Chỉ tiếp tục nếu nhà cung cấp/model đã được xác nhận thuộc Free Tier; thao tác sẽ tiêu thụ hạn mức API. Bản thảo không tự đăng.'))return;
+ button.disabled=true;state.textContent='Đang gửi yêu cầu tạo kịch bản…';
+ try{
+  const response=await fetch('/api/jobs',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:JSON.stringify({kind:'ai_content_brief',payload:{topic,verified_facts:facts,fact_check_source_urls:urls,confirm_free_ai_call:true}})});
+  const job=await response.json();if(!response.ok)throw new Error(job.error||'ai_content_job_enqueue_failed');
+  state.textContent='Đã nhận tác vụ '+job.id+'. Kịch bản ngắn và dài sẽ xuất hiện khi hoàn tất.';
+  await refreshOps();
+ }catch(error){state.textContent='Không thể tạo kịch bản: '+error.message}
+ finally{button.disabled=!window.__bqiAiConfigured?.contentGenerationEnabled}
 }
 function initCommandNavigation(){
  const links=[...document.querySelectorAll('.studio-link[data-view]')];
@@ -968,7 +1009,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/agents":
             self.send_json(200, AGENTS); return
         if path == "/api/ai-status":
-            self.send_json(200, ai_status()); return
+            report = ai_status()
+            report["free_tier_confirmed"] = os.environ.get("BQI_AI_FREE_TIER_CONFIRMED", "").strip().lower() in {"1", "true", "yes"}
+            report["ai_content_generation_enabled"] = bool(report.get("configured") and report["free_tier_confirmed"])
+            self.send_json(200, report); return
         if path == "/api/media-capabilities":
             self.send_json(200, media_runtime_capabilities()); return
         if path == "/api/jobs":
