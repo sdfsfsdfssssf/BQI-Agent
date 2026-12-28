@@ -63,22 +63,82 @@ button:disabled{opacity:.6}
 .progress-fill{height:100%;width:0;background:linear-gradient(90deg,#2459d3,#20a58d);transition:width .3s}
 .progress-line{display:flex;justify-content:space-between;font-weight:750;margin:8px 0}
 @media(max-width:560px){header,.hero{align-items:flex-start;flex-direction:column}.hero button{width:100%}.depts{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Executive dashboard redesign — BQI.P11 */
+:root{color-scheme:light;--bg:#f4f7fc;--panel:#fff;--line:#e4eaf3;--muted:#68788f;--cyan:#3567d8;--green:#16845d;--amber:#a66c12}
+html{scroll-behavior:smooth;scroll-padding-top:86px}
+body{background:linear-gradient(180deg,#edf3ff 0,#f6f8fc 260px,#f6f8fc 100%);color:#18263b;font-size:14px}
+header{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.94);backdrop-filter:blur(16px);border-bottom:1px solid #dfe7f2;padding:12px clamp(14px,3vw,38px);min-height:68px;box-shadow:0 5px 22px #18345b0a}
+.brand{color:#2857b8;letter-spacing:.1em;font-size:11px}
+header .sub{font-size:11px;letter-spacing:.04em}
+.status{border:1px solid #d6e1f1;background:#f2f6fc;color:#45617f;font-weight:800;padding:8px 12px}
+main{max-width:1440px;padding:26px clamp(14px,3vw,38px) 48px}
+.hero{position:relative;overflow:hidden;align-items:center;background:linear-gradient(120deg,#101f3c 0%,#173b70 56%,#2459a8 100%);border-radius:22px;padding:clamp(22px,4vw,42px);color:#fff;box-shadow:0 18px 48px #173b7026;margin-bottom:22px}
+.hero:after{content:"";position:absolute;width:330px;height:330px;border:1px solid #ffffff20;border-radius:50%;right:8%;top:-190px;box-shadow:0 0 0 35px #ffffff08,0 0 0 70px #ffffff05;pointer-events:none}
+.hero .brand,.hero .muted,.hero .sub{color:#c5d8fa}
+.hero h1{font-size:clamp(28px,4.2vw,48px);letter-spacing:-.035em;margin:12px 0}
+.hero button{background:#fff;color:#183b72;box-shadow:0 8px 20px #071a382c;padding:14px 20px}
+.hero button:hover{transform:translateY(-1px);box-shadow:0 12px 24px #071a3835}
+.hero .sub{margin-top:8px}
+.metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0 30px}
+.metric{position:relative;overflow:hidden;padding:19px 20px;border-radius:17px;box-shadow:0 7px 24px #1b365b09}
+.metric:after{content:"";position:absolute;right:-20px;top:-25px;width:82px;height:82px;border-radius:50%;background:#eaf1ff}
+.metric span{position:relative;z-index:1;font-size:10px;font-weight:800;letter-spacing:.08em;color:#71819a}
+.metric b{position:relative;z-index:1;font-size:clamp(22px,2.3vw,29px);letter-spacing:-.03em;color:#172a46}
+.section-title{display:flex;align-items:center;gap:10px;margin:32px 0 13px;color:#243c60;font-size:15px;font-weight:850;letter-spacing:-.01em}
+.section-title:before{content:"";width:4px;height:20px;border-radius:4px;background:#3567d8}
+.exec,.dept{border-radius:17px;box-shadow:0 7px 24px #1b365b08}
+.ceo{max-width:560px;padding:20px;margin-bottom:14px;background:linear-gradient(135deg,#fff,#f5f8ff);border:1px solid #cbd9f2}
+.board{gap:12px}
+.board .exec{padding:16px;transition:transform .18s,box-shadow .18s}
+.board .exec:hover,.dept:hover{transform:translateY(-2px);box-shadow:0 12px 28px #1b365b12}
+.depts{gap:14px}
+.dept{padding:19px;transition:transform .18s,box-shadow .18s}
+.dept h3{font-size:15px;color:#203451}
+.dept .head{font-weight:800;color:#3567d8;letter-spacing:.04em}
+.dept ul{line-height:1.8}
+.kpi{margin-top:14px;padding-top:12px;font-weight:650}
+#progress-label,#progress-value{color:#203451}
+.progress-track{height:13px;background:#e9eef7;border:1px solid #e0e7f1}
+.progress-fill{background:linear-gradient(90deg,#3567d8,#28a58a)}
+#task-list .job-card{padding:15px 0}
+.draft-preview{background:#f8faff;border-color:#e2e9f4}
+.media-panel{padding:clamp(16px,2.5vw,24px);margin-bottom:8px}
+.media-panel h3{color:#203451;font-size:17px;margin:0 0 7px}
+.media-panel input[type=file],.media-grid input,.media-panel textarea,.media-panel select,#admin-token{background:#f8faff!important;border:1px solid #dce5f1!important;color:#203451!important;border-radius:11px!important}
+.media-panel input[type=file]{padding:12px}
+button{background:#285fc8;border-radius:11px;box-shadow:0 3px 9px #285fc81c;transition:transform .16s,box-shadow .16s}
+button:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 7px 15px #285fc82a}
+button:disabled{cursor:not-allowed;box-shadow:none}
+a{color:#285fc8;font-weight:700}
+.notice{border:1px solid #dce5f1;background:#fff;color:#52647c;border-radius:15px;padding:18px;line-height:1.75}
+footer{background:#fff;border-top:1px solid var(--line);padding:24px clamp(16px,4vw,42px)}
+/* Navigation and task controls */
+.top-nav{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.top-nav a{display:inline-flex;text-decoration:none;color:#52647c;font-size:12px;font-weight:750;padding:9px 11px;border-radius:9px}
+.top-nav a:hover{background:#edf3ff;color:#285fc8}
+.task-toolbar{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0 6px}
+.task-toolbar input,.task-toolbar select{min-width:0;flex:1;padding:10px 12px;border:1px solid #dce5f1;border-radius:10px;background:#f8faff;color:#203451}
+.panel-hint{font-size:12px;color:#7b8ba1;margin:4px 0 10px}
+@media(max-width:850px){.top-nav{width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:2px}.top-nav a{white-space:nowrap}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.depts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){header{align-items:flex-start;gap:10px}.top-nav{order:3}.hero{border-radius:17px;align-items:stretch}.hero>div:last-child{width:100%}.hero button{width:100%}.metrics{gap:9px}.metric{padding:14px}.board{grid-template-columns:repeat(2,minmax(0,1fr))}.depts{grid-template-columns:1fr}.section-title{margin-top:26px}}
+
 </style></head><body>
-<header><div><div class="brand">BQI.P11 / CORPORATE CONTROL SYSTEM</div><div class="sub">AUTONOMOUS MEDIA • VIETNAM MARKET</div></div><div class="status" id="connection-status">ĐANG KIỂM TRA KẾT NỐI</div></header>
-<main><section class="hero"><div><div class="brand">EXECUTIVE OPERATIONS</div><h1>Autonomous Media<br>Corporation</h1><div class="muted">Một công ty truyền thông AI với cơ cấu lãnh đạo, phòng ban, nhiệm vụ và KPI độc lập.</div></div><div><button id="run-all" onclick="runCompany()">▶ CHẠY TOÀN BỘ</button><div class="sub">Một lần chạm để chạy quy trình miễn phí</div></div></section>
+<header><div><div class="brand">BQI.P11 / CORPORATE CONTROL SYSTEM</div><div class="sub">AUTONOMOUS MEDIA • VIETNAM MARKET</div></div><nav class="top-nav" aria-label="Điều hướng chính"><a href="#overview">Tổng quan</a><a href="#organization">Tổ chức</a><a href="#operations">Vận hành</a><a href="#studio">Sản xuất</a><a href="#account">TikTok</a></nav><div class="status" id="connection-status">ĐANG KIỂM TRA KẾT NỐI</div></header>
+<main><section class="hero" id="overview"><div><div class="brand">EXECUTIVE OPERATIONS</div><h1>Autonomous Media<br>Corporation</h1><div class="muted">Một công ty truyền thông AI với cơ cấu lãnh đạo, phòng ban, nhiệm vụ và KPI độc lập.</div></div><div><button id="run-all" onclick="runCompany()">▶ CHẠY TOÀN BỘ</button><div class="sub">Một lần chạm để chạy quy trình miễn phí</div></div></section>
 <section class="metrics" id="metrics"></section>
-<div class="section-title">01 / Executive Board</div><div class="exec ceo" id="ceo"></div><div class="board" id="board"></div>
+<div class="section-title" id="organization">01 / Ban điều hành</div><div class="exec ceo" id="ceo"></div><div class="board" id="board"></div>
 <div class="section-title">02 / Departments & Teams</div><div class="depts" id="departments"></div>
-<div class="section-title">03 / Tiến trình công việc</div><section class="exec" style="min-height:0">
+<div class="section-title" id="operations">03 / Trung tâm vận hành</div><section class="exec" style="min-height:0">
 <div class="progress-line"><span id="progress-label">Chưa có phiên chạy</span><span id="progress-value">0%</span></div>
 <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
 <p id="progress-detail" class="muted">Ấn “Chạy toàn bộ” để kiểm tra hệ thống, nghiên cứu xu hướng và tạo bản thảo.</p>
-<div id="task-list"></div>
+<div class="task-toolbar"><input id="task-search" type="search" placeholder="Tìm tác vụ theo tên…" oninput="refreshOps()"><select id="task-filter" onchange="refreshOps()"><option value="all">Tất cả trạng thái</option><option value="queued">Đang chờ</option><option value="running">Đang xử lý</option><option value="completed">Hoàn thành</option><option value="failed">Thất bại</option></select></div><div class="panel-hint">Lọc danh sách theo tên hoặc trạng thái. Dữ liệu lấy từ hàng đợi tác vụ.</div><div id="task-list"></div>
 <details style="margin-top:16px"><summary class="muted">Cài đặt kết nối quản trị (chỉ cần thiết lập một lần)</summary>
 <p class="muted">Mã quản trị được giữ trong phiên trình duyệt này; không cần nhập lại khi chạy các lần tiếp theo trong cùng phiên.</p>
 <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="admin-token" type="password" autocomplete="current-password" placeholder="Mã quản trị BQI"><button onclick="saveAccess()">LƯU KẾT NỐI</button></div><p id="setup-message" class="muted"></p></details>
 </section>
-<div class="section-title">04 / Media Production</div>
+<div class="section-title" id="studio">04 / Studio sản xuất video</div>
 <section class="exec media-panel">
  <h3>Ghép video từ tư liệu đầu vào</h3>
  <p class="muted">Chọn 1–8 video MP4, tối đa 120 MB tổng cộng, và một tệp thuyết minh WAV tối đa 15 MB. Hệ thống ghép thành MP4 dọc 1080×1920. Không yêu cầu giấy tờ quyền ở bước dựng; bản dựng vẫn là bản nháp riêng tư và không tự cấp quyền đăng lại.</p>
@@ -108,7 +168,7 @@ button:disabled{opacity:.6}
  <p id="tts-message" class="muted">Chưa có tác vụ TTS.</p>
  <div id="tts-job-status"></div>
 </section>
-<div class="section-title">06 / TikTok Account</div>
+<div class="section-title" id="account">06 / Kết nối TikTok</div>
 <section class="exec media-panel">
  <h3>Kết nối tài khoản TikTok</h3>
  <p id="tiktok-status" class="muted">Đang kiểm tra kết nối…</p>
@@ -266,7 +326,7 @@ async function refreshOps(){try{await refreshTtsStatus();if(!sessionToken){docum
  }else{document.getElementById('media-job-status').innerHTML='<p class="muted">Chưa có tác vụ ghép video.</p>'}
  const history=jobs.filter(j=>j.kind==='video_render').slice(0,10);
  document.getElementById('media-history').innerHTML=history.length?'<h4>Lịch sử sản xuất video</h4>'+history.map(j=>'<div class="job-card">'+safeText(j.id)+' · '+safeText(statusNames[j.status]||j.status)+'</div>').join(''):'';
-const latestBatchId=activeBatchId||(jobs.find(j=>j.payload?.trigger==='one_click_company_run'&&j.payload?.batch_id)?.payload.batch_id)||'';const selected=activeBatch.length?activeBatch.map(id=>jobs.find(j=>j.id===id)).filter(Boolean):(latestBatchId?jobs.filter(j=>j.payload?.batch_id===latestBatchId):[]);const done=selected.filter(j=>j.status==='completed').length,running=selected.filter(j=>j.status==='running').length,failed=selected.filter(j=>j.status==='failed').length;const percent=selected.length?Math.round((done+running*.5)/selected.length*100):0;document.getElementById('progress-value').textContent=percent+'%';document.getElementById('progress-fill').style.width=percent+'%';document.getElementById('progress-label').textContent=selected.length?(done===selected.length?'Phiên chạy hoàn tất':failed?'Có tác vụ thất bại':running?'Đang thực hiện':'Đang chờ xử lý'):'Chưa có phiên chạy';document.getElementById('progress-detail').textContent=selected.length?done+'/'+selected.length+' tác vụ hoàn thành · '+running+' đang chạy · '+failed+' thất bại · Lịch nền: '+(scheduler.enabled?'đang bật':'không hoạt động'):'Ấn “Chạy toàn bộ” để bắt đầu.';document.getElementById('task-list').innerHTML=selected.map(j=>'<div class="job-card"><b>'+safeText(taskNames[j.kind]||j.kind)+'</b> · '+safeText(statusNames[j.status]||j.status)+(j.kind==='trend_to_editorial'&&j.result?'<div class="muted">Nguồn kiểm tra: '+safeText(j.result.research_summary?.sources_checked??'—')+' · Bản thảo: '+safeText(j.result.draft_count??0)+' · Chưa cho phép đăng tự động</div>'+(j.result.editorial_drafts||[]).map((d,i)=>editorialPreview(d,j.id,i)).join(''):'')+(j.error?'<div style="color:#bd4141">'+safeText(j.error)+'</div>':'')+'</div>').join('')||'<p class="muted">Chưa có tác vụ.</p>'}catch(e){document.getElementById('connection-status').textContent='CẦN KIỂM TRA';document.getElementById('progress-detail').textContent=e.message}}
+const latestBatchId=activeBatchId||(jobs.find(j=>j.payload?.trigger==='one_click_company_run'&&j.payload?.batch_id)?.payload.batch_id)||'';const selected=activeBatch.length?activeBatch.map(id=>jobs.find(j=>j.id===id)).filter(Boolean):(latestBatchId?jobs.filter(j=>j.payload?.batch_id===latestBatchId):[]);const done=selected.filter(j=>j.status==='completed').length,running=selected.filter(j=>j.status==='running').length,failed=selected.filter(j=>j.status==='failed').length;const percent=selected.length?Math.round((done+running*.5)/selected.length*100):0;document.getElementById('progress-value').textContent=percent+'%';document.getElementById('progress-fill').style.width=percent+'%';document.getElementById('progress-label').textContent=selected.length?(done===selected.length?'Phiên chạy hoàn tất':failed?'Có tác vụ thất bại':running?'Đang thực hiện':'Đang chờ xử lý'):'Chưa có phiên chạy';document.getElementById('progress-detail').textContent=selected.length?done+'/'+selected.length+' tác vụ hoàn thành · '+running+' đang chạy · '+failed+' thất bại · Lịch nền: '+(scheduler.enabled?'đang bật':'không hoạt động'):'Ấn “Chạy toàn bộ” để bắt đầu.';const searchText=(document.getElementById('task-search')?.value||'').trim().toLowerCase();const statusFilter=document.getElementById('task-filter')?.value||'all';const visibleTasks=selected.filter(j=>(statusFilter==='all'||j.status===statusFilter)&&(!searchText||(taskNames[j.kind]||j.kind).toLowerCase().includes(searchText)||j.id.toLowerCase().includes(searchText)));document.getElementById('task-list').innerHTML=visibleTasks.map(j=>'<div class="job-card"><b>'+safeText(taskNames[j.kind]||j.kind)+'</b> · '+safeText(statusNames[j.status]||j.status)+(j.kind==='trend_to_editorial'&&j.result?'<div class="muted">Nguồn kiểm tra: '+safeText(j.result.research_summary?.sources_checked??'—')+' · Bản thảo: '+safeText(j.result.draft_count??0)+' · Chưa cho phép đăng tự động</div>'+(j.result.editorial_drafts||[]).map((d,i)=>editorialPreview(d,j.id,i)).join(''):'')+(j.error?'<div style="color:#bd4141">'+safeText(j.error)+'</div>':'')+'</div>').join('')||'<p class="muted">Chưa có tác vụ.</p>'}catch(e){document.getElementById('connection-status').textContent='CẦN KIỂM TRA';document.getElementById('progress-detail').textContent=e.message}}
 boot().catch(()=>{});refreshOps();setInterval(refreshOps,4000);
 </script></body></html>"""
 
