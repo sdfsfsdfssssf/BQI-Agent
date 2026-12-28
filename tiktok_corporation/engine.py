@@ -364,6 +364,11 @@ class JobStore:
             db.execute("UPDATE jobs SET status='completed',result=?,error=NULL,updated_at=? WHERE id=?",
                        (json.dumps(result, ensure_ascii=False), now(), job_id))
 
+    def finish_failed(self, job_id, result, error="External upload interrupted; check remote status before retrying."):
+        with LOCK, self.connect() as db:
+            db.execute("UPDATE jobs SET status='failed',result=?,error=?,updated_at=? WHERE id=?",
+                       (json.dumps(result, ensure_ascii=False), str(error)[:240], now(), job_id))
+
     def update_result(self, job_id, result):
         with LOCK, self.connect() as db:
             db.execute("UPDATE jobs SET result=?,updated_at=? WHERE id=?",
@@ -776,8 +781,12 @@ class Worker(threading.Thread):
                 continue
             try:
                 result = execute(job, self.store)
-                self.store.finish(job["id"], result)
-                logger.info("task_completed id=%s kind=%s attempt=%s", job["id"], job["kind"], job["attempts"])
+                if job["kind"] == "tiktok_upload_draft" and isinstance(result, dict) and result.get("status") == "draft_upload_transfer_failed":
+                    self.store.finish_failed(job["id"], result, "TikTok upload transfer interrupted; check remote status before retrying.")
+                    logger.warning("task_partial_failure id=%s kind=%s publish_id=%s", job["id"], job["kind"], result.get("publish_id"))
+                else:
+                    self.store.finish(job["id"], result)
+                    logger.info("task_completed id=%s kind=%s attempt=%s", job["id"], job["kind"], job["attempts"])
             except Exception as exc:
                 # Log only sanitized exception text; never log prompts, API keys, or provider bodies.
                 logger.error("task_failed id=%s kind=%s attempt=%s reason=%s", job["id"], job["kind"], job["attempts"], str(exc)[:160])
