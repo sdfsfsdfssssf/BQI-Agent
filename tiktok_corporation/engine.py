@@ -765,7 +765,7 @@ def ai_content_brief(payload):
     if not all(isinstance(items, list) and items for items in
                (short_narration, long_narration, short_scenes, long_scenes)):
         raise RuntimeError("ai_content_response_missing_sections")
-    def validate_scenes(scenes, minimum, maximum):
+    def validate_scenes(scenes, minimum, maximum, min_duration, max_duration):
         if not minimum <= len(scenes) <= maximum:
             raise RuntimeError("ai_content_scene_count_invalid")
         previous_end = -1
@@ -787,9 +787,11 @@ def ai_content_brief(payload):
             for key in ("purpose", "visual", "voiceover", "on_screen_text"):
                 if not isinstance(scene.get(key), str) or not scene[key].strip():
                     raise RuntimeError("ai_content_scene_field_missing")
+        if not min_duration <= previous_end <= max_duration:
+            raise RuntimeError("ai_content_scene_duration_invalid")
         return scenes
-    short_scenes = validate_scenes(short_scenes, 4, 6)
-    long_scenes = validate_scenes(long_scenes, 5, 8)
+    short_scenes = validate_scenes(short_scenes, 4, 6, 35, 55)
+    long_scenes = validate_scenes(long_scenes, 5, 8, 180, 300)
     if not all(isinstance(x, str) and x.strip() for x in short_narration + long_narration):
         raise RuntimeError("ai_content_narration_invalid")
     return {
