@@ -53,7 +53,7 @@ class TikTokDraftUploadTests(unittest.TestCase):
                 }, "error": {"code": "ok"}}),
                 FakeResponse(status=201),
             ]
-            opener = FakeOpener(responses)
+            opener = FakeOpener([FakeResponse(status=201)])
             with patch("tiktok_posting.urllib.request.urlopen", return_value=responses[0]), patch("tiktok_posting.urllib.request.build_opener", return_value=opener) as build:
                 saved = []
                 result = upload_video_as_draft(path, "test-access-token", on_initialized=lambda *x: saved.append(x))
