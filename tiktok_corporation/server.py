@@ -10,7 +10,7 @@ from ai_provider import status as ai_status
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from media_pipeline import MEDIA_ROOT, OUTPUT_ROOT
-from piper_tts_provider import synthesize_piper
+from piper_tts_provider import synthesize_piper, status as piper_tts_status
 import hashlib
 import secrets
 import time
@@ -1025,6 +1025,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self.authorized():
                 self.send_json(401, {"error": "admin_token_invalid" if os.environ.get("BQI_ADMIN_TOKEN") else "admin_token_not_configured"}); return
             media = media_runtime_capabilities()
+            piper = piper_tts_status()
             ai = ai_status()
             tiktok_config = tiktok_oauth_configuration()
             tiktok_tokens = STORE.get_tiktok_oauth_tokens()
@@ -1038,7 +1039,8 @@ class Handler(BaseHTTPRequestHandler):
                 {"id": "database", "label": "Cơ sở dữ liệu", "status": "ready" if STORE.backend == "postgresql" else "warning", "detail": "PostgreSQL" if STORE.backend == "postgresql" else "SQLite — không phù hợp lưu trữ production"},
                 {"id": "scheduler", "label": "Bộ lập lịch", "status": "ready" if SCHEDULER.is_alive() else "blocked", "detail": "Đang chạy trong tiến trình; Render Free có thể tạm dừng khi ngủ." if SCHEDULER.is_alive() else "Bộ lập lịch chưa chạy"},
                 {"id": "video", "label": "Dựng video", "status": "ready" if media.get("video_render_ready") else "blocked", "detail": "FFmpeg và FFprobe sẵn sàng" if media.get("video_render_ready") else "Thiếu FFmpeg hoặc FFprobe"},
-                {"id": "voice", "label": "Tạo giọng đọc", "status": "ready" if media.get("voice_synthesis_ready") else "blocked", "detail": "Có ít nhất một bộ máy giọng đọc khả dụng" if media.get("voice_synthesis_ready") else "Chưa có bộ máy giọng đọc khả dụng trên máy chủ"},
+                {"id": "voice", "label": "Tạo giọng đọc", "status": "ready" if media.get("voice_synthesis_ready") else ("warning" if piper.get("configured") else "blocked"), "detail": "Bộ máy giọng đọc cục bộ khả dụng" if media.get("voice_synthesis_ready") else ("Đã cấu hình Piper từ xa; cần kiểm tra kết nối thực tế trước khi chạy" if piper.get("configured") else "Chưa có bộ máy giọng đọc khả dụng trên máy chủ")},
+                {"id": "piper_remote", "label": "Piper tiếng Việt từ xa", "status": "warning" if piper.get("configured") else "blocked", "detail": ("Đã cấu hình endpoint HTTPS và token; trạng thái kết nối chưa được xác minh trong readiness." if piper.get("configured") else "Chưa cấu hình endpoint HTTPS hoặc token Piper.")},
                 {"id": "ai", "label": "AI tạo nội dung", "status": "warning" if ai.get("configured") else "blocked", "detail": "Đã cấu hình; chưa kiểm tra kết nối hoặc hạn mức miễn phí" if ai.get("configured") else "Chưa cấu hình nhà cung cấp AI"},
                 {"id": "ai_free_tier", "label": "Quyền gọi AI Free Tier", "status": "ready" if os.environ.get("BQI_AI_FREE_TIER_CONFIRMED", "").strip().lower() in {"1", "true", "yes"} and ai.get("configured") else "warning", "detail": "Đã được xác nhận bởi quản trị cấu hình; mỗi lần gọi vẫn cần xác nhận riêng." if os.environ.get("BQI_AI_FREE_TIER_CONFIRMED", "").strip().lower() in {"1", "true", "yes"} and ai.get("configured") else "Đang khóa AI: chưa xác nhận hạn mức Free Tier, hệ thống không gọi API."},
                 {"id": "tiktok_app", "label": "TikTok Developer App", "status": "ready" if tiktok_config.get("configured") else "blocked", "detail": "Đã có cấu hình OAuth" if tiktok_config.get("configured") else "Thiếu cấu hình OAuth cần thiết"},
