@@ -80,7 +80,7 @@ def media_runtime_capabilities():
     donglao_ready = all(donglao_prerequisites.values())
     vieneu_min_memory = int(os.environ.get("BQI_VIENEU_MIN_MEMORY_BYTES", str(2 * 1024 * 1024 * 1024)))
     vieneu_enabled = os.environ.get("BQI_VIENEU_ENABLED", "").strip().lower() in {"1", "true", "yes"}
-    vieneu_memory_ok = memory.get("container_limit_bytes") is None or memory.get("container_limit_bytes", 0) >= vieneu_min_memory
+    vieneu_memory_ok = memory.get("container_limit_bytes") is not None and memory.get("container_limit_bytes", 0) >= vieneu_min_memory
     vieneu_prerequisites = {
         "enabled": vieneu_enabled,
         "python_sdk": found_modules["vieneu"],
