@@ -31,7 +31,7 @@ AGENTS = [
     {"id":"coo","title":"AI COO","department":"Operations","capabilities":["department_report"],"state":"orchestrator_stub"},
     {"id":"cto","title":"AI CTO","department":"Technology","capabilities":["system_audit"],"state":"orchestrator_stub"},
     {"id":"cro","title":"AI CRO","department":"Research","capabilities":["trend_research"],"state":"active_rule_based"},
-    {"id":"cco","title":"AI CCO","department":"Editorial","capabilities":["content_brief"],"state":"active_rule_based"},
+    {"id":"cco","title":"AI CCO","department":"Editorial","capabilities":["content_brief","ai_content_brief"],"state":"provider_gated_ai_plus_rule_based"},
     {"id":"clo","title":"AI CLO","department":"Rights & Compliance","capabilities":["rights_review"],"state":"active_rule_based"},
     {"id":"cqo","title":"AI CQO","department":"Quality","capabilities":["quality_review"],"state":"active_rule_based"},
     {"id":"cmo","title":"AI CMO","department":"Growth","capabilities":["growth_report"],"state":"active_rule_based"},
