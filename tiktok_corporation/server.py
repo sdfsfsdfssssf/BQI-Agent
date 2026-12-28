@@ -53,6 +53,7 @@ button{background:#2459d3;color:#fff;border:0;border-radius:11px;padding:12px 18
 button:disabled{opacity:.6}
 #admin-token{max-width:240px}
 #task-list .job-card{border-top:1px solid var(--line);padding:12px 0}
+.draft-preview{margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px}.draft-preview summary{cursor:pointer}.draft-preview h4{margin:10px 0 4px}.draft-preview ol{padding-left:20px}.draft-preview li{margin:6px 0}
 .progress-track{height:12px;background:#e8edf5;border-radius:20px;overflow:hidden}
 .progress-fill{height:100%;width:0;background:linear-gradient(90deg,#2459d3,#20a58d);transition:width .3s}
 .progress-line{display:flex;justify-content:space-between;font-weight:750;margin:8px 0}
