@@ -38,7 +38,7 @@ h1{font-size:clamp(25px,4vw,42px);line-height:1.08;margin:8px 0}.muted{color:var
 .notice{padding:14px;border:1px solid #755a2b;background:#201b12;border-radius:12px;color:#e9d6ae;margin-top:22px}
 footer{padding:22px;color:var(--muted);border-top:1px solid var(--line);font-size:11px;margin-top:36px}
 @media(max-width:900px){.board{grid-template-columns:repeat(2,1fr)}.depts{grid-template-columns:repeat(2,1fr)}.metrics{grid-template-columns:repeat(2,1fr)}}
-.media-panel{gap:10px}.media-panel input[type=file]{width:100%;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px}.media-panel label{display:block;margin:8px 0 4px}.media-panel label input[type=checkbox]{width:auto;margin-right:8px}.media-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.media-grid input{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text)}#media-job-status{margin-top:8px}@media(max-width:560px){.media-grid{grid-template-columns:1fr}}@media(max-width:560px){header,.hero{align-items:flex-start;flex-direction:column}.depts{grid-template-columns:1fr}.board{grid-template-columns:1fr 1fr}}
+.media-panel{gap:10px}.upload-progress{height:10px;width:100%;accent-color:#2459d3;margin-top:8px}.media-panel input[type=file]{width:100%;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px}.media-panel label{display:block;margin:8px 0 4px}.media-panel label input[type=checkbox]{width:auto;margin-right:8px}.media-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.media-grid input{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text)}#media-job-status{margin-top:8px}@media(max-width:560px){.media-grid{grid-template-columns:1fr}}@media(max-width:560px){header,.hero{align-items:flex-start;flex-direction:column}.depts{grid-template-columns:1fr}.board{grid-template-columns:1fr 1fr}}
 
 /* BQI mobile-first operations refresh */
 :root{color-scheme:light;--bg:#f3f6fb;--panel:#fff;--line:#e1e7f0;--muted:#64748b;--cyan:#2459d3;--green:#16865b;--amber:#9b6818}
@@ -114,6 +114,15 @@ function editorialPreview(d){
  '<h4>Video dài · 16:9</h4><ol>'+long+'</ol>'+
  '<p class="muted">Bản nháp; chưa có dữ kiện cốt truyện xác minh, chưa được phép sản xuất hoặc đăng.</p></details>';
 }
+function uploadMediaAsset(path,file,mime,label){
+ return new Promise((resolve,reject)=>{
+  const xhr=new XMLHttpRequest();xhr.open('POST',path);xhr.setRequestHeader('Authorization','Bearer '+sessionToken);xhr.setRequestHeader('Content-Type',mime);
+  const progress=document.getElementById('media-upload-progress');
+  xhr.upload.onprogress=event=>{if(event.lengthComputable){progress.value=Math.round(event.loaded/event.total*100);document.getElementById('media-message').textContent=label+' · '+progress.value+'%';}};
+  xhr.onload=()=>{let data={};try{data=JSON.parse(xhr.responseText||'{}')}catch(_e){};if(xhr.status<200||xhr.status>=300){reject(new Error(data.error||'asset_upload_failed'));return}resolve(data)};
+  xhr.onerror=()=>reject(new Error('network_error_during_upload'));xhr.onabort=()=>reject(new Error('upload_aborted'));xhr.send(file);
+ });
+}
 async function runMediaRender(){
  const message=document.getElementById('media-message'),button=document.getElementById('render-media');
  if(!sessionToken){document.querySelector('details').open=true;message.textContent='Hãy kết nối quản trị trước khi tải tệp.';return}
@@ -126,15 +135,15 @@ async function runMediaRender(){
  if(!owner||!proof||!reviewer||!document.getElementById('rights-commercial').checked||!document.getElementById('rights-derivative').checked||!document.getElementById('rights-approval').checked){message.textContent='Chưa đủ thông tin và xác nhận quyền sử dụng. Không thể tiếp tục.';return}
  button.disabled=true;
  try{
+  const progress=document.getElementById('media-upload-progress');progress.value=0;
   const ids=[];
   for(let i=0;i<clips.length;i++){
    message.textContent='Đang tải video '+(i+1)+'/'+clips.length+'…';
-   const response=await fetch('/api/assets/video',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'video/mp4'},body:clips[i]});
-   const data=await response.json();if(!response.ok)throw new Error(data.error||'video_upload_failed');ids.push(data.asset_id);
+   const data=await uploadMediaAsset('/api/assets/video',clips[i],'video/mp4','Video '+(i+1)+'/'+clips.length+' đang tải');ids.push(data.asset_id);
   }
-  message.textContent='Đang tải tệp thuyết minh…';
-  const audioResponse=await fetch('/api/assets/audio',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'audio/wav'},body:audio});
-  const audioData=await audioResponse.json();if(!audioResponse.ok)throw new Error(audioData.error||'audio_upload_failed');
+  progress.value=0;message.textContent='Đang tải tệp thuyết minh…';
+  const audioData=await uploadMediaAsset('/api/assets/audio',audio,'audio/wav','Thuyết minh đang tải');
+  progress.value=100;
   message.textContent='Đang đưa tác vụ ghép video vào hàng đợi…';
   const jobResponse=await fetch('/api/jobs',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:JSON.stringify({kind:'video_render',payload:{video_asset_ids:ids,audio_asset_id:audioData.asset_id,rights_evidence:{rights_owner:owner,commercial_use:'yes',derivative_use:'yes',proof_reference:proof,reviewed_by:reviewer,manual_approval:true}}})});
   const job=await jobResponse.json();if(!jobResponse.ok)throw new Error(job.error||'render_job_enqueue_failed');
@@ -149,7 +158,7 @@ async function downloadMediaVideo(){
  const response=await fetch('/api/jobs/'+mediaJobId+'/video',{headers:{'Authorization':'Bearer '+sessionToken}});
  if(!response.ok){document.getElementById('media-message').textContent='Chưa tải được video: '+response.status;return}
  const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');
- link.href=url;link.download='bqi-p11-'+mediaJobId+'.mp4';document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+ link.href=url;link.download='bqi-p11-'+mediaJobId+'.mp4';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 async function refreshOps(){try{if(!sessionToken){document.getElementById('connection-status').textContent='CHƯA KẾT NỐI';return}const [jobsResponse,schedulerResponse]=await Promise.all([fetch('/api/jobs',{headers:{'Authorization':'Bearer '+sessionToken}}),fetch('/api/scheduler-status')]);if(!jobsResponse.ok)throw new Error('Mã quản trị không hợp lệ');const jobs=await jobsResponse.json(),scheduler=await schedulerResponse.json();document.getElementById('connection-status').textContent='ĐÃ KẾT NỐI';const mediaJob=mediaJobId?jobs.find(j=>j.id===mediaJobId):null;document.getElementById('media-job-status').innerHTML=mediaJob?'<p><b>'+safeText(taskNames[mediaJob.kind]||mediaJob.kind)+'</b> · '+safeText(statusNames[mediaJob.status]||mediaJob.status)+'</p>'+(mediaJob.status==='completed'?'<button onclick="downloadMediaVideo()">TẢI VIDEO MP4</button>':'')+(mediaJob.error?'<p class="muted">'+safeText(mediaJob.error)+'</p>':''):'<p class="muted">Chưa có tác vụ ghép video.</p>';const latestBatchId=activeBatchId||(jobs.find(j=>j.payload?.trigger==='one_click_company_run'&&j.payload?.batch_id)?.payload.batch_id)||'';const selected=activeBatch.length?activeBatch.map(id=>jobs.find(j=>j.id===id)).filter(Boolean):(latestBatchId?jobs.filter(j=>j.payload?.batch_id===latestBatchId):[]);const done=selected.filter(j=>j.status==='completed').length,running=selected.filter(j=>j.status==='running').length,failed=selected.filter(j=>j.status==='failed').length;const percent=selected.length?Math.round((done+running*.5)/selected.length*100):0;document.getElementById('progress-value').textContent=percent+'%';document.getElementById('progress-fill').style.width=percent+'%';document.getElementById('progress-label').textContent=selected.length?(done===selected.length?'Phiên chạy hoàn tất':failed?'Có tác vụ thất bại':running?'Đang thực hiện':'Đang chờ xử lý'):'Chưa có phiên chạy';document.getElementById('progress-detail').textContent=selected.length?done+'/'+selected.length+' tác vụ hoàn thành · '+running+' đang chạy · '+failed+' thất bại · Lịch nền: '+(scheduler.enabled?'đang bật':'không hoạt động'):'Ấn “Chạy toàn bộ” để bắt đầu.';document.getElementById('task-list').innerHTML=selected.map(j=>'<div class="job-card"><b>'+safeText(taskNames[j.kind]||j.kind)+'</b> · '+safeText(statusNames[j.status]||j.status)+(j.kind==='trend_to_editorial'&&j.result?'<div class="muted">Nguồn kiểm tra: '+safeText(j.result.research_summary?.sources_checked??'—')+' · Bản thảo: '+safeText(j.result.draft_count??0)+' · Chưa cho phép đăng tự động</div>'+(j.result.editorial_drafts||[]).map(editorialPreview).join(''):'')+(j.error?'<div style="color:#bd4141">'+safeText(j.error)+'</div>':'')+'</div>').join('')||'<p class="muted">Chưa có tác vụ.</p>'}catch(e){document.getElementById('connection-status').textContent='CẦN KIỂM TRA';document.getElementById('progress-detail').textContent=e.message}}
 boot().catch(()=>{});refreshOps();setInterval(refreshOps,4000);
