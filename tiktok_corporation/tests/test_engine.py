@@ -4,10 +4,36 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from engine import JobStore, audit_company, execute, export_content_markdown, export_trend_editorial_markdown, media_runtime_capabilities
+from engine import JobStore, PostgresCompatConnection, audit_company, execute, export_content_markdown, export_trend_editorial_markdown, media_runtime_capabilities
 from ai_provider import complete, status
 from research import discover_trends, _clean, match_keywords, is_excluded
 from tts_provider import synthesize_vipocket
+
+
+class FakeCursorConnection:
+    def __init__(self):
+        self.statement = None
+        self.params = None
+
+    def execute(self, statement, params=()):
+        self.statement = statement
+        self.params = params
+        return self
+
+
+class PostgresCompatibilityTests(unittest.TestCase):
+    def test_sqlite_placeholders_and_insert_ignore_are_translated(self):
+        fake = FakeCursorConnection()
+        adapter = PostgresCompatConnection(fake)
+        adapter.execute(
+            "INSERT OR IGNORE INTO scheduled_runs(schedule_key,job_id) VALUES(?,?)",
+            ("daily:2026-12-28", "job-1"),
+        )
+        self.assertEqual(
+            fake.statement,
+            "INSERT INTO scheduled_runs(schedule_key,job_id) VALUES(%s,%s) ON CONFLICT DO NOTHING",
+        )
+        self.assertEqual(fake.params, ("daily:2026-12-28", "job-1"))
 
 
 class TaskEngineTests(unittest.TestCase):

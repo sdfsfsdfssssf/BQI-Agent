@@ -20,6 +20,7 @@ from donglao_tts_provider import synthesize_donglao
 ROOT = Path(__file__).resolve().parent
 logger = logging.getLogger("bqi.worker")
 DB_PATH = os.environ.get("BQI_DB_PATH", "/tmp/bqi_tiktok_jobs.sqlite3")
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 LOCK = threading.RLock()
 AGENTS = [
     {"id":"ceo","title":"AI CEO","department":"Executive","capabilities":["system_audit","department_report","ai_task"],"state":"provider_dependent"},
@@ -104,10 +105,36 @@ def media_runtime_capabilities():
 def now():
     return datetime.now(timezone.utc).isoformat()
 
+class PostgresCompatConnection:
+    """Small compatibility layer for the existing SQLite-style JobStore SQL."""
+    def __init__(self, connection):
+        self.connection = connection
+
+    def __enter__(self):
+        self.connection.__enter__()
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return self.connection.__exit__(exc_type, exc, tb)
+
+    def execute(self, query, params=()):
+        import re
+        statement = query.strip()
+        if statement.upper().startswith("INSERT OR IGNORE INTO"):
+            statement = re.sub(r"^INSERT OR IGNORE INTO", "INSERT INTO", statement, count=1, flags=re.I)
+            statement = statement.rstrip().rstrip(";") + " ON CONFLICT DO NOTHING"
+        statement = statement.replace("?", "%s")
+        return self.connection.execute(statement, params)
+
+
 class JobStore:
     def __init__(self, path=DB_PATH):
-        self.path = path
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self.database_url = DATABASE_URL
+        self.backend = "postgresql" if self.database_url else "sqlite"
+        self.path = "neon_postgresql" if self.database_url else path
+        if not self.database_url:
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+        # Opening the connection here validates DATABASE_URL and creates the schema.
         with self.connect() as db:
             db.execute("""CREATE TABLE IF NOT EXISTS jobs (
                 id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT NOT NULL,
@@ -120,6 +147,15 @@ class JobStore:
             )""")
 
     def connect(self):
+        if self.database_url:
+            import psycopg
+            from psycopg.rows import dict_row
+            connection = psycopg.connect(
+                self.database_url,
+                row_factory=dict_row,
+                connect_timeout=10,
+            )
+            return PostgresCompatConnection(connection)
         db = sqlite3.connect(self.path, timeout=15)
         db.row_factory = sqlite3.Row
         return db

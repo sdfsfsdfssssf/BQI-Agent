@@ -5,7 +5,7 @@ A separate TikTok-focused corporate control tower, isolated from the legacy YouT
 ## Current implementation
 - Executive board and department charter in `company.json`.
 - Cyberpunk dashboard served by Python standard library.
-- SQLite task queue and background worker with retry policy.
+- PostgreSQL task queue and background worker with retry policy when `DATABASE_URL` is configured; SQLite remains available for local development only.
 - Startup recovery requeues interrupted running jobs when retry attempts remain, and marks exhausted jobs failed.
 - Daily Vietnam-time scheduler (default after 09:00) queues a system audit, department report and CRO trend research once per calendar day; duplicate enqueue is prevented within the active database.
 - `GET /api/scheduler-status` reports scheduler configuration; scheduled governance tasks do not call the AI provider.
@@ -56,6 +56,6 @@ python server.py
 ## Important limitations
 The provider adapter is implemented. Render currently reports a configured Google AI Studio provider; actual content-generation tasks are not scheduled automatically because provider quota and billing are not verified. This does not yet create independent autonomous employees. CRO trend research is running as a rule-based discovery task. Rights verification, video editing, voice generation, TikTok publishing and monetization integrations remain disconnected. The daily scheduler runs deterministic governance tasks and a public trend-discovery query; it does not generate or publish content. Trend research is a discovery signal only and does not grant media rights.
 
-The default SQLite database path is `/tmp/bqi_tiktok_jobs.sqlite3`. Render Free storage is ephemeral; jobs and schedule deduplication records may be lost on restart or redeploy. The in-process scheduler also pauses when the free web service sleeps. This is a best-effort daily scheduler, not a guaranteed 24/7 scheduler. Configure durable storage and an always-on scheduler before relying on guaranteed execution.
+When `DATABASE_URL` is present, the service connects to PostgreSQL at startup and stores jobs and schedule deduplication records there. Without it, local development falls back to SQLite at `/tmp/bqi_tiktok_jobs.sqlite3`. Install `requirements.txt` during the Render build (`pip install -r requirements.txt && python -m compileall .`) so the psycopg driver is available. Render Free may still sleep, so the in-process scheduler pauses while the web service sleeps; durable storage does not make the scheduler 24/7. This remains a best-effort daily scheduler, not a guaranteed always-on scheduler.
 
 No unlicensed republication, unapproved spend, fabricated metrics or unauthorized public publishing.
