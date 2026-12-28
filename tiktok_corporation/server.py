@@ -263,24 +263,72 @@ footer{background:#f9faff}
  .dept{padding:17px}
 }
 
+
+/* BQI.P11 FUTURISTIC COMMAND CENTER — complete dark visual system */
+:root{color-scheme:dark;--bg:#070b13;--panel:#0d1522;--panel2:#111d2e;--line:#20344d;--muted:#91a6c2;--cyan:#64e8ee;--blue:#6597ff;--violet:#a58bff;--green:#6de6ad;--amber:#ffd17a;--ink:#edf5ff}
+html{scroll-behavior:smooth;scroll-padding-top:92px;background:var(--bg)}
+body{background:radial-gradient(ellipse at 78% -12%,#173f61 0,transparent 34%),radial-gradient(ellipse at 6% 28%,#15264b55 0,transparent 32%),linear-gradient(145deg,#070b13,#091321 52%,#080d17);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.005em}
+header{position:sticky;top:0;z-index:35;margin-left:260px;min-height:76px;padding:14px 28px;display:flex;align-items:center;justify-content:space-between;background:rgba(7,13,23,.86);backdrop-filter:blur(22px);border-bottom:1px solid #22364f;box-shadow:0 12px 36px #0004}
+.header-identity{display:grid;gap:4px}.header-right{display:flex;align-items:center;gap:10px}.brand{color:var(--cyan);font-size:10px;font-weight:900;letter-spacing:.17em}.sub{color:#8298b5;font-size:10px;letter-spacing:.1em}
+.status,.studio-top-chip{border:1px solid #2a4664;background:#0c1b2d;color:#b9d9f3;padding:8px 12px;border-radius:999px;font-size:9px;font-weight:850;letter-spacing:.08em}
+main{margin-left:260px;margin-right:0;max-width:none;padding:28px clamp(18px,3vw,44px) 56px}
+footer{margin-left:260px;background:#080f1a;border-top:1px solid var(--line);color:#7890ae}
+.studio-sidebar{position:fixed;z-index:50;inset:0 auto 0 0;width:260px;padding:22px 15px 16px;display:flex;flex-direction:column;gap:22px;overflow:auto;background:linear-gradient(180deg,#0b1422 0%,#0b1728 56%,#09111d 100%);border-right:1px solid #203750;box-shadow:18px 0 50px #0005}
+.studio-logo{display:flex;align-items:center;gap:12px;padding:3px 8px 20px;border-bottom:1px solid #233750}
+.studio-mark{width:38px;height:38px;border-radius:13px;background:linear-gradient(145deg,#5be2e7,#5579ed 58%,#9d79ef);display:grid;place-items:center;color:#071321;font-size:19px;font-weight:1000;box-shadow:0 0 30px #5be2e733}
+.studio-logo b{font-size:14px;letter-spacing:.1em;color:#f2f7ff}.studio-logo small{display:block;color:#7189a8;font-size:9px;letter-spacing:.16em;margin-top:3px}
+.studio-group{display:grid;gap:5px}.studio-label{padding:5px 10px 7px;color:#6984a6;font-size:9px;font-weight:900;letter-spacing:.19em;text-transform:uppercase}
+.studio-link{display:flex;align-items:center;gap:12px;text-decoration:none;color:#a8bad2;padding:11px 12px;border:1px solid transparent;border-radius:11px;font-size:11px;font-weight:750;transition:.18s ease}
+.studio-link .glyph{width:19px;text-align:center;font-size:17px;color:#7e9bc3}.studio-link:hover{background:#14263b;color:#e9f6ff;border-color:#284664}.studio-link.active{background:linear-gradient(100deg,#14384a,#172c4c);border-color:#28647a;color:#8ef4f1;box-shadow:inset 3px 0 #64e8ee,0 8px 22px #0003}.studio-link.active .glyph{color:#64e8ee}
+.studio-sidebar-bottom{margin-top:auto;border:1px solid #27445e;border-radius:13px;background:linear-gradient(135deg,#10253a,#101b2d);padding:13px;color:#d6e8f8}.studio-sidebar-bottom b{font-size:10px;letter-spacing:.1em}.studio-sidebar-bottom p{margin:6px 0 0;color:#849bb8;font-size:9px;line-height:1.65}
+.hero{position:relative;overflow:hidden;min-height:248px;align-items:center;padding:clamp(24px,4vw,46px);border-radius:23px;border:1px solid #285276;background:radial-gradient(circle at 80% 35%,#39cde833,transparent 26%),radial-gradient(circle at 95% 110%,#8767ee44,transparent 34%),linear-gradient(112deg,#0b1b2d 0%,#102b4a 54%,#172c55 100%);box-shadow:0 22px 65px #0007;margin-bottom:24px}
+.hero:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.18;background-image:linear-gradient(#8ac7ff18 1px,transparent 1px),linear-gradient(90deg,#8ac7ff18 1px,transparent 1px);background-size:34px 34px;mask-image:linear-gradient(90deg,#000,transparent 92%)}
+.hero:after{content:"";position:absolute;width:300px;height:300px;right:7%;top:-190px;border:1px solid #8eeeff55;border-radius:50%;box-shadow:0 0 0 28px #6ce8ff0a,0 0 0 58px #6ce8ff08,0 0 65px #6ce8ff12;pointer-events:none}
+.hero>*{position:relative;z-index:1}.hero h1{font-size:clamp(30px,4.2vw,52px);font-weight:900;letter-spacing:-.045em;color:#f2f8ff;margin:13px 0}.hero .brand{color:#79f1ed}.hero .muted{color:#b5cbe4;max-width:660px;line-height:1.8}.hero .sub{color:#91b2d4}.hero button{background:linear-gradient(100deg,#6ae8e4,#7c9dff);color:#081426;border:0;border-radius:12px;padding:15px 22px;font-weight:950;box-shadow:0 10px 30px #3bbbc933}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:20px 0 32px}
+.metric,.panel,.dept,.exec,.workspace-panel{background:linear-gradient(145deg,#101c2b,#0b1420);border:1px solid #213a54;border-radius:16px;box-shadow:0 12px 34px #0003}
+.metric{position:relative;overflow:hidden;padding:19px 20px;min-height:116px}.metric:after{content:"";position:absolute;right:-26px;top:-32px;width:104px;height:104px;border-radius:50%;background:radial-gradient(circle,#4bcbd01c,transparent 70%);border:1px solid #5bcad01a}
+.metric span{position:relative;z-index:1;color:#8ca4c1;font-size:9px;font-weight:900;letter-spacing:.15em}.metric b{position:relative;z-index:1;display:block;font-size:29px;letter-spacing:-.04em;color:#f1f8ff;margin-top:8px}
+.section-title{display:flex;align-items:center;gap:12px;margin:34px 0 14px;color:#83e9ed;font-size:11px;font-weight:950;letter-spacing:.15em;text-transform:uppercase}.section-title:before{content:"";height:21px;width:3px;border-radius:4px;background:linear-gradient(#64e8ee,#8b85ff);box-shadow:0 0 15px #64e8ee77}
+.ceo{max-width:620px;margin:0 auto 15px;padding:20px;background:linear-gradient(135deg,#10283a,#111c32);border:1px solid #34798b;box-shadow:0 0 35px #3bcad015}.board{gap:12px}.board .exec{padding:17px;min-height:125px;transition:.18s}.board .exec:hover,.dept:hover,.data-card:hover{transform:translateY(-2px);border-color:#39718d;box-shadow:0 16px 35px #0005}.exec .title,.dept h3{color:#eaf4ff}.exec small,.dept ul,.muted,.kpi{color:#8fa4be}.depts{gap:13px}.dept{padding:19px;transition:.18s}.dept .head{color:#68dfe4;font-weight:850;letter-spacing:.06em}.dept ul{line-height:1.9}.kpi{border-color:#263d55}
+.notice{border:1px solid #695637;background:#201a12;color:#e9d6ae;border-radius:14px;padding:17px;line-height:1.8}
+button{background:linear-gradient(105deg,#2878aa,#4e70d8);color:#f7fbff;border:1px solid #4386b4;border-radius:10px;padding:11px 16px;font-size:10px;font-weight:900;letter-spacing:.06em;cursor:pointer;transition:.18s}
+button:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.12);box-shadow:0 8px 24px #3e8bd633}button:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.5)}
+input,select,textarea{background:#0a1421!important;color:#eaf4ff!important;border:1px solid #29425d!important;border-radius:10px!important}input::placeholder,textarea::placeholder{color:#6e85a2}
+a{color:#75dfe7}.progress-track{height:12px;background:#15283b;border:1px solid #2a4159}.progress-fill{background:linear-gradient(90deg,#42d7db,#668fff,#a48aff)}
+.task-toolbar input,.task-toolbar select{background:#0b1625!important;color:#dcecff!important;border-color:#29415c!important}
+.job-card{border-color:#263e58!important}.draft-preview{background:#101d2c!important;border-color:#29425d!important;color:#e4f1ff}.draft-preview .muted{color:#91a7c0}
+.media-panel{padding:clamp(17px,2.5vw,25px);margin-bottom:10px}.media-panel h3{color:#eaf5ff}.media-panel p{line-height:1.8}.media-panel input[type=file]{background:#0b1625;border-color:#29425d;color:#a8c0d9}.media-grid input{background:#0b1625!important}
+.workspace-panel{padding:clamp(17px,2.6vw,26px);margin:0 0 16px;min-height:130px}.panel-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}.panel-heading h2{font-size:21px;letter-spacing:-.03em;margin:6px 0;color:#f0f7ff}.panel-heading p{margin:0;font-size:12px;line-height:1.7}.eyebrow{font-size:9px;font-weight:950;letter-spacing:.16em;color:#68e2e8}.panel-icon{width:43px;height:43px;display:grid;place-items:center;border-radius:13px;background:#102c3e;border:1px solid #2b6171;color:#6debf0;font-size:21px}
+.data-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.data-card{background:linear-gradient(145deg,#122238,#0c1726);border:1px solid #29415d;border-radius:13px;padding:16px;min-width:0;transition:.18s}.data-label{display:block;color:#7896b7;font-size:9px;font-weight:900;letter-spacing:.14em;margin-bottom:9px}.data-card b{display:block;color:#eaf5ff;font-size:17px;overflow-wrap:anywhere}.data-card small{display:block;color:#8ba2bd;font-size:10px;line-height:1.7;margin-top:7px}.editorial-list{display:grid;gap:10px}.editorial-list .draft-preview{margin:0}
+#research,#editorial,#analytics,#settings{scroll-margin-top:100px}
+#operations .task-toolbar{margin-top:17px}
+#task-list{margin-top:8px}
+#admin-token{max-width:300px}
+details summary{color:#9cc5e8;cursor:pointer}
+footer{padding:22px 28px;font-size:10px;letter-spacing:.04em}
+@media(max-width:1000px){.studio-sidebar{width:76px;padding:17px 9px;align-items:center}.studio-logo{padding:3px 0 17px;border:0}.studio-logo>div:last-child,.studio-label,.studio-link .nav-text,.studio-sidebar-bottom{display:none}.studio-link{width:50px;height:46px;justify-content:center;padding:8px}.studio-link .glyph{font-size:19px}header,main,footer{margin-left:76px}header{padding:12px 17px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.depts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.studio-sidebar{width:58px;padding:13px 5px;gap:14px}.studio-mark{width:34px;height:34px}.studio-link{width:44px;height:42px}header,main,footer{margin-left:58px}header{min-height:62px;padding:10px;gap:8px;align-items:flex-start;flex-direction:column}.header-right{width:100%;justify-content:space-between}.studio-top-chip{font-size:8px;padding:6px 8px}.status{font-size:8px;padding:6px 8px}main{padding:15px 10px 32px}.hero{min-height:0;padding:22px 16px;border-radius:16px;align-items:stretch;flex-direction:column}.hero h1{font-size:29px}.hero>div:last-child{width:100%}.hero button{width:100%}.metrics{gap:8px}.metric{padding:13px;min-height:98px}.metric span{font-size:8px}.metric b{font-size:22px}.board{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.board .exec{padding:12px;min-height:116px}.depts{grid-template-columns:1fr}.dept{padding:16px}.data-grid{grid-template-columns:1fr}.panel-heading h2{font-size:18px}.workspace-panel{padding:15px}.section-title{font-size:10px;margin:27px 0 12px}footer{padding:17px 10px}}
+
 </style></head><body>
-<aside class="studio-sidebar" aria-label="BQI Studio workspace">
- <div class="studio-logo"><div class="studio-mark">B</div><div><b>BQI.P11 Studio</b><small>AI MEDIA WORKSPACE</small></div></div>
- <div class="studio-group"><div class="studio-label">Workspace</div>
- <a class="studio-link active" href="#overview"><span class="glyph">⌂</span><span class="nav-text">Tổng quan</span></a>
- <a class="studio-link" href="#organization"><span class="glyph">◫</span><span class="nav-text">Phòng ban AI</span></a>
- <a class="studio-link" href="#operations"><span class="glyph">◷</span><span class="nav-text">Tác vụ & tiến độ</span></a></div>
- <div class="studio-group"><div class="studio-label">Create</div>
- <a class="studio-link" href="#studio"><span class="glyph">▣</span><span class="nav-text">Video Studio</span></a>
- <a class="studio-link" href="#studio"><span class="glyph">♫</span><span class="nav-text">Voice & phụ đề</span></a>
- <a class="studio-link" href="#studio"><span class="glyph">▤</span><span class="nav-text">Kho bản thảo</span></a></div>
- <div class="studio-group"><div class="studio-label">Manage</div>
- <a class="studio-link" href="#account"><span class="glyph">◎</span><span class="nav-text">TikTok & xuất bản</span></a>
- <a class="studio-link" href="#account"><span class="glyph">⌁</span><span class="nav-text">Phân tích hiệu quả</span></a>
- <a class="studio-link" href="#account"><span class="glyph">⚙</span><span class="nav-text">Cấu hình hệ thống</span></a></div>
- <div class="studio-sidebar-bottom"><b>◉ BQI Operations</b><p>Không tự động đăng công khai. Dữ liệu chưa kết nối sẽ được đánh dấu rõ ràng.</p></div>
- </aside>
-<header><div><div class="brand">BQI.P11 / CORPORATE CONTROL SYSTEM</div><div class="sub">AUTONOMOUS MEDIA • VIETNAM MARKET</div></div><nav class="top-nav" aria-label="Điều hướng chính"><a href="#overview">Tổng quan</a><a href="#organization">Tổ chức</a><a href="#operations">Vận hành</a><a href="#studio">Sản xuất</a><a href="#account">TikTok</a></nav><div class="status" id="connection-status">ĐANG KIỂM TRA KẾT NỐI</div></header>
+<aside class="studio-sidebar" aria-label="BQI.P11 Command Center">
+ <div class="studio-logo"><div class="studio-mark">B</div><div><b>BQI.P11</b><small>COMMAND CENTER</small></div></div>
+ <div class="studio-group"><div class="studio-label">Điều hành</div>
+ <a class="studio-link active" data-view="overview" href="#overview"><span class="glyph">◈</span><span class="nav-text">Trung tâm chỉ huy</span></a>
+ <a class="studio-link" data-view="organization" href="#organization"><span class="glyph">⌘</span><span class="nav-text">Cơ cấu tổ chức</span></a>
+ <a class="studio-link" data-view="operations" href="#operations"><span class="glyph">◷</span><span class="nav-text">Tác vụ & tiến độ</span></a></div>
+ <div class="studio-group"><div class="studio-label">Nghiên cứu & sáng tạo</div>
+ <a class="studio-link" data-view="research" href="#research"><span class="glyph">⌁</span><span class="nav-text">Trung tâm xu hướng</span></a>
+ <a class="studio-link" data-view="editorial" href="#editorial"><span class="glyph">▤</span><span class="nav-text">Biên tập & kịch bản</span></a>
+ <a class="studio-link" data-view="production" href="#studio"><span class="glyph">▣</span><span class="nav-text">Video Production</span></a>
+ <a class="studio-link" data-view="voice" href="#voice"><span class="glyph">♫</span><span class="nav-text">Voice & Subtitle</span></a></div>
+ <div class="studio-group"><div class="studio-label">Phân phối & quản trị</div>
+ <a class="studio-link" data-view="publishing" href="#account"><span class="glyph">↗</span><span class="nav-text">TikTok Publishing</span></a>
+ <a class="studio-link" data-view="analytics" href="#analytics"><span class="glyph">▥</span><span class="nav-text">Analytics & Finance</span></a>
+ <a class="studio-link" data-view="settings" href="#settings"><span class="glyph">⚙</span><span class="nav-text">System Settings</span></a></div>
+ <div class="studio-sidebar-bottom"><b>◉ BQI OPERATIONS</b><p>Chế độ riêng tư · Không tự đăng công khai · Không tự phát sinh chi phí.</p></div>
+</aside>
+<header><div class="header-identity"><div class="brand">BQI.P11 / AUTONOMOUS MEDIA CORPORATION</div><div class="sub">EXECUTIVE COMMAND INTERFACE · VIETNAM</div></div><div class="header-right"><span class="studio-top-chip">FREE-FIRST INFRASTRUCTURE</span><div class="status" id="connection-status">ĐANG KIỂM TRA KẾT NỐI</div></div></header>
 <main><section class="hero" id="overview"><div><div class="brand">EXECUTIVE OPERATIONS</div><h1>Autonomous Media<br>Corporation</h1><div class="muted">Một công ty truyền thông AI với cơ cấu lãnh đạo, phòng ban, nhiệm vụ và KPI độc lập.</div></div><div><button id="run-all" onclick="runCompany()">▶ CHẠY TOÀN BỘ</button><div class="sub">Một lần chạm để chạy quy trình miễn phí</div></div></section>
 <section class="metrics" id="metrics"></section>
 <div class="section-title" id="organization">01 / Ban điều hành</div><div class="exec ceo" id="ceo"></div><div class="board" id="board"></div>
@@ -305,7 +353,7 @@ footer{background:#f9faff}
  <p id="media-message" class="muted">Chưa có tác vụ sản xuất video.</p>
  <div id="media-job-status"></div><div id="media-preview" style="margin-top:14px"></div><div id="media-history"></div>
 </section>
-<div class="section-title">05 / Vietnamese Voice Studio</div>
+<div class="section-title" id="voice">05 / Vietnamese Voice Studio</div>
 <section class="exec media-panel">
  <h3>Tạo thuyết minh tiếng Việt – Piper v3</h3>
  <p class="muted">5 giọng dựng sẵn Bắc/Nam, không nhân bản giọng người thật. Model MIT; Piper runtime GPL-3.0-or-later. Lần đầu có thể cần chờ dịch vụ Free khởi động.</p>
@@ -332,7 +380,27 @@ footer{background:#f9faff}
  <button id="tiktok-connect" onclick="connectTikTok()" disabled>↗ KẾT NỐI TIKTOK</button>
  <p class="muted">Chế độ ban đầu chỉ tải video lên hộp thư TikTok dưới dạng bản nháp. Không tự đăng công khai. Quyền đăng trực tiếp cần được TikTok phê duyệt riêng.</p>
  <p><a href="https://developers.tiktok.com/" target="_blank" rel="noopener noreferrer">Mở TikTok for Developers</a> · Thêm sản phẩm Content Posting API và đăng ký đúng Redirect URI hiển thị ở trên.</p>
-</section><div class="notice"><b>Operational truth:</b> Đây là bảng điều hành và sơ đồ tổ chức đã khởi tạo. Bộ lập lịch hằng ngày đang tự đưa System audit, Department report và CRO → CCO tạo bản thảo từ tín hiệu xu hướng vào hàng đợi (không gọi AI, không phát sinh chi phí AI). Các AI Agent chuyên môn, nghiên cứu xu hướng, sản xuất video, kết nối TikTok và doanh thu chưa được xác minh/kết nối. Không hiển thị số liệu giả.</div>
+</section><div class="section-title" id="research">07 / Trung tâm nghiên cứu xu hướng</div>
+<section class="workspace-panel" id="research-panel">
+ <div class="panel-heading"><div><span class="eyebrow">CRO · MARKET INTELLIGENCE</span><h2>Trend Intelligence</h2><p class="muted">Theo dõi tín hiệu nghiên cứu, nguồn tham khảo và trạng thái kiểm chứng.</p></div><span class="panel-icon">⌁</span></div>
+ <div id="research-content" class="data-grid"><article class="data-card"><span class="data-label">TRẠNG THÁI</span><b>Chưa có dữ liệu phiên</b><small>Chạy quy trình công ty để cập nhật.</small></article></div>
+</section>
+<div class="section-title" id="editorial">08 / Editorial Command</div>
+<section class="workspace-panel">
+ <div class="panel-heading"><div><span class="eyebrow">CCO · CONTENT STRATEGY</span><h2>Editorial Pipeline</h2><p class="muted">Bản thảo video ngắn và dài, nguồn, trạng thái fact-check và hồ sơ xuất.</p></div><span class="panel-icon">▤</span></div>
+ <div id="editorial-content" class="editorial-list"><p class="muted">Chưa có bản thảo trong dữ liệu tác vụ.</p></div>
+</section>
+<div class="section-title" id="analytics">09 / Analytics & Finance</div>
+<section class="workspace-panel">
+ <div class="panel-heading"><div><span class="eyebrow">CMO · CFO · PERFORMANCE</span><h2>Performance Observatory</h2><p class="muted">Chỉ hiển thị số liệu từ nguồn đã kết nối và xác thực.</p></div><span class="panel-icon">▥</span></div>
+ <div id="analytics-content" class="data-grid"><article class="data-card"><span class="data-label">DOANH THU</span><b>Chưa có dữ liệu</b><small>Chưa kết nối nguồn doanh thu.</small></article></div>
+</section>
+<div class="section-title" id="settings">10 / System Administration</div>
+<section class="workspace-panel">
+ <div class="panel-heading"><div><span class="eyebrow">CTO · SECURITY · INFRASTRUCTURE</span><h2>System Health & Configuration</h2><p class="muted">Tình trạng cơ sở dữ liệu, scheduler, AI provider và runtime. Không hiển thị bí mật.</p></div><span class="panel-icon">⚙</span></div>
+ <div id="system-content" class="data-grid"><article class="data-card"><span class="data-label">SYSTEM</span><b>Đang tải trạng thái</b></article></div>
+</section>
+<div class="notice"><b>Operational truth:</b> Đây là bảng điều hành và sơ đồ tổ chức đã khởi tạo. Bộ lập lịch hằng ngày đang tự đưa System audit, Department report và CRO → CCO tạo bản thảo từ tín hiệu xu hướng vào hàng đợi (không gọi AI, không phát sinh chi phí AI). Các AI Agent chuyên môn, nghiên cứu xu hướng, sản xuất video, kết nối TikTok và doanh thu chưa được xác minh/kết nối. Không hiển thị số liệu giả.</div>
 </main><footer>BQI.P11 • Private business system • No automatic public publishing • No unapproved spending</footer>
 <script>
 let sessionToken=sessionStorage.getItem('bqi_admin_token')||'';
@@ -471,7 +539,7 @@ async function connectTikTok(){
  }catch(e){note.textContent='Lỗi khởi tạo OAuth: '+e.message}
  finally{button.disabled=false}
 }
-async function refreshOps(){try{await refreshTtsStatus();if(!sessionToken){document.getElementById('connection-status').textContent='CHƯA KẾT NỐI';return}const authHeaders={'Authorization':'Bearer '+sessionToken};const [jobsResponse,schedulerResponse,tiktokResponse]=await Promise.all([fetch('/api/jobs',{headers:authHeaders}),fetch('/api/scheduler-status'),fetch('/api/tiktok/status',{headers:authHeaders})]);if(!jobsResponse.ok)throw new Error('Mã quản trị không hợp lệ');const jobs=await jobsResponse.json(),scheduler=await schedulerResponse.json(),tiktok=await tiktokResponse.json();document.getElementById('connection-status').textContent='ĐÃ KẾT NỐI';document.getElementById('tiktok-status').textContent=tiktok.connected?'ĐÃ KẾT NỐI · open_id '+safeText(tiktok.open_id||'')+' · Quyền: '+safeText(tiktok.granted_scopes.join(', ')):'CHƯA KẾT NỐI TÀI KHOẢN TIKTOK';document.getElementById('tiktok-connect').disabled=!tiktok.configured||tiktok.connected;document.getElementById('tiktok-setup-note').textContent=tiktok.configured?(tiktok.connected?'Tài khoản đã liên kết. Quy trình hiện chỉ cho phép tải bản nháp.':'Sẵn sàng mở TikTok để cấp quyền.'):'Thiếu cấu hình Developer App: '+tiktok.missing.join(', ')+' · Đăng ký Redirect URI: '+tiktok.redirect_uri;const ttsJob=ttsJobId?jobs.find(j=>j.id===ttsJobId):null;
+async function refreshOps(){try{await refreshTtsStatus();if(!sessionToken){document.getElementById('connection-status').textContent='CHƯA KẾT NỐI';return}const authHeaders={'Authorization':'Bearer '+sessionToken};const [jobsResponse,schedulerResponse,tiktokResponse]=await Promise.all([fetch('/api/jobs',{headers:authHeaders}),fetch('/api/scheduler-status'),fetch('/api/tiktok/status',{headers:authHeaders})]);if(!jobsResponse.ok)throw new Error('Mã quản trị không hợp lệ');const jobs=await jobsResponse.json(),scheduler=await schedulerResponse.json(),tiktok=await tiktokResponse.json();document.getElementById('connection-status').textContent='ĐÃ KẾT NỐI';document.getElementById('tiktok-status').textContent=tiktok.connected?'ĐÃ KẾT NỐI · open_id '+safeText(tiktok.open_id||'')+' · Quyền: '+safeText(tiktok.granted_scopes.join(', ')):'CHƯA KẾT NỐI TÀI KHOẢN TIKTOK';document.getElementById('tiktok-connect').disabled=!tiktok.configured||tiktok.connected;document.getElementById('tiktok-setup-note').textContent=tiktok.configured?(tiktok.connected?'Tài khoản đã liên kết. Quy trình hiện chỉ cho phép tải bản nháp.':'Sẵn sàng mở TikTok để cấp quyền.'):'Thiếu cấu hình Developer App: '+tiktok.missing.join(', ')+' · Đăng ký Redirect URI: '+tiktok.redirect_uri;renderStudioPanels(jobs,scheduler,tiktok);const ttsJob=ttsJobId?jobs.find(j=>j.id===ttsJobId):null;
  document.getElementById('tts-job-status').innerHTML=ttsJob?'<p><b>'+safeText(taskNames[ttsJob.kind]||ttsJob.kind)+'</b> · '+safeText(statusNames[ttsJob.status]||ttsJob.status)+'</p>'+(ttsJob.status==='completed'?'<button onclick="downloadTTSAudio()">TẢI THUYẾT MINH WAV</button>':'')+(ttsJob.error?'<p class="muted">'+safeText(ttsJob.error)+'</p>':''):'<p class="muted">Chưa có tác vụ tạo giọng đọc.</p>';
  const mediaJob=mediaJobId?jobs.find(j=>j.id===mediaJobId):null;
  if(mediaJob){
@@ -483,6 +551,47 @@ async function refreshOps(){try{await refreshTtsStatus();if(!sessionToken){docum
  const history=jobs.filter(j=>j.kind==='video_render').slice(0,10);
  document.getElementById('media-history').innerHTML=history.length?'<h4>Lịch sử sản xuất video</h4>'+history.map(j=>'<div class="job-card">'+safeText(j.id)+' · '+safeText(statusNames[j.status]||j.status)+'</div>').join(''):'';
 const latestBatchId=activeBatchId||(jobs.find(j=>j.payload?.trigger==='one_click_company_run'&&j.payload?.batch_id)?.payload.batch_id)||'';const selected=activeBatch.length?activeBatch.map(id=>jobs.find(j=>j.id===id)).filter(Boolean):(latestBatchId?jobs.filter(j=>j.payload?.batch_id===latestBatchId):[]);const done=selected.filter(j=>j.status==='completed').length,running=selected.filter(j=>j.status==='running').length,failed=selected.filter(j=>j.status==='failed').length;const percent=selected.length?Math.round((done+running*.5)/selected.length*100):0;document.getElementById('progress-value').textContent=percent+'%';document.getElementById('progress-fill').style.width=percent+'%';document.getElementById('progress-label').textContent=selected.length?(done===selected.length?'Phiên chạy hoàn tất':failed?'Có tác vụ thất bại':running?'Đang thực hiện':'Đang chờ xử lý'):'Chưa có phiên chạy';document.getElementById('progress-detail').textContent=selected.length?done+'/'+selected.length+' tác vụ hoàn thành · '+running+' đang chạy · '+failed+' thất bại · Lịch nền: '+(scheduler.enabled?'đang bật':'không hoạt động'):'Ấn “Chạy toàn bộ” để bắt đầu.';const searchText=(document.getElementById('task-search')?.value||'').trim().toLowerCase();const statusFilter=document.getElementById('task-filter')?.value||'all';const visibleTasks=selected.filter(j=>(statusFilter==='all'||j.status===statusFilter)&&(!searchText||(taskNames[j.kind]||j.kind).toLowerCase().includes(searchText)||j.id.toLowerCase().includes(searchText)));document.getElementById('task-list').innerHTML=visibleTasks.map(j=>'<div class="job-card"><b>'+safeText(taskNames[j.kind]||j.kind)+'</b> · '+safeText(statusNames[j.status]||j.status)+(j.kind==='trend_to_editorial'&&j.result?'<div class="muted">Nguồn kiểm tra: '+safeText(j.result.research_summary?.sources_checked??'—')+' · Bản thảo: '+safeText(j.result.draft_count??0)+' · Chưa cho phép đăng tự động</div>'+(j.result.editorial_drafts||[]).map((d,i)=>editorialPreview(d,j.id,i)).join(''):'')+(j.error?'<div style="color:#bd4141">'+safeText(j.error)+'</div>':'')+'</div>').join('')||'<p class="muted">Chưa có tác vụ.</p>'}catch(e){document.getElementById('connection-status').textContent='CẦN KIỂM TRA';document.getElementById('progress-detail').textContent=e.message}}
+
+function renderStudioPanels(jobs,scheduler,tiktok){
+ const trendJobs=jobs.filter(j=>j.kind==='trend_to_editorial').sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||''));
+ const latest=trendJobs[0],summary=latest?.result?.research_summary||{},drafts=(latest?.result?.editorial_drafts||[]);
+ const research=document.getElementById('research-content');
+ research.innerHTML=[
+  ['TRẠNG THÁI NGHIÊN CỨU',latest?(statusNames[latest.status]||latest.status):'Chưa chạy','CRO · '+(latest?.id||'Chưa có mã tác vụ')],
+  ['NGUỒN ĐÃ KIỂM TRA',Number.isFinite(summary.sources_checked)?summary.sources_checked:'—','Theo kết quả tác vụ gần nhất'],
+  ['BẢN THẢO ĐƯỢC TẠO',Number.isFinite(latest?.result?.draft_count)?latest.result.draft_count:'—','Bản nháp, chưa được duyệt đăng']
+ ].map(x=>'<article class="data-card"><span class="data-label">'+safeText(x[0])+'</span><b>'+safeText(x[1])+'</b><small>'+safeText(x[2])+'</small></article>').join('')+
+ '<article class="data-card"><span class="data-label">ĐIỀU KIỆN PHÁT HÀNH</span><b>Chưa được phép tự động</b><small>Nguồn, quyền sử dụng và nội dung cần được kiểm chứng trước khi xuất bản.</small></article>';
+ const editorial=document.getElementById('editorial-content');
+ const allDrafts=trendJobs.flatMap(j=>(j.result?.editorial_drafts||[]).map((d,i)=>({job:j,d,index:i})));
+ editorial.innerHTML=allDrafts.length?allDrafts.slice(0,12).map(x=>editorialPreview(x.d,x.job.id,x.index)).join(''):'<p class="muted">Chưa có bản thảo. Chạy quy trình nghiên cứu để tạo hồ sơ biên tập.</p>';
+ const analytics=document.getElementById('analytics-content');
+ analytics.innerHTML=[
+  ['TIKTOK ACCOUNT',tiktok.connected?'Đã liên kết':'Chưa liên kết',tiktok.connected?'Kết nối đã xác thực; chưa có số liệu hiệu suất trong API hiện tại.':'Kết nối tài khoản để bắt đầu quy trình phân phối.'],
+  ['VIDEO PUBLISHED','Chưa có dữ liệu','Không ghi nhận lượt đăng công khai đã xác thực.'],
+  ['REVENUE','Chưa có dữ liệu','Chưa kết nối nguồn doanh thu hoặc báo cáo thanh toán.']
+ ].map(x=>'<article class="data-card"><span class="data-label">'+safeText(x[0])+'</span><b>'+safeText(x[1])+'</b><small>'+safeText(x[2])+'</small></article>').join('');
+ const database=scheduler.database||{},aiConfigured=window.__bqiAiConfigured;
+ const system=document.getElementById('system-content');
+ system.innerHTML=[
+  ['DATABASE',database.backend||'Không rõ',database.warning||'Chưa có thông tin lưu trữ'],
+  ['SCHEDULER',scheduler.enabled?'Đang bật':'Không hoạt động',(scheduler.scheduler_mode||'')+' · '+(scheduler.timezone||'')],
+  ['AI PROVIDER',aiConfigured?.configured?'Đã cấu hình':'Chưa xác minh',aiConfigured?.configured?(aiConfigured.provider+' · '+aiConfigured.model):'Chưa có xác nhận cấu hình AI'],
+  ['MEDIA RUNTIME',document.getElementById('tts-runtime-status')?.textContent||'Đang kiểm tra','Thông tin runtime được đọc từ endpoint năng lực media.']
+ ].map(x=>'<article class="data-card"><span class="data-label">'+safeText(x[0])+'</span><b>'+safeText(x[1])+'</b><small>'+safeText(x[2])+'</small></article>').join('');
+}
+async function refreshStudioConfig(){
+ try{const r=await fetch('/api/ai-status');if(r.ok){const j=await r.json();window.__bqiAiConfigured={configured:!!j.configured,provider:j.provider||'—',model:j.model||'—'};}}catch(_e){}
+}
+function initCommandNavigation(){
+ const links=[...document.querySelectorAll('.studio-link[data-view]')];
+ const activate=()=>{const hash=location.hash||'#overview';let active=links.find(a=>a.getAttribute('href')===hash);if(!active){const targets=links.map(a=>a.getAttribute('href'));active=links.find(a=>targets.some(t=>t===hash))||links[0]}links.forEach(a=>a.classList.toggle('active',a===active));};
+ links.forEach(a=>a.addEventListener('click',()=>{links.forEach(x=>x.classList.toggle('active',x===a));}));
+ window.addEventListener('hashchange',activate);activate();
+}
+
+initCommandNavigation();
+refreshStudioConfig();
 boot().catch(()=>{});refreshOps();setInterval(refreshOps,4000);
 </script></body></html>"""
 
