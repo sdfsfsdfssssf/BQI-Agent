@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from engine import JobStore, PostgresCompatConnection, audit_company, execute, export_content_markdown, export_content_srt, export_trend_editorial_markdown, media_runtime_capabilities
+from engine import JobStore, PostgresCompatConnection, audit_company, execute, export_content_markdown, export_content_srt, export_editorial_bundle, export_trend_editorial_markdown, media_runtime_capabilities
 from ai_provider import complete, status
 from research import discover_trends, _clean, match_keywords, is_excluded
 from tts_provider import synthesize_vipocket
@@ -202,6 +202,29 @@ class TaskEngineTests(unittest.TestCase):
             export_content_srt(job, "short")
         with self.assertRaisesRegex(ValueError, "subtitle_format_invalid"):
             export_content_srt(job, "medium")
+
+    def test_export_editorial_bundle_contains_script_subtitles_and_rights_checklist(self):
+        import io
+        import zipfile
+        job = {"id": "job-123", "kind": "trend_to_editorial", "result": {"status": "drafts_created", "editorial_drafts": [{
+            "topic": "Phim thử nghiệm",
+            "trend_evidence": {"source": "Nguồn mẫu", "url": "https://example.com/source"},
+            "separate_formats": {
+                "short": {"narration": ["Mở đầu"], "scenes": [{"time": "00:00-00:05", "purpose": "Mở", "voiceover": "Xin chào.", "visual": "Cảnh mẫu", "on_screen_text": "Xin chào"}]},
+                "long": {"narration": ["Bản dài"], "scenes": [{"time": "00:00-00:10", "purpose": "Mở", "voiceover": "Bản dài mở đầu.", "visual": "Cảnh", "on_screen_text": ""}]}
+            }
+        }]}}
+        filename, payload = export_editorial_bundle(job, 0)
+        self.assertTrue(filename.endswith(".zip"))
+        with zipfile.ZipFile(io.BytesIO(payload)) as bundle:
+            names = set(bundle.namelist())
+            self.assertTrue({"README.md", "script.md", "rights-review.md", "short.srt", "long.srt"}.issubset(names))
+            self.assertIn("CHƯA ĐƯỢC CẤP", bundle.read("rights-review.md").decode("utf-8"))
+            self.assertIn("00:00:00,000", bundle.read("short.srt").decode("utf-8"))
+
+    def test_export_editorial_bundle_rejects_missing_draft(self):
+        with self.assertRaisesRegex(ValueError, "editorial_draft_not_found"):
+            export_editorial_bundle({"kind": "trend_to_editorial", "result": {"editorial_drafts": []}}, 0)
 
     def test_export_trend_editorial_markdown_keeps_sources_and_separate_formats(self):
         job = {"result": {"status": "drafts_created", "editorial_drafts": [{

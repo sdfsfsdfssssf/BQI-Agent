@@ -5,7 +5,7 @@ import hmac
 import re
 import uuid
 from urllib.parse import parse_qs, urlparse
-from engine import AGENTS, DailyScheduler, JobStore, Worker, export_content_markdown, export_content_srt, export_trend_editorial_markdown, media_runtime_capabilities
+from engine import AGENTS, DailyScheduler, JobStore, Worker, export_content_markdown, export_content_srt, export_editorial_bundle, export_trend_editorial_markdown, media_runtime_capabilities
 from ai_provider import status as ai_status
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -143,7 +143,7 @@ function editorialPreview(d,jobId,draftIndex){
  const short=(formats.short?.narration||[]).map(x=>'<li>'+safeText(x)+'</li>').join('');
  const long=(formats.long?.narration||[]).map(x=>'<li>'+safeText(x)+'</li>').join('');
  const scenes=(formats.short?.scenes||[]).map(x=>'<li><b>'+safeText(x.time)+' · '+safeText(x.purpose)+'</b><br>'+safeText(x.voiceover)+'<br><span class="muted">Hình ảnh: '+safeText(x.visual)+' · Chữ: '+safeText(x.on_screen_text)+'</span></li>').join('');
- const subtitleActions=jobId?'<p><button onclick="downloadSubtitle(\''+safeText(jobId)+'\',\'short\','+draftIndex+')">TẢI PHỤ ĐỀ NGẮN SRT</button> <button onclick="downloadSubtitle(\''+safeText(jobId)+'\',\'long\','+draftIndex+')">TẢI PHỤ ĐỀ DÀI SRT</button></p>':'';
+ const subtitleActions=jobId?'<p><button onclick="downloadSubtitle(\''+safeText(jobId)+'\',\'short\','+draftIndex+')">TẢI PHỤ ĐỀ NGẮN SRT</button> <button onclick="downloadSubtitle(\''+safeText(jobId)+'\',\'long\','+draftIndex+')">TẢI PHỤ ĐỀ DÀI SRT</button> <button onclick="downloadEditorialBundle(\''+safeText(jobId)+'\','+draftIndex+')">TẢI TRỌN BỘ HỒ SƠ ZIP</button></p>':'';
  return '<details class="draft-preview"><summary><b>'+safeText(d.topic||'Bản thảo')+'</b> · '+safeText(d.workflow_status||'draft')+'</summary>'+
  '<p class="muted">Nguồn: '+safeText(d.trend_evidence?.source||'Chưa có')+' · Quyền tư liệu: CHƯA ĐƯỢC CẤP · Kiểm chứng: BẮT BUỘC</p>'+
  '<h4>Video ngắn · 9:16</h4><ol>'+short+'</ol><h4>Cảnh ngắn</h4><ol>'+scenes+'</ol>'+
@@ -188,6 +188,13 @@ async function runMediaRender(){
   await refreshOps();
  }catch(e){message.textContent='Không thể tạo video: '+e.message}
  finally{button.disabled=false}
+}
+async function downloadEditorialBundle(jobId,draftIndex){
+ if(!sessionToken){document.getElementById('connection-status').textContent='CẦN ĐĂNG NHẬP';return}
+ const response=await fetch('/api/jobs/'+encodeURIComponent(jobId)+'/bundle?draft='+encodeURIComponent(draftIndex),{headers:{'Authorization':'Bearer '+sessionToken}});
+ if(!response.ok){document.getElementById('progress-detail').textContent='Chưa xuất được bộ hồ sơ: '+response.status;return}
+ const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download='bqi-p11-editorial-'+jobId+'.zip';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 async function downloadSubtitle(jobId,formatKey,draftIndex){
  if(!sessionToken){document.getElementById('connection-status').textContent='CẦN ĐĂNG NHẬP';return}
@@ -381,6 +388,20 @@ class Handler(BaseHTTPRequestHandler):
             body = target.read_bytes()
             self.send_response(200); self.send_header("Content-Type", "audio/wav")
             self.send_header("Content-Disposition", 'attachment; filename="bqi-voice-' + parts[2] + '.wav"')
+            self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
+        if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "bundle":
+            job = STORE.get(parts[2])
+            if not job or job["kind"] not in ("content_brief", "content_pipeline", "trend_to_editorial"):
+                self.send_json(404, {"error": "editorial_bundle_not_found"}); return
+            query = parse_qs(urlparse(self.path).query)
+            try:
+                draft_index = int((query.get("draft") or ["0"])[0])
+                filename, body = export_editorial_bundle(job, draft_index)
+            except (TypeError, ValueError) as exc:
+                self.send_json(409, {"error": str(exc)}); return
+            self.send_response(200)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Disposition", 'attachment; filename="' + filename + '"')
             self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
         if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "subtitles":
             job = STORE.get(parts[2])
