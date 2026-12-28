@@ -114,6 +114,16 @@ def synthesize_wav(text, speaker_id):
     }
 
 
+def audio_response_headers(metadata):
+    """Return only ASCII-safe, non-sensitive numeric WAV metadata headers."""
+    return {
+        "X-BQI-Voice-ID": str(int(metadata["voice_id"])),
+        "X-BQI-Sample-Rate": str(int(metadata["sample_rate"])),
+        "X-BQI-Duration-Seconds": format(float(metadata["duration_seconds"]), ".2f"),
+        "X-BQI-File-Size-Bytes": str(int(metadata["file_size_bytes"])),
+    }
+
+
 class Handler(BaseHTTPRequestHandler):
     def send_json(self, status, payload):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -180,8 +190,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "audio/wav")
         self.send_header("Content-Length", str(len(audio)))
-        for key, value in metadata.items():
-            self.send_header("X-BQI-" + key.replace("_", "-"), str(value))
+        for key, value in audio_response_headers(metadata).items():
+            self.send_header(key, value)
         self.end_headers()
         self.wfile.write(audio)
 
