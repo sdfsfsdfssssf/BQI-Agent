@@ -1020,7 +1020,15 @@ class Worker(threading.Thread):
             except Exception as exc:
                 # Log only sanitized exception text; never log prompts, API keys, or provider bodies.
                 logger.error("task_failed id=%s kind=%s attempt=%s reason=%s", job["id"], job["kind"], job["attempts"], str(exc)[:160])
-                self.store.fail(job, allow_retry=job["kind"] != "tiktok_upload_draft")
+                transient_ai_errors = {
+                    "ai_provider_connection_error", "ai_provider_http_error_429",
+                    "ai_provider_http_error_500", "ai_provider_http_error_502",
+                    "ai_provider_http_error_503", "ai_provider_http_error_504",
+                }
+                allow_retry = job["kind"] != "tiktok_upload_draft"
+                if job["kind"] == "ai_content_brief":
+                    allow_retry = str(exc) in transient_ai_errors
+                self.store.fail(job, allow_retry=allow_retry)
 
 
 class DailyScheduler(threading.Thread):
