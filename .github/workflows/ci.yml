@@ -2,9 +2,9 @@ name: BQI Agent CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/bqi-tiktok-autonomous-corporation]
   pull_request:
-    branches: [main]
+    branches: [main, feature/bqi-tiktok-autonomous-corporation]
   workflow_dispatch:
 
 permissions:
@@ -45,4 +45,8 @@ jobs:
           python -m pip install -r requirements-production.txt
 
       - name: Run complete unit test suite
+        run: python -m unittest discover -s tests -v
+
+      - name: Run TikTok Corporation unit tests
+        working-directory: tiktok_corporation
         run: python -m unittest discover -s tests -v
