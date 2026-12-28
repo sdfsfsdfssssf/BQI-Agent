@@ -1,0 +1,25 @@
+name: BQI TikTok Daily Wake
+on:
+  schedule:
+    # 02:05 UTC = 09:05 Asia/Ho_Chi_Minh. GitHub cron is best-effort.
+    - cron: "5 2 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  wake-render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wake Render service and inspect scheduler status
+        env:
+          BQI_HEALTH_URL: https://bqi-p11-tiktok-autonomous-corporation.onrender.com/health
+          BQI_STATUS_URL: https://bqi-p11-tiktok-autonomous-corporation.onrender.com/api/scheduler-status
+        run: |
+          set -eu
+          echo "Waking BQI.P11 Render service"
+          curl --fail --show-error --silent --retry 3 --retry-delay 10 --retry-all-errors "$BQI_HEALTH_URL"
+          echo
+          echo "Reading scheduler status"
+          curl --fail --show-error --silent --retry 3 --retry-delay 10 --retry-all-errors "$BQI_STATUS_URL"
+          echo
