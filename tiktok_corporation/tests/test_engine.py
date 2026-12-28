@@ -177,6 +177,19 @@ class TaskEngineTests(unittest.TestCase):
         self.assertEqual(result["draft_count"], 0)
         self.assertEqual(result["editorial_drafts"], [])
 
+    def test_tiktok_draft_upload_worker_requires_store_and_uses_encrypted_oauth_token(self):
+        job = {"kind": "tiktok_upload_draft", "payload": {"video_path": "/tmp/draft.mp4"}}
+        with self.assertRaisesRegex(RuntimeError, "tiktok_store_required"):
+            execute(job)
+        store = object()
+        expected = {"status": "draft_upload_submitted", "publish_id": "v_inbox_file~v2.1", "publicly_posted": False}
+        with patch("tiktok_oauth.get_valid_access_token", return_value="access-token") as get_token, patch("tiktok_posting.upload_video_as_draft", return_value=expected) as upload:
+            result = execute(job, store)
+        get_token.assert_called_once_with(store)
+        upload.assert_called_once_with("/tmp/draft.mp4", "access-token")
+        self.assertEqual(result, expected)
+
+
     def test_export_content_srt_exports_scene_voiceovers_with_valid_timestamps(self):
         job = {"result": {"status": "draft_ready", "topic": "Phim ngắn", "separate_formats": {
             "short": {"scenes": [
