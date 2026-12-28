@@ -91,6 +91,28 @@ button:disabled{opacity:.6}
  <button id="render-media" onclick="runMediaRender()">▶ GHÉP VIDEO</button>
  <p id="media-message" class="muted">Chưa có tác vụ sản xuất video.</p>
  <div id="media-job-status"></div>
+</section>
+<div class="section-title">05 / Vietnamese Voice Studio</div>
+<section class="exec media-panel">
+ <h3>Tạo thuyết minh tiếng Việt – VieNeu TTS v3 Turbo</h3>
+ <p class="muted">23 giọng dựng sẵn, giọng Bắc/Trung/Nam. Không nhân bản giọng người thật. Mẫu giọng dựng sẵn được công bố theo Apache-2.0; chỉ dùng giọng có sẵn.</p>
+ <label for="tts-voice">Chọn giọng đọc</label>
+ <select id="tts-voice" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:inherit">
+  <option value="Kim Thanh">Kim Thanh · Miền Nam · Nữ · Kể chuyện</option>
+  <option value="Minh Triết">Minh Triết · Miền Nam · Nam · Tin tức</option>
+  <option value="Thái Sơn">Thái Sơn · Miền Nam · Nam · Kể chuyện</option>
+  <option value="Ngọc Trân">Ngọc Trân · Miền Trung · Nữ · Tự nhiên</option>
+  <option value="Quang Sơn">Quang Sơn · Miền Trung · Nam · Tự nhiên</option>
+  <option value="Mai Anh">Mai Anh · Miền Bắc · Nữ · Tin tức</option>
+  <option value="Minh Quân">Minh Quân · Miền Bắc · Nam · Tự nhiên</option>
+  <option value="Anh Khôi">Anh Khôi · Miền Bắc · Nam · Kể chuyện</option>
+ </select>
+ <label for="tts-text">Nội dung thuyết minh (tối đa 5.000 ký tự)</label>
+ <textarea id="tts-text" rows="5" maxlength="5000" placeholder="Dán lời dẫn đã được biên tập và kiểm chứng tại đây..." style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:inherit"></textarea>
+ <p id="tts-runtime-status" class="muted">Đang kiểm tra khả năng tạo giọng đọc…</p>
+ <button id="tts-generate" onclick="runVietnameseTTS()">▶ TẠO GIỌNG ĐỌC</button>
+ <p id="tts-message" class="muted">Chưa có tác vụ TTS.</p>
+ <div id="tts-job-status"></div>
 </section><div class="notice"><b>Operational truth:</b> Đây là bảng điều hành và sơ đồ tổ chức đã khởi tạo. Bộ lập lịch hằng ngày đang tự đưa System audit, Department report và CRO → CCO tạo bản thảo từ tín hiệu xu hướng vào hàng đợi (không gọi AI, không phát sinh chi phí AI). Các AI Agent chuyên môn, nghiên cứu xu hướng, sản xuất video, kết nối TikTok và doanh thu chưa được xác minh/kết nối. Không hiển thị số liệu giả.</div>
 </main><footer>BQI.P11 • Private business system • No automatic public publishing • No unapproved spending</footer>
 <script>
@@ -98,7 +120,8 @@ let sessionToken=sessionStorage.getItem('bqi_admin_token')||'';
 let activeBatch=JSON.parse(sessionStorage.getItem('bqi_active_batch')||'[]');
 let activeBatchId=sessionStorage.getItem('bqi_active_batch_id')||'';
 let mediaJobId=sessionStorage.getItem('bqi_media_job_id')||'';
-const taskNames={system_audit:'Kiểm tra hệ thống',trend_to_editorial:'Nghiên cứu xu hướng và tạo bản thảo',department_report:'Báo cáo phòng ban',video_render:'Ghép video và thuyết minh'};
+let ttsJobId=sessionStorage.getItem('bqi_tts_job_id')||'';
+const taskNames={tts_render_vieneu:'Tạo thuyết minh VieNeu',system_audit:'Kiểm tra hệ thống',trend_to_editorial:'Nghiên cứu xu hướng và tạo bản thảo',department_report:'Báo cáo phòng ban',video_render:'Ghép video và thuyết minh'};
 const statusNames={queued:'Đang chờ',running:'Đang xử lý',completed:'Hoàn thành',failed:'Thất bại'};
 function safeText(v){const n=document.createElement('span');n.textContent=String(v??'');return n.innerHTML}
 function saveAccess(){const value=document.getElementById('admin-token').value.trim();if(!value){document.getElementById('setup-message').textContent='Vui lòng nhập mã quản trị.';return}sessionToken=value;sessionStorage.setItem('bqi_admin_token',value);document.getElementById('admin-token').value='';document.getElementById('setup-message').textContent='Đã lưu kết nối trong phiên này.';refreshOps()}
@@ -161,7 +184,32 @@ async function downloadMediaVideo(){
  const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');
  link.href=url;link.download='bqi-p11-'+mediaJobId+'.mp4';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
-async function refreshOps(){try{if(!sessionToken){document.getElementById('connection-status').textContent='CHƯA KẾT NỐI';return}const [jobsResponse,schedulerResponse]=await Promise.all([fetch('/api/jobs',{headers:{'Authorization':'Bearer '+sessionToken}}),fetch('/api/scheduler-status')]);if(!jobsResponse.ok)throw new Error('Mã quản trị không hợp lệ');const jobs=await jobsResponse.json(),scheduler=await schedulerResponse.json();document.getElementById('connection-status').textContent='ĐÃ KẾT NỐI';const mediaJob=mediaJobId?jobs.find(j=>j.id===mediaJobId):null;document.getElementById('media-job-status').innerHTML=mediaJob?'<p><b>'+safeText(taskNames[mediaJob.kind]||mediaJob.kind)+'</b> · '+safeText(statusNames[mediaJob.status]||mediaJob.status)+'</p>'+(mediaJob.status==='completed'?'<button onclick="downloadMediaVideo()">TẢI VIDEO MP4</button>':'')+(mediaJob.error?'<p class="muted">'+safeText(mediaJob.error)+'</p>':''):'<p class="muted">Chưa có tác vụ ghép video.</p>';const latestBatchId=activeBatchId||(jobs.find(j=>j.payload?.trigger==='one_click_company_run'&&j.payload?.batch_id)?.payload.batch_id)||'';const selected=activeBatch.length?activeBatch.map(id=>jobs.find(j=>j.id===id)).filter(Boolean):(latestBatchId?jobs.filter(j=>j.payload?.batch_id===latestBatchId):[]);const done=selected.filter(j=>j.status==='completed').length,running=selected.filter(j=>j.status==='running').length,failed=selected.filter(j=>j.status==='failed').length;const percent=selected.length?Math.round((done+running*.5)/selected.length*100):0;document.getElementById('progress-value').textContent=percent+'%';document.getElementById('progress-fill').style.width=percent+'%';document.getElementById('progress-label').textContent=selected.length?(done===selected.length?'Phiên chạy hoàn tất':failed?'Có tác vụ thất bại':running?'Đang thực hiện':'Đang chờ xử lý'):'Chưa có phiên chạy';document.getElementById('progress-detail').textContent=selected.length?done+'/'+selected.length+' tác vụ hoàn thành · '+running+' đang chạy · '+failed+' thất bại · Lịch nền: '+(scheduler.enabled?'đang bật':'không hoạt động'):'Ấn “Chạy toàn bộ” để bắt đầu.';document.getElementById('task-list').innerHTML=selected.map(j=>'<div class="job-card"><b>'+safeText(taskNames[j.kind]||j.kind)+'</b> · '+safeText(statusNames[j.status]||j.status)+(j.kind==='trend_to_editorial'&&j.result?'<div class="muted">Nguồn kiểm tra: '+safeText(j.result.research_summary?.sources_checked??'—')+' · Bản thảo: '+safeText(j.result.draft_count??0)+' · Chưa cho phép đăng tự động</div>'+(j.result.editorial_drafts||[]).map(editorialPreview).join(''):'')+(j.error?'<div style="color:#bd4141">'+safeText(j.error)+'</div>':'')+'</div>').join('')||'<p class="muted">Chưa có tác vụ.</p>'}catch(e){document.getElementById('connection-status').textContent='CẦN KIỂM TRA';document.getElementById('progress-detail').textContent=e.message}}
+async function runVietnameseTTS(){
+ const text=document.getElementById('tts-text').value.trim(),voice=document.getElementById('tts-voice').value;
+ const message=document.getElementById('tts-message'),button=document.getElementById('tts-generate');
+ if(!sessionToken){document.querySelector('details').open=true;message.textContent='Hãy kết nối quản trị trước khi tạo giọng đọc.';return}
+ if(!text||text.length>5000){message.textContent='Nhập lời dẫn từ 1 đến 5.000 ký tự.';return}
+ button.disabled=true;message.textContent='Đang gửi tác vụ tổng hợp giọng đọc…';
+ try{
+  const response=await fetch('/api/jobs',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:JSON.stringify({kind:'tts_render_vieneu',payload:{text,voice_id:voice}})});
+  const job=await response.json();if(!response.ok)throw new Error(job.error||'tts_job_enqueue_failed');
+  ttsJobId=job.id;sessionStorage.setItem('bqi_tts_job_id',ttsJobId);message.textContent='Đã nhận tác vụ '+ttsJobId+'. Đang xử lý.';await refreshOps();
+ }catch(e){message.textContent='Không thể tạo giọng đọc: '+e.message}
+ finally{button.disabled=false}
+}
+async function downloadTTSAudio(){
+ if(!ttsJobId||!sessionToken)return;
+ const response=await fetch('/api/jobs/'+ttsJobId+'/audio',{headers:{'Authorization':'Bearer '+sessionToken}});
+ if(!response.ok){document.getElementById('tts-message').textContent='Chưa tải được WAV: '+response.status;return}
+ const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download='bqi-p11-voice-'+ttsJobId+'.wav';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+async function refreshOps(){try{if(!sessionToken){document.getElementById('connection-status').textContent='CHƯA KẾT NỐI';return}const [jobsResponse,schedulerResponse,ttsCapabilityResponse]=await Promise.all([fetch('/api/jobs',{headers:{'Authorization':'Bearer '+sessionToken}}),fetch('/api/scheduler-status'),fetch('/api/media-capabilities')]);if(!jobsResponse.ok)throw new Error('Mã quản trị không hợp lệ');const jobs=await jobsResponse.json(),scheduler=await schedulerResponse.json(),ttsCapability=await ttsCapabilityResponse.json();document.getElementById('connection-status').textContent='ĐÃ KẾT NỐI';const ttsReady=!!ttsCapability.vieneu_tts_ready;
+ document.getElementById('tts-runtime-status').textContent=ttsReady?'VieNeu đã sẵn sàng trên máy chủ. Có thể tạo WAV.':'TTS đang khóa an toàn: '+Object.entries(ttsCapability.vieneu_prerequisites||{}).filter(([,ok])=>!ok).map(([key])=>({enabled:'chưa bật BQI_VIENEU_ENABLED',python_sdk:'chưa cài SDK vieneu',memory_limit_at_least_2gb:'RAM máy chủ dưới 2 GB hoặc chưa xác định'}[key]||key)).join(' · ');
+ document.getElementById('tts-generate').disabled=!ttsReady;
+ const ttsJob=ttsJobId?jobs.find(j=>j.id===ttsJobId):null;
+ document.getElementById('tts-job-status').innerHTML=ttsJob?'<p><b>'+safeText(taskNames[ttsJob.kind]||ttsJob.kind)+'</b> · '+safeText(statusNames[ttsJob.status]||ttsJob.status)+'</p>'+(ttsJob.status==='completed'?'<button onclick="downloadTTSAudio()">TẢI THUYẾT MINH WAV</button>':'')+(ttsJob.error?'<p class="muted">'+safeText(ttsJob.error)+'</p>':''):'<p class="muted">Chưa có tác vụ tạo giọng đọc.</p>';
+ const mediaJob=mediaJobId?jobs.find(j=>j.id===mediaJobId):null;document.getElementById('media-job-status').innerHTML=mediaJob?'<p><b>'+safeText(taskNames[mediaJob.kind]||mediaJob.kind)+'</b> · '+safeText(statusNames[mediaJob.status]||mediaJob.status)+'</p>'+(mediaJob.status==='completed'?'<button onclick="downloadMediaVideo()">TẢI VIDEO MP4</button>':'')+(mediaJob.error?'<p class="muted">'+safeText(mediaJob.error)+'</p>':''):'<p class="muted">Chưa có tác vụ ghép video.</p>';const latestBatchId=activeBatchId||(jobs.find(j=>j.payload?.trigger==='one_click_company_run'&&j.payload?.batch_id)?.payload.batch_id)||'';const selected=activeBatch.length?activeBatch.map(id=>jobs.find(j=>j.id===id)).filter(Boolean):(latestBatchId?jobs.filter(j=>j.payload?.batch_id===latestBatchId):[]);const done=selected.filter(j=>j.status==='completed').length,running=selected.filter(j=>j.status==='running').length,failed=selected.filter(j=>j.status==='failed').length;const percent=selected.length?Math.round((done+running*.5)/selected.length*100):0;document.getElementById('progress-value').textContent=percent+'%';document.getElementById('progress-fill').style.width=percent+'%';document.getElementById('progress-label').textContent=selected.length?(done===selected.length?'Phiên chạy hoàn tất':failed?'Có tác vụ thất bại':running?'Đang thực hiện':'Đang chờ xử lý'):'Chưa có phiên chạy';document.getElementById('progress-detail').textContent=selected.length?done+'/'+selected.length+' tác vụ hoàn thành · '+running+' đang chạy · '+failed+' thất bại · Lịch nền: '+(scheduler.enabled?'đang bật':'không hoạt động'):'Ấn “Chạy toàn bộ” để bắt đầu.';document.getElementById('task-list').innerHTML=selected.map(j=>'<div class="job-card"><b>'+safeText(taskNames[j.kind]||j.kind)+'</b> · '+safeText(statusNames[j.status]||j.status)+(j.kind==='trend_to_editorial'&&j.result?'<div class="muted">Nguồn kiểm tra: '+safeText(j.result.research_summary?.sources_checked??'—')+' · Bản thảo: '+safeText(j.result.draft_count??0)+' · Chưa cho phép đăng tự động</div>'+(j.result.editorial_drafts||[]).map(editorialPreview).join(''):'')+(j.error?'<div style="color:#bd4141">'+safeText(j.error)+'</div>':'')+'</div>').join('')||'<p class="muted">Chưa có tác vụ.</p>'}catch(e){document.getElementById('connection-status').textContent='CẦN KIỂM TRA';document.getElementById('progress-detail').textContent=e.message}}
 boot().catch(()=>{});refreshOps();setInterval(refreshOps,4000);
 </script></body></html>"""
 
@@ -247,7 +295,7 @@ class Handler(BaseHTTPRequestHandler):
             if not re.fullmatch(r"[a-f0-9]{12}", parts[2]):
                 self.send_json(400, {"error": "invalid_job_id"}); return
             job = STORE.get(parts[2])
-            if not job or job["kind"] not in ("tts_render", "tts_render_donglao") or job["status"] != "completed":
+            if not job or job["kind"] not in ("tts_render", "tts_render_donglao", "tts_render_vieneu") or job["status"] != "completed":
                 self.send_json(404, {"error": "generated_audio_not_found"}); return
             tts_root = (MEDIA_ROOT / "tts").resolve()
             target = (tts_root / (parts[2] + ".wav")).resolve()
