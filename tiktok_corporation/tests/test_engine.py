@@ -499,7 +499,7 @@ class TaskEngineTests(unittest.TestCase):
         self.assertIn("vipocket_tts_ready", report)
         self.assertEqual(
             report["voice_synthesis_ready"],
-            report["vipocket_tts_ready"] or report["donglao_tts_ready"] or report["vieneu_tts_ready"] or report["piper_remote_tts_configured"],
+            report["vipocket_tts_ready"] or report["donglao_tts_ready"] or report["vieneu_tts_ready"],
         )
         self.assertIn("vieneu_prerequisites", report)
         self.assertIn("piper_remote_tts_configured", report)
@@ -510,6 +510,12 @@ class TaskEngineTests(unittest.TestCase):
         self.assertIn("không cần Node", report["note"])
         self.assertIn("không tải phần mềm", report["note"])
 
+
+    def test_remote_piper_configuration_is_not_misreported_as_local_voice_engine(self):
+        with patch("engine.piper_remote_status", return_value={"configured": True}), patch("engine.shutil.which", return_value=None), patch("engine.importlib.util.find_spec", return_value=None), patch.object(Path, "is_file", return_value=False):
+            report = media_runtime_capabilities()
+        self.assertTrue(report["piper_remote_tts_configured"])
+        self.assertFalse(report["voice_synthesis_ready"])
 
     def test_piper_remote_status_never_exposes_token(self):
         with patch.dict("os.environ", {"BQI_PIPER_TTS_URL": "https://bqi-tts.onrender.com", "BQI_PIPER_TTS_TOKEN": "secret-value"}, clear=True):
