@@ -792,13 +792,15 @@ class Handler(BaseHTTPRequestHandler):
                 quality_id = str(payload.get("quality_review_job_id", ""))
                 render_job = STORE.get(render_id)
                 quality_job = STORE.get(quality_id)
-                if not render_job or render_job.get("kind") != "video_render" or render_job.get("status") != "completed":
-                    self.send_json(409, {"error": "completed_video_render_required"}); return
+                if not render_job or render_job.get("kind") not in ("video_render", "content_pipeline") or render_job.get("status") != "completed":
+                    self.send_json(409, {"error": "completed_video_render_or_pipeline_required"}); return
                 if not quality_job or quality_job.get("kind") != "quality_review" or quality_job.get("status") != "completed":
                     self.send_json(409, {"error": "completed_quality_review_required"}); return
                 if (quality_job.get("payload") or {}).get("render_job_id") != render_id or (quality_job.get("result") or {}).get("publishable") is not True:
                     self.send_json(409, {"error": "cqo_quality_and_rights_gate_not_passed"}); return
-                video_path = Path(str((render_job.get("result") or {}).get("video_path", ""))).resolve()
+                render_result = render_job.get("result") or {}
+                video_path_value = render_result.get("video_path") or (render_result.get("render") or {}).get("video_path", "")
+                video_path = Path(str(video_path_value)).resolve()
                 if video_path.parent != OUTPUT_ROOT.resolve() or video_path.suffix.lower() != ".mp4" or not video_path.is_file():
                     self.send_json(409, {"error": "rendered_video_file_not_available"}); return
                 if video_path.stat().st_size > 256 * 1024 * 1024:
@@ -944,7 +946,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(401, {"error": "admin_token_invalid" if os.environ.get("BQI_ADMIN_TOKEN") else "admin_token_not_configured"}); return
         if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "video":
             job = STORE.get(parts[2])
-            if not job or job["kind"] != "video_render" or job["status"] != "completed":
+            if not job or job["kind"] not in ("video_render", "content_pipeline") or job["status"] != "completed":
                 self.send_json(404, {"error": "rendered_video_not_found"}); return
             if not re.fullmatch(r"[a-f0-9]{12}", parts[2]):
                 self.send_json(400, {"error": "invalid_job_id"}); return
