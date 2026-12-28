@@ -27,7 +27,7 @@ EXCLUDED_KEYWORDS = (
 )
 
 def _clean(value: str) -> str:
-    return re.sub(r"\s+, " ", value or "").strip()
+    return re.sub(r"\s+", " ", value or "").strip()
 
 def _fold(value: str) -> str:
     normalized = unicodedata.normalize("NFD", (value or "").casefold())
