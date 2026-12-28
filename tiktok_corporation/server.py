@@ -143,7 +143,7 @@ function editorialPreview(d,jobId,draftIndex){
  const short=(formats.short?.narration||[]).map(x=>'<li>'+safeText(x)+'</li>').join('');
  const long=(formats.long?.narration||[]).map(x=>'<li>'+safeText(x)+'</li>').join('');
  const scenes=(formats.short?.scenes||[]).map(x=>'<li><b>'+safeText(x.time)+' · '+safeText(x.purpose)+'</b><br>'+safeText(x.voiceover)+'<br><span class="muted">Hình ảnh: '+safeText(x.visual)+' · Chữ: '+safeText(x.on_screen_text)+'</span></li>').join('');
- const subtitleActions=jobId?'<p><button onclick="downloadSubtitle(\''+safeText(jobId)+'\',\'short\','+draftIndex+')">TẢI PHỤ ĐỀ NGẮN SRT</button> <button onclick="downloadSubtitle(\''+safeText(jobId)+'\',\'long\','+draftIndex+')">TẢI PHỤ ĐỀ DÀI SRT</button></p>':'';
+ const subtitleActions=jobId?'<p><button onclick="downloadSubtitle(\''+safeText(jobId)+'\',\'short\','+draftIndex+')">TẢI PHỤ ĐỀ NGẮN SRT</button> <button onclick="downloadSubtitle(\''+safeText(jobId)+'\',\'long\','+draftIndex+')">TẢI PHỤ ĐỀ DÀI SRT</button> <button onclick="downloadEditorialBundle(''+safeText(jobId)+'','+draftIndex+')">TẢI TRỌN BỘ HỒ SƠ ZIP</button></p>':'';
  return '<details class="draft-preview"><summary><b>'+safeText(d.topic||'Bản thảo')+'</b> · '+safeText(d.workflow_status||'draft')+'</summary>'+
  '<p class="muted">Nguồn: '+safeText(d.trend_evidence?.source||'Chưa có')+' · Quyền tư liệu: CHƯA ĐƯỢC CẤP · Kiểm chứng: BẮT BUỘC</p>'+
  '<h4>Video ngắn · 9:16</h4><ol>'+short+'</ol><h4>Cảnh ngắn</h4><ol>'+scenes+'</ol>'+
@@ -188,6 +188,13 @@ async function runMediaRender(){
   await refreshOps();
  }catch(e){message.textContent='Không thể tạo video: '+e.message}
  finally{button.disabled=false}
+}
+async function downloadEditorialBundle(jobId,draftIndex){
+ if(!sessionToken){document.getElementById('connection-status').textContent='CẦN ĐĂNG NHẬP';return}
+ const response=await fetch('/api/jobs/'+encodeURIComponent(jobId)+'/bundle?draft='+encodeURIComponent(draftIndex),{headers:{'Authorization':'Bearer '+sessionToken}});
+ if(!response.ok){document.getElementById('progress-detail').textContent='Chưa xuất được bộ hồ sơ: '+response.status;return}
+ const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download='bqi-p11-editorial-'+jobId+'.zip';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 async function downloadSubtitle(jobId,formatKey,draftIndex){
  if(!sessionToken){document.getElementById('connection-status').textContent='CẦN ĐĂNG NHẬP';return}
