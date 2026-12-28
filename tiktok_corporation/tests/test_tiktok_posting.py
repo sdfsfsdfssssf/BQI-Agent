@@ -67,6 +67,17 @@ class TikTokDraftUploadTests(unittest.TestCase):
             self.assertEqual(req.data, path.read_bytes())
             build.assert_called_once()
 
+    def test_fetch_upload_status_reads_inbox_delivery_state(self):
+        from tiktok_posting import fetch_upload_status
+        response = FakeResponse(payload={"data": {
+            "status": "SEND_TO_USER_INBOX", "fail_reason": None, "uploaded_bytes": 512
+        }, "error": {"code": "ok"}})
+        with patch("tiktok_posting.urllib.request.urlopen", return_value=response) as request:
+            result = fetch_upload_status("v_inbox_file~v2.123456789", "access-token")
+        self.assertEqual(result["status"], "SEND_TO_USER_INBOX")
+        self.assertEqual(result["uploaded_bytes"], 512)
+        self.assertIn(b"v_inbox_file~v2.123456789", request.call_args.args[0].data)
+
     def test_untrusted_upload_url_is_rejected_before_file_transfer(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "draft.mp4"
