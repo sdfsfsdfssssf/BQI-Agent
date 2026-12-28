@@ -11,6 +11,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from media_pipeline import MEDIA_ROOT, OUTPUT_ROOT
 from piper_tts_provider import synthesize_piper
+import hashlib
+import secrets
+import time
+from tiktok_oauth import authorization_url as tiktok_authorization_url, configuration as tiktok_oauth_configuration, exchange_authorization_code, persist_tokens as persist_tiktok_tokens, public_status as tiktok_public_status
 
 ROOT = Path(__file__).resolve().parent
 CHARTER = json.loads((ROOT / "company.json").read_text(encoding="utf-8"))
@@ -111,6 +115,15 @@ button:disabled{opacity:.6}
  <button id="tts-generate" onclick="runVietnameseTTS()">▶ TẠO GIỌNG ĐỌC</button>
  <p id="tts-message" class="muted">Chưa có tác vụ TTS.</p>
  <div id="tts-job-status"></div>
+</section>
+<div class="section-title">06 / TikTok Account</div>
+<section class="exec media-panel">
+ <h3>Kết nối tài khoản TikTok</h3>
+ <p id="tiktok-status" class="muted">Đang kiểm tra kết nối…</p>
+ <p id="tiktok-setup-note" class="muted">Đang kiểm tra cấu hình Developer App…</p>
+ <button id="tiktok-connect" onclick="connectTikTok()" disabled>↗ KẾT NỐI TIKTOK</button>
+ <p class="muted">Chế độ ban đầu chỉ tải video lên hộp thư TikTok dưới dạng bản nháp. Không tự đăng công khai. Quyền đăng trực tiếp cần được TikTok phê duyệt riêng.</p>
+ <p><a href="https://developers.tiktok.com/" target="_blank" rel="noopener noreferrer">Mở TikTok for Developers</a> · Thêm sản phẩm Content Posting API và đăng ký đúng Redirect URI hiển thị ở trên.</p>
 </section><div class="notice"><b>Operational truth:</b> Đây là bảng điều hành và sơ đồ tổ chức đã khởi tạo. Bộ lập lịch hằng ngày đang tự đưa System audit, Department report và CRO → CCO tạo bản thảo từ tín hiệu xu hướng vào hàng đợi (không gọi AI, không phát sinh chi phí AI). Các AI Agent chuyên môn, nghiên cứu xu hướng, sản xuất video, kết nối TikTok và doanh thu chưa được xác minh/kết nối. Không hiển thị số liệu giả.</div>
 </main><footer>BQI.P11 • Private business system • No automatic public publishing • No unapproved spending</footer>
 <script>
@@ -221,11 +234,28 @@ async function refreshTtsStatus(){
  document.getElementById('tts-runtime-status').textContent=(capability.piper_remote_tts_configured?'Piper v3 đã cấu hình trên dịch vụ riêng. Lần đầu có thể cần chờ máy chủ thức dậy.':ready?'VieNeu đã sẵn sàng để tạo WAV.':'TTS đang khóa an toàn: '+blockers.join(' · '))+' · RAM ứng dụng chính: '+memoryLabel;
  document.getElementById('tts-generate').disabled=!ready;
 }
-async function refreshOps(){try{await refreshTtsStatus();if(!sessionToken){document.getElementById('connection-status').textContent='CHƯA KẾT NỐI';return}const [jobsResponse,schedulerResponse]=await Promise.all([fetch('/api/jobs',{headers:{'Authorization':'Bearer '+sessionToken}}),fetch('/api/scheduler-status')]);if(!jobsResponse.ok)throw new Error('Mã quản trị không hợp lệ');const jobs=await jobsResponse.json(),scheduler=await schedulerResponse.json();document.getElementById('connection-status').textContent='ĐÃ KẾT NỐI';const ttsJob=ttsJobId?jobs.find(j=>j.id===ttsJobId):null;
+async function connectTikTok(){
+ const button=document.getElementById('tiktok-connect'),note=document.getElementById('tiktok-setup-note');
+ if(!sessionToken){note.textContent='Hãy đăng nhập quản trị trước khi kết nối TikTok.';return}
+ button.disabled=true;note.textContent='Đang khởi tạo kết nối an toàn…';
+ try{
+  const response=await fetch('/api/tiktok/oauth/start',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:'{}'});
+  const data=await response.json();
+  if(!response.ok){note.textContent='Chưa thể kết nối. Cần cấu hình: '+(data.missing||[]).join(', ')+' · Redirect URI: '+(data.redirect_uri||'');return}
+  window.location.href=data.authorization_url;
+ }catch(e){note.textContent='Lỗi khởi tạo OAuth: '+e.message}
+ finally{button.disabled=false}
+}
+async function refreshOps(){try{await refreshTtsStatus();if(!sessionToken){document.getElementById('connection-status').textContent='CHƯA KẾT NỐI';return}const authHeaders={'Authorization':'Bearer '+sessionToken};const [jobsResponse,schedulerResponse,tiktokResponse]=await Promise.all([fetch('/api/jobs',{headers:authHeaders}),fetch('/api/scheduler-status'),fetch('/api/tiktok/status',{headers:authHeaders})]);if(!jobsResponse.ok)throw new Error('Mã quản trị không hợp lệ');const jobs=await jobsResponse.json(),scheduler=await schedulerResponse.json(),tiktok=await tiktokResponse.json();document.getElementById('connection-status').textContent='ĐÃ KẾT NỐI';document.getElementById('tiktok-status').textContent=tiktok.connected?'ĐÃ KẾT NỐI · open_id '+safeText(tiktok.open_id||'')+' · Quyền: '+safeText(tiktok.granted_scopes.join(', ')):'CHƯA KẾT NỐI TÀI KHOẢN TIKTOK';document.getElementById('tiktok-connect').disabled=!tiktok.configured||tiktok.connected;document.getElementById('tiktok-setup-note').textContent=tiktok.configured?(tiktok.connected?'Tài khoản đã liên kết. Quy trình hiện chỉ cho phép tải bản nháp.':'Sẵn sàng mở TikTok để cấp quyền.'):'Thiếu cấu hình Developer App: '+tiktok.missing.join(', ')+' · Đăng ký Redirect URI: '+tiktok.redirect_uri;const ttsJob=ttsJobId?jobs.find(j=>j.id===ttsJobId):null;
  document.getElementById('tts-job-status').innerHTML=ttsJob?'<p><b>'+safeText(taskNames[ttsJob.kind]||ttsJob.kind)+'</b> · '+safeText(statusNames[ttsJob.status]||ttsJob.status)+'</p>'+(ttsJob.status==='completed'?'<button onclick="downloadTTSAudio()">TẢI THUYẾT MINH WAV</button>':'')+(ttsJob.error?'<p class="muted">'+safeText(ttsJob.error)+'</p>':''):'<p class="muted">Chưa có tác vụ tạo giọng đọc.</p>';
  const mediaJob=mediaJobId?jobs.find(j=>j.id===mediaJobId):null;document.getElementById('media-job-status').innerHTML=mediaJob?'<p><b>'+safeText(taskNames[mediaJob.kind]||mediaJob.kind)+'</b> · '+safeText(statusNames[mediaJob.status]||mediaJob.status)+'</p>'+(mediaJob.status==='completed'?'<button onclick="downloadMediaVideo()">TẢI VIDEO MP4</button>':'')+(mediaJob.error?'<p class="muted">'+safeText(mediaJob.error)+'</p>':''):'<p class="muted">Chưa có tác vụ ghép video.</p>';const latestBatchId=activeBatchId||(jobs.find(j=>j.payload?.trigger==='one_click_company_run'&&j.payload?.batch_id)?.payload.batch_id)||'';const selected=activeBatch.length?activeBatch.map(id=>jobs.find(j=>j.id===id)).filter(Boolean):(latestBatchId?jobs.filter(j=>j.payload?.batch_id===latestBatchId):[]);const done=selected.filter(j=>j.status==='completed').length,running=selected.filter(j=>j.status==='running').length,failed=selected.filter(j=>j.status==='failed').length;const percent=selected.length?Math.round((done+running*.5)/selected.length*100):0;document.getElementById('progress-value').textContent=percent+'%';document.getElementById('progress-fill').style.width=percent+'%';document.getElementById('progress-label').textContent=selected.length?(done===selected.length?'Phiên chạy hoàn tất':failed?'Có tác vụ thất bại':running?'Đang thực hiện':'Đang chờ xử lý'):'Chưa có phiên chạy';document.getElementById('progress-detail').textContent=selected.length?done+'/'+selected.length+' tác vụ hoàn thành · '+running+' đang chạy · '+failed+' thất bại · Lịch nền: '+(scheduler.enabled?'đang bật':'không hoạt động'):'Ấn “Chạy toàn bộ” để bắt đầu.';document.getElementById('task-list').innerHTML=selected.map(j=>'<div class="job-card"><b>'+safeText(taskNames[j.kind]||j.kind)+'</b> · '+safeText(statusNames[j.status]||j.status)+(j.kind==='trend_to_editorial'&&j.result?'<div class="muted">Nguồn kiểm tra: '+safeText(j.result.research_summary?.sources_checked??'—')+' · Bản thảo: '+safeText(j.result.draft_count??0)+' · Chưa cho phép đăng tự động</div>'+(j.result.editorial_drafts||[]).map((d,i)=>editorialPreview(d,j.id,i)).join(''):'')+(j.error?'<div style="color:#bd4141">'+safeText(j.error)+'</div>':'')+'</div>').join('')||'<p class="muted">Chưa có tác vụ.</p>'}catch(e){document.getElementById('connection-status').textContent='CẦN KIỂM TRA';document.getElementById('progress-detail').textContent=e.message}}
 boot().catch(()=>{});refreshOps();setInterval(refreshOps,4000);
 </script></body></html>"""
+
+def safe_request_log_path(request_path):
+    """Strip query parameters so OAuth codes and state never enter request logs."""
+    return urlparse(request_path).path
+
 
 class Handler(BaseHTTPRequestHandler):
     def send_json(self, code, data):
@@ -244,6 +274,14 @@ class Handler(BaseHTTPRequestHandler):
             code = 401 if os.environ.get("BQI_ADMIN_TOKEN") else 503
             self.send_json(code, {"error": "admin_token_invalid" if code == 401 else "admin_token_not_configured"})
             return
+        if path == "/api/tiktok/oauth/start":
+            config = tiktok_oauth_configuration()
+            if not config["configured"]:
+                self.send_json(409, {"error": "tiktok_oauth_not_configured", "missing": config["missing"], "redirect_uri": config["redirect_uri"]}); return
+            state = secrets.token_urlsafe(32)
+            state_hash = hashlib.sha256(state.encode("utf-8")).hexdigest()
+            STORE.save_tiktok_oauth_state(state_hash, time.time() + 600)
+            self.send_json(200, {"authorization_url": tiktok_authorization_url(state), "scopes": config["scopes"], "posting_mode": "draft_upload_only"}); return
         if path.startswith("/api/assets/"):
             kind = path.rsplit("/", 1)[-1]
             limits = {"video": 50 * 1024 * 1024, "audio": 15 * 1024 * 1024}
@@ -290,6 +328,31 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlparse(self.path).path
         parts = path.strip("/").split("/")
+        if path == "/oauth/tiktok/callback":
+            query = parse_qs(urlparse(self.path).query)
+            code = (query.get("code") or [""])[0]
+            state = (query.get("state") or [""])[0]
+            if (query.get("error") or [""])[0]:
+                self.send_response(303); self.send_header("Location", "/?tiktok=denied"); self.end_headers(); return
+            if not code or not state or len(state) > 256:
+                self.send_json(400, {"error": "tiktok_oauth_callback_invalid"}); return
+            state_hash = hashlib.sha256(state.encode("utf-8")).hexdigest()
+            if not STORE.consume_tiktok_oauth_state(state_hash):
+                self.send_json(400, {"error": "tiktok_oauth_state_invalid_or_expired"}); return
+            try:
+                token_data = exchange_authorization_code(code)
+                granted = {scope.strip() for scope in str(token_data.get("scope", "")).replace(" ", ",").split(",") if scope.strip()}
+                if "video.upload" not in granted:
+                    raise RuntimeError("tiktok_video_upload_scope_missing")
+                persist_tiktok_tokens(STORE, token_data)
+                self.send_response(303); self.send_header("Location", "/?tiktok=connected"); self.end_headers(); return
+            except Exception as exc:
+                print("TIKTOK_OAUTH_CALLBACK_FAILED", type(exc).__name__, str(exc)[:120], flush=True)
+                self.send_response(303); self.send_header("Location", "/?tiktok=error"); self.end_headers(); return
+        if path.startswith("/api/tiktok/") and not self.authorized():
+            self.send_json(401, {"error": "admin_token_invalid" if os.environ.get("BQI_ADMIN_TOKEN") else "admin_token_not_configured"}); return
+        if path == "/api/tiktok/status":
+            self.send_json(200, tiktok_public_status(STORE)); return
         if path.startswith("/api/jobs") and not self.authorized():
             self.send_json(401, {"error": "admin_token_invalid" if os.environ.get("BQI_ADMIN_TOKEN") else "admin_token_not_configured"}); return
         if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "video":
@@ -381,7 +444,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(404); self.send_header("Content-Type","application/json")
         self.send_header("Content-Length",str(len(body))); self.end_headers(); self.wfile.write(body)
     def log_message(self, fmt, *args):
-        print("http", self.address_string(), fmt % args, flush=True)
+        # OAuth callbacks carry one-time codes and CSRF state in the query string.
+        safe_path = safe_request_log_path(self.path)
+        print("http", self.address_string(), self.command, safe_path, flush=True)
 
 def run_optional_piper_remote_selftest():
     """Perform one opt-in server-to-server WAV check without blocking app availability."""

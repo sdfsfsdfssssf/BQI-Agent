@@ -12,6 +12,9 @@ import server
 
 
 class PiperRemoteStartupSelfTest(unittest.TestCase):
+    def test_oauth_callback_log_path_drops_query_parameters(self):
+        self.assertEqual(server.safe_request_log_path("/oauth/tiktok/callback?code=secret&state=secret"), "/oauth/tiktok/callback")
+
     def test_disabled_selftest_does_not_call_remote_service(self):
         with patch.dict(os.environ, {"BQI_PIPER_REMOTE_SELFTEST_ON_START": "false"}, clear=False):
             with patch("server.synthesize_piper") as synthesize:

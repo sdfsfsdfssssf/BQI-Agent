@@ -163,6 +163,15 @@ class JobStore:
             db.execute("""CREATE TABLE IF NOT EXISTS scheduled_runs (
                 schedule_key TEXT PRIMARY KEY, job_id TEXT NOT NULL, created_at TEXT NOT NULL
             )""")
+            db.execute("""CREATE TABLE IF NOT EXISTS tiktok_oauth_states (
+                state_hash TEXT PRIMARY KEY, expires_at REAL NOT NULL
+            )""")
+            db.execute("""CREATE TABLE IF NOT EXISTS tiktok_oauth_tokens (
+                id TEXT PRIMARY KEY, access_token_ciphertext TEXT NOT NULL,
+                refresh_token_ciphertext TEXT NOT NULL, open_id TEXT NOT NULL,
+                scope TEXT NOT NULL, access_expires_at REAL NOT NULL,
+                refresh_expires_at REAL NOT NULL, updated_at TEXT NOT NULL
+            )""")
 
     def connect(self):
         if self.database_url:
@@ -222,6 +231,53 @@ class JobStore:
             db.execute("INSERT INTO jobs(id,kind,payload,status,created_at,updated_at) VALUES(?,?,?,'queued',?,?)",
                        (job_id, kind, body, stamp, stamp))
         return self.get(job_id)
+
+    def save_tiktok_oauth_state(self, state_hash, expires_at):
+        with LOCK, self.connect() as db:
+            db.execute(
+                "INSERT INTO tiktok_oauth_states(state_hash,expires_at) VALUES(?,?) "
+                "ON CONFLICT(state_hash) DO UPDATE SET expires_at=excluded.expires_at",
+                (state_hash, float(expires_at)),
+            )
+
+    def consume_tiktok_oauth_state(self, state_hash):
+        with LOCK, self.connect() as db:
+            row = db.execute(
+                "SELECT expires_at FROM tiktok_oauth_states WHERE state_hash=?",
+                (state_hash,),
+            ).fetchone()
+            db.execute("DELETE FROM tiktok_oauth_states WHERE state_hash=?", (state_hash,))
+        return bool(row and float(row["expires_at"]) > time.time())
+
+    def save_tiktok_oauth_tokens(self, access_token_ciphertext, refresh_token_ciphertext,
+                                 open_id, scope, access_expires_at, refresh_expires_at):
+        with LOCK, self.connect() as db:
+            db.execute(
+                """INSERT INTO tiktok_oauth_tokens(
+                    id,access_token_ciphertext,refresh_token_ciphertext,open_id,scope,
+                    access_expires_at,refresh_expires_at,updated_at
+                ) VALUES('default',?,?,?,?,?,?,?)
+                ON CONFLICT(id) DO UPDATE SET
+                    access_token_ciphertext=excluded.access_token_ciphertext,
+                    refresh_token_ciphertext=excluded.refresh_token_ciphertext,
+                    open_id=excluded.open_id,scope=excluded.scope,
+                    access_expires_at=excluded.access_expires_at,
+                    refresh_expires_at=excluded.refresh_expires_at,
+                    updated_at=excluded.updated_at""",
+                (access_token_ciphertext, refresh_token_ciphertext, open_id, scope,
+                 float(access_expires_at), float(refresh_expires_at), now()),
+            )
+
+    def get_tiktok_oauth_tokens(self):
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT * FROM tiktok_oauth_tokens WHERE id='default'"
+            ).fetchone()
+        return dict(row) if row else None
+
+    def delete_tiktok_oauth_tokens(self):
+        with LOCK, self.connect() as db:
+            db.execute("DELETE FROM tiktok_oauth_tokens WHERE id='default'")
 
     def get(self, job_id):
         with self.connect() as db:

@@ -34,5 +34,7 @@ jobs:
           Path("/tmp/bqi-dashboard.js").write_text(script.group(1), encoding="utf-8")
           PY
           node --check /tmp/bqi-dashboard.js
+      - name: Install runtime dependencies
+        run: python -m pip install -r tiktok_corporation/requirements.txt
       - name: Run charter tests
         run: python -m unittest discover -s tiktok_corporation/tests -v
