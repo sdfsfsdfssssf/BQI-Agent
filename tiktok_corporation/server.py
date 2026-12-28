@@ -252,6 +252,11 @@ async function refreshOps(){try{await refreshTtsStatus();if(!sessionToken){docum
 boot().catch(()=>{});refreshOps();setInterval(refreshOps,4000);
 </script></body></html>"""
 
+def safe_request_log_path(request_path):
+    """Strip query parameters so OAuth codes and state never enter request logs."""
+    return urlparse(request_path).path
+
+
 class Handler(BaseHTTPRequestHandler):
     def send_json(self, code, data):
         body = json.dumps(data, ensure_ascii=False).encode()
@@ -439,7 +444,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(404); self.send_header("Content-Type","application/json")
         self.send_header("Content-Length",str(len(body))); self.end_headers(); self.wfile.write(body)
     def log_message(self, fmt, *args):
-        print("http", self.address_string(), fmt % args, flush=True)
+        # OAuth callbacks carry one-time codes and CSRF state in the query string.
+        safe_path = safe_request_log_path(self.path)
+        print("http", self.address_string(), self.command, safe_path, flush=True)
 
 def run_optional_piper_remote_selftest():
     """Perform one opt-in server-to-server WAV check without blocking app availability."""
