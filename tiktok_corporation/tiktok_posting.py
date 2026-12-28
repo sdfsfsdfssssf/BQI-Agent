@@ -101,12 +101,11 @@ def upload_video_as_draft(video_path, access_token):
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
                 raise RuntimeError("tiktok_upload_transfer_failed") from exc
 
-    status = fetch_upload_status(publish_id, access_token)
     return {
         "status": "draft_upload_submitted",
         "publish_id": publish_id,
-        "tiktok_status": status.get("status", "PROCESSING_UPLOAD"),
-        "fail_reason": status.get("fail_reason"),
+        "tiktok_status": "PROCESSING_UPLOAD",
+        "fail_reason": None,
         "video_size_bytes": video_size,
         "chunk_count": total_chunks,
         "posting_mode": "draft_upload_only",
