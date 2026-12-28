@@ -359,6 +359,26 @@ class TaskEngineTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "vipocket_phonemizer_not_installed"):
                     execute(job)
 
+    def test_transient_task_failures_use_progressive_retry_backoff(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = JobStore(str(Path(tmp) / "jobs.sqlite3"))
+            store.enqueue("ai_task", {"prompt": "test"})
+            with patch("engine.time.sleep") as sleep:
+                first = store.claim()
+                store.fail(first)
+                self.assertEqual(store.get(first["id"])["status"], "queued")
+                sleep.assert_called_once_with(10)
+
+                second = store.claim()
+                store.fail(second)
+                self.assertEqual(store.get(first["id"])["status"], "queued")
+                self.assertEqual(sleep.call_args_list[-1].args, (30,))
+
+                third = store.claim()
+                store.fail(third)
+                self.assertEqual(store.get(first["id"])["status"], "failed")
+                self.assertEqual(sleep.call_count, 2)
+
     def test_ai_provider_missing_key_fails_closed(self):
         with patch.dict("os.environ", {}, clear=True):
             with self.assertRaisesRegex(RuntimeError, "ai_provider_not_configured"):
