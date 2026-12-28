@@ -13,7 +13,7 @@ permissions:
 jobs:
   wake-render:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 20
     steps:
       - name: Wake Render service and inspect runtime
         env:
@@ -47,6 +47,12 @@ jobs:
           echo "Media runtime capabilities"
           curl --fail --show-error --silent "$BQI_MEDIA_URL"
           echo
+          echo "Keep the free Render instance awake while its daily worker processes queued tasks"
+          for minute in $(seq 1 12); do
+            sleep 60
+            curl --fail --show-error --silent "$BQI_HEALTH_URL" > /dev/null
+            echo "Render wake hold: $minute/12 minutes"
+          done
           echo "Private task API and file downloads must reject anonymous reads"
           for endpoint in "$BQI_PRIVATE_JOBS_URL" "${BQI_PRIVATE_JOB_BASE_URL}/export" "${BQI_PRIVATE_JOB_BASE_URL}/video" "${BQI_PRIVATE_JOB_BASE_URL}/audio"; do
             status=$(curl --show-error --silent --output /dev/null --write-out "%{http_code}" "$endpoint")
