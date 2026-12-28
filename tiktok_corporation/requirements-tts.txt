@@ -1,0 +1,2 @@
+# Optional CPU/ONNX Vietnamese speech synthesis; not installed on Render Free by default.
+vieneu==3.7.1

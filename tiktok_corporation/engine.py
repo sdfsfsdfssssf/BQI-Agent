@@ -17,6 +17,7 @@ from research import discover_trends
 from media_pipeline import render_vertical_video, inspect_rendered_video
 from tts_provider import synthesize_vipocket
 from donglao_tts_provider import synthesize_donglao
+from vieneu_tts_provider import synthesize_vieneu
 
 ROOT = Path(__file__).resolve().parent
 logger = logging.getLogger("bqi.worker")
@@ -38,7 +39,7 @@ AGENTS = [
 def media_runtime_capabilities():
     """Inspect already-installed local media tools without downloading or spending."""
     binaries = ("ffmpeg", "ffprobe", "espeak-ng", "espeak", "node", "cargo", "rustc", "cmake", "c++", "vipocket-phonemizer")
-    modules = ("PIL", "imageio_ffmpeg", "edge_tts", "gtts", "onnxruntime", "numpy", "soundfile", "donglaotts")
+    modules = ("PIL", "imageio_ffmpeg", "edge_tts", "gtts", "onnxruntime", "numpy", "soundfile", "donglaotts", "vieneu")
     found_binaries = {name: shutil.which(name) for name in binaries}
     found_modules = {name: importlib.util.find_spec(name) is not None for name in modules}
     runtime_versions = {}
@@ -77,6 +78,15 @@ def media_runtime_capabilities():
         "enabled": os.environ.get("BQI_DONGLAO_ENABLED", "").strip().lower() in {"1", "true", "yes"},
     }
     donglao_ready = all(donglao_prerequisites.values())
+    vieneu_min_memory = int(os.environ.get("BQI_VIENEU_MIN_MEMORY_BYTES", str(2 * 1024 * 1024 * 1024)))
+    vieneu_enabled = os.environ.get("BQI_VIENEU_ENABLED", "").strip().lower() in {"1", "true", "yes"}
+    vieneu_memory_ok = memory.get("container_limit_bytes") is not None and memory.get("container_limit_bytes", 0) >= vieneu_min_memory
+    vieneu_prerequisites = {
+        "enabled": vieneu_enabled,
+        "python_sdk": found_modules["vieneu"],
+        "memory_limit_at_least_2gb": vieneu_memory_ok,
+    }
+    vieneu_ready = all(vieneu_prerequisites.values())
     return {
         "status": "render_toolchain_available" if ready else "render_toolchain_incomplete",
         "binaries": found_binaries,
@@ -84,8 +94,11 @@ def media_runtime_capabilities():
         "runtime_versions": runtime_versions,
         "memory": memory,
         "video_render_ready": ready,
-        "voice_synthesis_ready": bool(vipocket_ready or donglao_ready),
-        "voice_synthesis_adapters": {"vipocket": vipocket_ready, "donglao": donglao_ready},
+        "voice_synthesis_ready": bool(vipocket_ready or donglao_ready or vieneu_ready),
+        "voice_synthesis_adapters": {"vipocket": vipocket_ready, "donglao": donglao_ready, "vieneu": vieneu_ready},
+        "vieneu_tts_ready": vieneu_ready,
+        "vieneu_prerequisites": vieneu_prerequisites,
+        "vieneu_min_memory_bytes": vieneu_min_memory,
         "detected_but_unintegrated_voice_tools": {
             "espeak_ng": bool(found_binaries["espeak-ng"]),
             "espeak": bool(found_binaries["espeak"]),
@@ -162,7 +175,7 @@ class JobStore:
         return db
 
     def enqueue(self, kind, payload):
-        if kind not in {"system_audit", "department_report", "ai_task", "trend_research", "trend_to_editorial", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report", "content_pipeline", "video_render", "tts_render", "tts_render_donglao"}:
+        if kind not in {"system_audit", "department_report", "ai_task", "trend_research", "trend_to_editorial", "content_brief", "rights_review", "quality_review", "growth_report", "revenue_report", "content_pipeline", "video_render", "tts_render", "tts_render_donglao", "tts_render_vieneu"}:
             raise ValueError("unsupported_task_type")
         job_id = uuid.uuid4().hex[:12]
         stamp = now()
@@ -471,6 +484,8 @@ def execute(job):
         return synthesize_vipocket(job["payload"].get("text", ""), job["id"])
     if job["kind"] == "tts_render_donglao":
         return synthesize_donglao(job["payload"].get("text", ""), job["id"], job["payload"].get("voice_id"))
+    if job["kind"] == "tts_render_vieneu":
+        return synthesize_vieneu(job["payload"].get("text", ""), job["id"], job["payload"].get("voice_id", "Kim Thanh"))
     if job["kind"] == "ai_task":
         payload = job["payload"]
         return {"agent_id": payload.get("agent_id", "ceo"), "text": ai_complete(
