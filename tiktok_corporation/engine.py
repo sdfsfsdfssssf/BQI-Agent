@@ -291,13 +291,20 @@ class JobStore:
                        (json.dumps(result, ensure_ascii=False), now(), job_id))
 
     def fail(self, job):
+        """Retry transient provider/network failures with enough time for recovery."""
         attempts = job["attempts"]
         status = "queued" if attempts < job["max_attempts"] else "failed"
-        delay = min(2 ** attempts, 30)
+        # AI provider 503s and short network interruptions are transient. The
+        # previous 2s/4s delays retried too quickly while an upstream outage
+        # was still active. Keep the existing three-attempt cap, but back off.
+        retry_delays = (10, 30, 60)
+        delay = retry_delays[min(max(attempts - 1, 0), len(retry_delays) - 1)]
         with LOCK, self.connect() as db:
             db.execute("UPDATE jobs SET status=?,error=?,updated_at=? WHERE id=?",
                        (status, "Task execution failed; retry policy applied.", now(), job["id"]))
         if status == "queued":
+            logger.warning("task_retry_scheduled id=%s kind=%s attempt=%s delay_seconds=%s",
+                           job["id"], job["kind"], attempts, delay)
             time.sleep(delay)
 
     def retry(self, job_id):
