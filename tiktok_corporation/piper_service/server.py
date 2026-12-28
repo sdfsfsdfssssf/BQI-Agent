@@ -57,6 +57,9 @@ def load_voice():
             if not MODEL_PATH.is_file() or not MODEL_CONFIG.is_file():
                 raise RuntimeError("piper_model_assets_missing")
             from piper_tts import PiperVoice
+            limit = memory_limit_bytes()
+            if limit is None or limit < 500 * 1024 * 1024:
+                raise RuntimeError("piper_memory_limit_unknown_or_low")
             VOICE = PiperVoice.load(str(MODEL_PATH), use_cuda=False)
             current = memory_current_bytes()
             if current is not None and current > MAX_MEMORY_BYTES:
