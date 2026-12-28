@@ -380,6 +380,20 @@ class TaskEngineTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "vieneu_tts_disabled"):
                     execute(job)
 
+    def test_vieneu_adapter_rejects_unapproved_voice(self):
+        from vieneu_tts_provider import synthesize_vieneu
+        with patch.dict("os.environ", {"BQI_VIENEU_ENABLED": "1"}, clear=False), \\
+             patch("vieneu_tts_provider._memory_limit_bytes", return_value=3 * 1024 * 1024 * 1024):
+            with self.assertRaisesRegex(ValueError, "vieneu_voice_not_allowed"):
+                synthesize_vieneu("Xin chào", "a" * 12, "giọng người nổi tiếng")
+
+    def test_vieneu_adapter_blocks_when_memory_limit_is_below_safe_minimum(self):
+        from vieneu_tts_provider import synthesize_vieneu
+        with patch.dict("os.environ", {"BQI_VIENEU_ENABLED": "1"}, clear=False), \\
+             patch("vieneu_tts_provider._memory_limit_bytes", return_value=512 * 1024 * 1024):
+            with self.assertRaisesRegex(RuntimeError, "vieneu_memory_below_safe_minimum"):
+                synthesize_vieneu("Xin chào", "a" * 12, "Kim Thanh")
+
     def test_tts_provider_rejects_empty_text_before_loading_optional_runtime(self):
         with self.assertRaisesRegex(ValueError, "tts_text_required_or_too_long"):
             synthesize_vipocket("", "test123")
