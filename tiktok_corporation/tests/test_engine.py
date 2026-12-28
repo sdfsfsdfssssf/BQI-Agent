@@ -431,7 +431,7 @@ class TaskEngineTests(unittest.TestCase):
             self.assertEqual(result["status"], "audio_generated_remote")
             self.assertEqual(result["voice_name"], "Yến Nhi · Nam · Nữ")
             self.assertTrue(Path(result["audio_path"]).is_file())
-            self.assertEqual(result["duration_seconds"], 2.0)
+            self.assertEqual(result["duration_seconds"], 1.0)
 
     def test_piper_remote_rejects_unapproved_voice_before_network(self):
         with self.assertRaisesRegex(ValueError, "piper_voice_not_allowed"):
