@@ -94,26 +94,23 @@ button:disabled{opacity:.6}
 </section>
 <div class="section-title">05 / Vietnamese Voice Studio</div>
 <section class="exec media-panel">
- <h3>Tạo thuyết minh tiếng Việt – VieNeu TTS v3 Turbo</h3>
- <p class="muted">23 giọng dựng sẵn, giọng Bắc/Trung/Nam. Không nhân bản giọng người thật. Mẫu giọng dựng sẵn được công bố theo Apache-2.0; chỉ dùng giọng có sẵn.</p>
+ <h3>Tạo thuyết minh tiếng Việt – Piper v3</h3>
+ <p class="muted">5 giọng dựng sẵn Bắc/Nam, không nhân bản giọng người thật. Model MIT; Piper runtime GPL-3.0-or-later. Lần đầu có thể cần chờ dịch vụ Free khởi động.</p>
  <label for="tts-voice">Chọn giọng đọc</label>
  <select id="tts-voice" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:inherit">
-  <option value="Kim Thanh">Kim Thanh · Miền Nam · Nữ · Kể chuyện</option>
-  <option value="Minh Triết">Minh Triết · Miền Nam · Nam · Tin tức</option>
-  <option value="Thái Sơn">Thái Sơn · Miền Nam · Nam · Kể chuyện</option>
-  <option value="Ngọc Trân">Ngọc Trân · Miền Trung · Nữ · Tự nhiên</option>
-  <option value="Quang Sơn">Quang Sơn · Miền Trung · Nam · Tự nhiên</option>
-  <option value="Mai Anh">Mai Anh · Miền Bắc · Nữ · Tin tức</option>
-  <option value="Minh Quân">Minh Quân · Miền Bắc · Nam · Tự nhiên</option>
-  <option value="Anh Khôi">Anh Khôi · Miền Bắc · Nam · Kể chuyện</option>
+  <option value="0">Ngọc Lan · Miền Bắc · Nữ</option>
+  <option value="1">Minh Anh · Miền Bắc · Nữ</option>
+  <option value="2">Quang Huy · Miền Bắc · Nam</option>
+  <option value="3">Thu Hà · Miền Bắc · Nữ</option>
+  <option value="4">Yến Nhi · Miền Nam · Nữ</option>
  </select>
- <label for="tts-text">Nội dung thuyết minh (tối đa 5.000 ký tự)</label>
- <textarea id="tts-text" rows="5" maxlength="5000" placeholder="Dán lời dẫn đã được biên tập và kiểm chứng tại đây..." style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:inherit"></textarea>
+ <label for="tts-text">Nội dung thuyết minh (tối đa 4.000 ký tự)</label>
+ <textarea id="tts-text" rows="5" maxlength="4000" placeholder="Dán lời dẫn đã được biên tập và kiểm chứng tại đây..." style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:inherit"></textarea>
  <p id="tts-runtime-status" class="muted">Đang kiểm tra khả năng tạo giọng đọc…</p>
  <button id="tts-generate" onclick="runVietnameseTTS()">▶ TẠO GIỌNG ĐỌC</button>
  <p id="tts-message" class="muted">Chưa có tác vụ TTS.</p>
  <div id="tts-job-status"></div>
-</section><div class="notice"><b>Operational truth:</b> Đây là bảng điều hành và sơ đồ tổ chức đã khởi tạo. Bộ lập lịch hằng ngày đang tự đưa System audit, Department report và CRO → CCO tạo bản thảo từ tín hiệu xu hướng vào hàng đợi (không gọi AI, không phát sinh chi phí AI). Các AI Agent chuyên môn, nghiên cứu xu hướng, sản xuất video, kết nối TikTok và doanh thu chưa được xác minh/kết nối. Không hiển thị số liệu giả.</div>
+</section>><div class="notice"><b>Operational truth:</b> Đây là bảng điều hành và sơ đồ tổ chức đã khởi tạo. Bộ lập lịch hằng ngày đang tự đưa System audit, Department report và CRO → CCO tạo bản thảo từ tín hiệu xu hướng vào hàng đợi (không gọi AI, không phát sinh chi phí AI). Các AI Agent chuyên môn, nghiên cứu xu hướng, sản xuất video, kết nối TikTok và doanh thu chưa được xác minh/kết nối. Không hiển thị số liệu giả.</div>
 </main><footer>BQI.P11 • Private business system • No automatic public publishing • No unapproved spending</footer>
 <script>
 let sessionToken=sessionStorage.getItem('bqi_admin_token')||'';
@@ -121,7 +118,7 @@ let activeBatch=JSON.parse(sessionStorage.getItem('bqi_active_batch')||'[]');
 let activeBatchId=sessionStorage.getItem('bqi_active_batch_id')||'';
 let mediaJobId=sessionStorage.getItem('bqi_media_job_id')||'';
 let ttsJobId=sessionStorage.getItem('bqi_tts_job_id')||'';
-const taskNames={tts_render_vieneu:'Tạo thuyết minh VieNeu',system_audit:'Kiểm tra hệ thống',trend_to_editorial:'Nghiên cứu xu hướng và tạo bản thảo',department_report:'Báo cáo phòng ban',video_render:'Ghép video và thuyết minh'};
+const taskNames={tts_render_piper:'Tạo thuyết minh Piper',tts_render_vieneu:'Tạo thuyết minh VieNeu',system_audit:'Kiểm tra hệ thống',trend_to_editorial:'Nghiên cứu xu hướng và tạo bản thảo',department_report:'Báo cáo phòng ban',video_render:'Ghép video và thuyết minh'};
 const statusNames={queued:'Đang chờ',running:'Đang xử lý',completed:'Hoàn thành',failed:'Thất bại'};
 function safeText(v){const n=document.createElement('span');n.textContent=String(v??'');return n.innerHTML}
 function saveAccess(){const value=document.getElementById('admin-token').value.trim();if(!value){document.getElementById('setup-message').textContent='Vui lòng nhập mã quản trị.';return}sessionToken=value;sessionStorage.setItem('bqi_admin_token',value);document.getElementById('admin-token').value='';document.getElementById('setup-message').textContent='Đã lưu kết nối trong phiên này.';refreshOps()}
@@ -197,10 +194,10 @@ async function runVietnameseTTS(){
  const text=document.getElementById('tts-text').value.trim(),voice=document.getElementById('tts-voice').value;
  const message=document.getElementById('tts-message'),button=document.getElementById('tts-generate');
  if(!sessionToken){document.querySelector('details').open=true;message.textContent='Hãy kết nối quản trị trước khi tạo giọng đọc.';return}
- if(!text||text.length>5000){message.textContent='Nhập lời dẫn từ 1 đến 5.000 ký tự.';return}
+ if(!text||text.length>4000){message.textContent='Nhập lời dẫn từ 1 đến 4.000 ký tự.';return}
  button.disabled=true;message.textContent='Đang gửi tác vụ tổng hợp giọng đọc…';
  try{
-  const response=await fetch('/api/jobs',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:JSON.stringify({kind:'tts_render_vieneu',payload:{text,voice_id:voice}})});
+  const response=await fetch('/api/jobs',{method:'POST',headers:{'Authorization':'Bearer '+sessionToken,'Content-Type':'application/json'},body:JSON.stringify({kind:'tts_render_piper',payload:{text,speaker_id:Number(voice)}})});
   const job=await response.json();if(!response.ok)throw new Error(job.error||'tts_job_enqueue_failed');
   ttsJobId=job.id;sessionStorage.setItem('bqi_tts_job_id',ttsJobId);message.textContent='Đã nhận tác vụ '+ttsJobId+'. Đang xử lý.';await refreshOps();
  }catch(e){message.textContent='Không thể tạo giọng đọc: '+e.message}
@@ -216,11 +213,11 @@ async function downloadTTSAudio(){
 async function refreshTtsStatus(){
  const response=await fetch('/api/media-capabilities');
  if(!response.ok)throw new Error('Không đọc được trạng thái TTS');
- const capability=await response.json(),ready=!!capability.vieneu_tts_ready;
+ const capability=await response.json(),ready=!!(capability.piper_remote_tts_configured||capability.vieneu_tts_ready);
  const memory=capability.memory?.container_limit_bytes;
  const memoryLabel=Number.isFinite(memory)?Math.round(memory/1048576)+' MB':'không xác định';
  const blockers=Object.entries(capability.vieneu_prerequisites||{}).filter(([,ok])=>!ok).map(([key])=>({enabled:'chưa bật adapter TTS',python_sdk:'chưa cài SDK vieneu',memory_limit_at_least_2gb:'RAM không đạt ngưỡng 2 GB'}[key]||key));
- document.getElementById('tts-runtime-status').textContent=(ready?'VieNeu đã sẵn sàng để tạo WAV.':'TTS đang khóa an toàn: '+blockers.join(' · '))+' · RAM máy chủ: '+memoryLabel;
+ document.getElementById('tts-runtime-status').textContent=(capability.piper_remote_tts_configured?'Piper v3 đã cấu hình trên dịch vụ riêng. Lần đầu có thể cần chờ máy chủ thức dậy.':ready?'VieNeu đã sẵn sàng để tạo WAV.':'TTS đang khóa an toàn: '+blockers.join(' · '))+' · RAM ứng dụng chính: '+memoryLabel;
  document.getElementById('tts-generate').disabled=!ready;
 }
 async function refreshOps(){try{await refreshTtsStatus();if(!sessionToken){document.getElementById('connection-status').textContent='CHƯA KẾT NỐI';return}const [jobsResponse,schedulerResponse]=await Promise.all([fetch('/api/jobs',{headers:{'Authorization':'Bearer '+sessionToken}}),fetch('/api/scheduler-status')]);if(!jobsResponse.ok)throw new Error('Mã quản trị không hợp lệ');const jobs=await jobsResponse.json(),scheduler=await schedulerResponse.json();document.getElementById('connection-status').textContent='ĐÃ KẾT NỐI';const ttsJob=ttsJobId?jobs.find(j=>j.id===ttsJobId):null;
@@ -311,7 +308,7 @@ class Handler(BaseHTTPRequestHandler):
             if not re.fullmatch(r"[a-f0-9]{12}", parts[2]):
                 self.send_json(400, {"error": "invalid_job_id"}); return
             job = STORE.get(parts[2])
-            if not job or job["kind"] not in ("tts_render", "tts_render_donglao", "tts_render_vieneu") or job["status"] != "completed":
+            if not job or job["kind"] not in ("tts_render", "tts_render_donglao", "tts_render_vieneu", "tts_render_piper") or job["status"] != "completed":
                 self.send_json(404, {"error": "generated_audio_not_found"}); return
             tts_root = (MEDIA_ROOT / "tts").resolve()
             target = (tts_root / (parts[2] + ".wav")).resolve()
