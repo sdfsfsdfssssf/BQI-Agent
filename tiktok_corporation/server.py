@@ -464,7 +464,7 @@ footer{padding:22px 28px;font-size:10px;letter-spacing:.04em}
  <div id="readiness-content"><p class="muted">Đăng nhập quản trị để xem kiểm tra readiness.</p></div>
 </section>
 <div class="notice"><b>Operational truth:</b> Đây là bảng điều hành và sơ đồ tổ chức đã khởi tạo. Bộ lập lịch hằng ngày đang tự đưa System audit, Department report và CRO → CCO tạo bản thảo từ tín hiệu xu hướng vào hàng đợi (không gọi AI, không phát sinh chi phí AI). Các AI Agent chuyên môn, nghiên cứu xu hướng, sản xuất video, kết nối TikTok và doanh thu chưa được xác minh/kết nối. Không hiển thị số liệu giả.</div>
-</main><footer>BQI.P11 • Private business system • No automatic public publishing • No unapproved spending</footer>
+</main><footer>BQI.P11 • Private business system • No automatic public publishing • No unapproved spending<br><a href="/privacy-policy">Privacy Policy</a> · <a href="/terms-of-service">Terms of Service</a> · <a href="mailto:quatbqi.p11@gmail.com">Contact</a></footer>
 <script>
 let sessionToken=sessionStorage.getItem('bqi_admin_token')||'';
 let activeBatch=JSON.parse(sessionStorage.getItem('bqi_active_batch')||'[]');
@@ -792,6 +792,10 @@ refreshStudioConfig();
 boot().catch(()=>{});refreshOps();setInterval(refreshOps,4000);
 </script></body></html>"""
 
+POLICY_STYLE = """<style>body{font:16px/1.7 system-ui,sans-serif;background:#f3f6fc;color:#182538;margin:0;padding:24px}main{max-width:820px;margin:auto;background:white;padding:32px;border-radius:16px}h1,h2{color:#244d91}a{color:#285fc8}</style>"""
+PRIVACY_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy Policy | BQI.P11</title>""" + POLICY_STYLE + """</head><body><main><a href="/">BQI.P11</a><h1>Privacy Policy</h1><p>Last updated: December 30, 2026</p><p>BQI.P11 Autonomous provides content preparation, media processing, review, and user-directed TikTok connection workflows.</p><h2>Information processed</h2><p>When you use the Service, it may process TikTok account identifiers and permissions returned after authorization; OAuth access and refresh tokens; content and workflow metadata; media files you submit; and technical logs needed for security and troubleshooting.</p><h2>Use of information</h2><p>Information is used to connect your TikTok account at your request, prepare and review content, process media, maintain task status, secure the Service, and troubleshoot errors. Public posting is not performed without a separate user action and confirmation.</p><h2>Storage and sharing</h2><p>TikTok tokens are designed to be encrypted when stored. Information may be processed by the hosting and database providers used to operate the Service and by TikTok when you authorize TikTok features. Uploaded media currently uses temporary hosting storage and may be removed after a restart or redeployment. We do not sell personal information.</p><h2>Retention and your choices</h2><p>Retention depends on operational needs and provider capabilities. You may revoke TikTok permissions through TikTok account settings. To request access, correction, or deletion of information associated with your use, contact us using the address below.</p><h2>Security and changes</h2><p>Reasonable safeguards are used, including authenticated administrative endpoints and encrypted token storage. No online service can guarantee absolute security. This policy may be updated as the Service changes.</p><h2>Contact</h2><p><a href="mailto:quatbqi.p11@gmail.com">quatbqi.p11@gmail.com</a></p></main></body></html>"""
+TERMS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Terms of Service | BQI.P11</title>""" + POLICY_STYLE + """</head><body><main><a href="/">BQI.P11</a><h1>Terms of Service</h1><p>Last updated: December 30, 2026</p><p>These Terms govern use of BQI.P11 Autonomous. By using the Service, you agree to these Terms.</p><h2>Service</h2><p>The Service provides tools for content research, preparation, media processing, quality review, and user-directed TikTok account connection and upload workflows. Features may be limited or interrupted by hosting and third-party constraints.</p><h2>Your responsibilities</h2><p>You must use accounts you control or are authorized to manage, protect your credentials, and ensure that you own or have permission for all content, audio, voices, images, and other materials you submit or distribute. Rights-review forms do not grant licenses or prove ownership.</p><h2>TikTok integration</h2><p>TikTok features are subject to TikTok terms, policies, review status, availability, and granted permissions. We do not guarantee approval, upload success, reach, monetization, or continued API access. Users must review and confirm upload actions; public posting is not promised as an automatic process.</p><h2>Prohibited use</h2><p>You may not infringe rights, impersonate others, distribute unlawful content, bypass platform safeguards, interfere with the Service, or access accounts or data without authorization.</p><h2>Availability and disclaimer</h2><p>The Service is provided on an as-available basis. Keep your own copies of important source files and outputs. To the extent permitted by law, we disclaim warranties of uninterrupted operation and fitness for a particular purpose. Nothing excludes liability that cannot legally be excluded.</p><h2>Changes and contact</h2><p>We may update these Terms as the Service changes. Questions: <a href="mailto:quatbqi.p11@gmail.com">quatbqi.p11@gmail.com</a>.</p></main></body></html>"""
+
 def safe_request_log_path(request_path):
     """Strip query parameters so OAuth codes and state never enter request logs."""
     return urlparse(request_path).path
@@ -806,7 +810,7 @@ class Handler(BaseHTTPRequestHandler):
         expected = os.environ.get("BQI_ADMIN_TOKEN", "")
         return bool(expected) and hmac.compare_digest(self.headers.get("Authorization", ""), "Bearer " + expected)
     def do_HEAD(self):
-        self.send_response(200 if urlparse(self.path).path in ("/", "/health") else 404)
+        self.send_response(200 if urlparse(self.path).path in ("/", "/health", "/privacy-policy", "/terms-of-service") else 404)
         self.send_header("Content-Length", "0"); self.end_headers()
     def do_POST(self):
         path = urlparse(self.path).path
@@ -959,6 +963,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlparse(self.path).path
         parts = path.strip("/").split("/")
+        if path in ("/privacy-policy", "/terms-of-service"):
+            body = (PRIVACY_PAGE if path == "/privacy-policy" else TERMS_PAGE).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "public, max-age=300")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if path == "/oauth/tiktok/callback":
             query = parse_qs(urlparse(self.path).query)
             code = (query.get("code") or [""])[0]
