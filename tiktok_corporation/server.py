@@ -972,6 +972,15 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if path == "/tiktokeqXbhXT1xrWpIQYCLM1OiMiFwOw0IHwc.txt":
+            body = b"tiktok-developers-site-verification=eqXbhXT1xrWpIQYCLM1OiMiFwOw0IHwc"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "public, max-age=300")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if path in ("/privacy-policy", "/terms-of-service"):
             body = (PRIVACY_PAGE if path == "/privacy-policy" else TERMS_PAGE).encode("utf-8")
             self.send_response(200)
