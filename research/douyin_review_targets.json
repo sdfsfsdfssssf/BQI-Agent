@@ -1,33 +1,40 @@
 {
   "version": 1,
   "purpose": "internal_review_candidates_only",
-  "discovered_at": "2026-12-16",
+  "discovered_at": "2027-01-01T02:25:04.446765+00:00",
   "platform": "Douyin",
-  "discovery_mode": "public_search_index_metadata_seed",
+  "discovery_mode": "fresh_public_douyin_search",
+  "search_queries_attempted": 8,
+  "fresh_candidates_found": 2,
   "rights_verified": false,
   "content_verified": false,
   "production_use_approved": false,
-  "note": "Two newer public Douyin search-index candidates replace the previous pair. Metadata only; source content, footage type, downloadable status and reuse rights remain unverified. Download only for private internal review.",
+  "search_errors": [],
+  "note": "Public search metadata only. Internal review is not content verification or reuse permission.",
   "candidates": [
     {
-      "slot": "candidate_a",
-      "title": "全程高能反转短剧，打脸一波接着一波，力荐！",
-      "source_url": "https://www.douyin.com/video/7718908243782749494",
-      "source_video_id": "7718908243782749494",
+      "title": "盘点监控下的搞笑瞬间#笑死人不偿命系列 #搞笑视频 #抖音热门小助手 #爆笑名场面,盘点监控下的爆笑场面超长- 抖音",
+      "source_url": "https://www.douyin.com/video/7457473400202726715",
+      "source_video_id": "7457473400202726715",
       "platform": "Douyin",
-      "query": "中国微短剧 反转短剧",
-      "discovery": "Public search index result, published 2026-12-14; snippet reports 1.457M followers and 18.336M likes.",
-      "footage_type": "unknown"
+      "query": "搞笑短剧",
+      "discovery": "Bing RSS index → Douyin; search metadata only",
+      "footage_type": "unknown",
+      "content_verified": false,
+      "rights_verified": false,
+      "slot": "candidate_a"
     },
     {
-      "slot": "candidate_b",
-      "title": "笑到捶床！超搞笑动漫短剧来袭",
-      "source_url": "https://www.douyin.com/video/7718949517055364361",
-      "source_video_id": "7718949517055364361",
+      "title": "搞笑视频合集。 每日一笑，烦恼忘掉。#搞笑 #搞笑视频 #看一遍笑一遍,搞笑视频. 合集- 抖音",
+      "source_url": "https://www.douyin.com/video/7457017269722402067",
+      "source_video_id": "7457017269722402067",
       "platform": "Douyin",
-      "query": "搞笑动画短剧",
-      "discovery": "Public search index result, published 2026-12-14; snippet attributes it to 剧小锗漫剧场 and reports 5,104 followers and 109K likes.",
-      "footage_type": "animation_unverified"
+      "query": "搞笑短剧",
+      "discovery": "Bing RSS index → Douyin; search metadata only",
+      "footage_type": "unknown",
+      "content_verified": false,
+      "rights_verified": false,
+      "slot": "candidate_b"
     }
   ]
-}
+}\n
