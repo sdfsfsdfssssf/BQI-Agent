@@ -1,0 +1,164 @@
+openapi: 3.1.0
+info:
+  title: BQI.P11 Douyin Media Intake API
+  version: 1.0.0
+  description: >
+    Backend contract for Google AI Studio to submit authorized Douyin media
+    intake jobs and monitor progress. Provider credentials remain server-side.
+servers:
+  - url: https://YOUR-BQI-P11-RENDER-SERVICE.onrender.com
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/health:
+    get:
+      security: []
+      summary: Health check
+      responses:
+        "200":
+          description: Service is healthy
+  /api/v1/douyin/resolve:
+    post:
+      summary: Create a Douyin media intake job
+      operationId: createDouyinIntakeJob
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveRequest"
+      responses:
+        "202":
+          description: Job accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobAccepted"
+        "400":
+          description: Invalid source or request
+        "401":
+          description: Authentication required
+        "403":
+          description: Rights evidence or permission policy failed
+        "429":
+          description: Rate or quota limit reached
+  /api/v1/jobs/{job_id}:
+    get:
+      summary: Get job status
+      operationId: getDouyinJob
+      parameters:
+        - in: path
+          name: job_id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Job state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobStatus"
+        "404":
+          description: Job not found
+  /api/v1/jobs/{job_id}/cancel:
+    post:
+      summary: Cancel a job
+      operationId: cancelDouyinJob
+      parameters:
+        - in: path
+          name: job_id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Cancellation requested
+  /api/v1/library/douyin:
+    get:
+      summary: List current user's Douyin assets
+      operationId: listDouyinAssets
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: Asset list
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    ResolveRequest:
+      type: object
+      additionalProperties: false
+      required: [source_url, intent, rights]
+      properties:
+        source_url:
+          type: string
+          format: uri
+        intent:
+          type: string
+          enum: [internal_review, production]
+        target_quality:
+          type: string
+          enum: [best, 1080p, 720p, smallest]
+          default: best
+        rights:
+          type: object
+          additionalProperties: false
+          required: [download_authorized, authorization_basis, reuse_authorized]
+          properties:
+            download_authorized:
+              type: boolean
+            authorization_basis:
+              type: string
+              minLength: 8
+            reuse_authorized:
+              type: boolean
+            permission_reference:
+              type: string
+    JobAccepted:
+      type: object
+      required: [job_id, status, progress]
+      properties:
+        job_id:
+          type: string
+        status:
+          type: string
+          enum: [queued]
+        progress:
+          type: integer
+          const: 0
+        message:
+          type: string
+    JobStatus:
+      type: object
+      required: [job_id, status, progress, stage]
+      properties:
+        job_id:
+          type: string
+        status:
+          type: string
+          enum: [queued, validating, checking_rights, resolving, downloading, verifying, completed, failed, cancelled]
+        stage:
+          type: string
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+        message:
+          type: string
+        error_code:
+          type: string
+        asset_id:
+          type: string
+        preview_url:
+          type: string
+          format: uri
